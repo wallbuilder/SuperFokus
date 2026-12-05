@@ -117,6 +117,13 @@ if (headerTitle) {
           console.log('[Startup] Initializing App UI...');
           if (window.electronAPI && window.electronAPI.platform === 'darwin') {
               document.body.classList.add('platform-darwin');
+              window.electronAPI.on('start-flow-state-from-dock', () => {
+                  switchMode('flow-state');
+                  if (!flow.flowState.isFlowRunning) flow.startFlowState();
+              });
+              window.electronAPI.on('pause-timer-from-dock', id => {
+                  window.electronAPI.send('pause-timer', id);
+              });
           }
           const startupScreen = document.getElementById('startup-screen');
           const loadingBar = document.getElementById('startup-loading-bar');

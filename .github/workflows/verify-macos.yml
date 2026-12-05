@@ -16,10 +16,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
       - name: Install, test, and build with no Rust tools on PATH
@@ -62,6 +62,11 @@ jobs:
               await page.locator('#start-pomo-btn').click();
               await expect(await timer).toHaveTitle('Pomo Timer');
               await expect.poll(() => app.evaluate(({ app }) => app.dock.getBadge())).toMatch(/m$/);
+              await app.evaluate(({ app }) => app.dock.getMenu().items.find(item => item.label === 'Pause All Timers').click());
+              await expect(page.locator('#pause-pomo-btn')).toHaveText('Resume');
+              await expect.poll(() => app.evaluate(({ app }) => app.dock.getBadge())).toBe('');
+              await app.evaluate(({ app }) => app.dock.getMenu().items.find(item => item.label === 'Start Flow State').click());
+              await expect(page.locator('#stop-flow-btn')).toBeVisible();
             } finally {
               await app.close();
             }

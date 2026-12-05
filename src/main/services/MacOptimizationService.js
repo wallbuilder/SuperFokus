@@ -27,7 +27,7 @@ class MacOptimizationService {
         ipcMain.on('start-timer', () => {
             this.updateState();
             if (!this.pollingInterval) {
-                this.pollingInterval = setInterval(() => this.updateState(), 1000);
+                this.pollingInterval = setInterval(() => this.handleTimerChange(), 1000);
             }
         });
         ipcMain.on('stop-timer', () => this.handleTimerChange());
@@ -35,7 +35,7 @@ class MacOptimizationService {
         ipcMain.on('resume-timer', () => {
             this.updateState();
             if (!this.pollingInterval) {
-                this.pollingInterval = setInterval(() => this.updateState(), 1000);
+                this.pollingInterval = setInterval(() => this.handleTimerChange(), 1000);
             }
         });
     }
