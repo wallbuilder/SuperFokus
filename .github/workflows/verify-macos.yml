@@ -1,0 +1,69 @@
+name: Verify macOS without Rust
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/verify-macos-rust-free-*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install, test, and build with no Rust tools on PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$(dirname "$(command -v node)"):/usr/bin:/bin:/usr/sbin:/sbin"
+          export CARGO_HOME="$RUNNER_TEMP/empty-cargo" RUSTUP_HOME="$RUNNER_TEMP/empty-rustup"
+          for tool in rustc cargo rustup; do
+            if command -v "$tool"; then exit 1; fi
+          done
+          npm ci --include=dev
+          npm test
+          npm run dist:mac
+          images=(dist/*.dmg)
+          [[ ${#images[@]} == 1 ]]
+          hdiutil verify "${images[0]}"
+          mount="$RUNNER_TEMP/SuperFokus-dmg"
+          mkdir -p "$mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "${images[0]}"
+          trap 'hdiutil detach "$mount"' EXIT
+          app="$mount/SuperFokus.app"
+          test -f "$app/Contents/Resources/app.asar.unpacked/src/main/fokus-sb-helper.js"
+          npx --no-install asar list "$app/Contents/Resources/app.asar" > "$RUNNER_TEMP/archive-files"
+          if grep -Ei '(^|/)(src/native|fokus-native|Cargo\.toml)|\.node$' "$RUNNER_TEMP/archive-files"; then exit 1; fi
+          SUPERFOKUS_EXECUTABLE="$app/Contents/MacOS/SuperFokus" node <<'JS'
+          const { _electron, expect } = require('@playwright/test');
+          const { join } = require('node:path');
+          (async () => {
+            const app = await _electron.launch({
+              executablePath: process.env.SUPERFOKUS_EXECUTABLE,
+              args: ['--no-single-instance', '--user-data-dir=' + join(process.env.RUNNER_TEMP, 'smoke-profile')],
+              timeout: 30000
+            });
+            try {
+              expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(true);
+              const page = await app.firstWindow();
+              await page.locator('.home-btn[data-mode="pomo-style"]').click();
+              const timer = app.waitForEvent('window', { timeout: 15000 });
+              await page.locator('#start-pomo-btn').click();
+              await expect(await timer).toHaveTitle('Pomo Timer');
+              await expect.poll(() => app.evaluate(({ app }) => app.dock.getBadge())).toMatch(/m$/);
+            } finally {
+              await app.close();
+            }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          JS

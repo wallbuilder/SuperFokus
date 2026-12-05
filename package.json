@@ -3,21 +3,21 @@
   "version": "1.0.0",
   "description": "Fokus is an Electron application designed to help regulate computer and homework time while minimizing distractions.",
   "main": "src/main/main.js",
-  "napi": {
-    "binaryName": "fokus-native"
-  },
   "scripts": {
     "start": "electron .",
     "test": "playwright test tests/e2e --workers=1",
     "dist": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
-    "build": "npm run build:native",
-    "build:native": "napi build --platform --release --package bridge --manifest-path src/native/Cargo.toml",
+    "build": "electron-builder --dir",
     "prestart": "",
-    "pretest": "",
+    "pretest": "install-electron",
     "predist": ""
   },
   "build": {
+    "publish": null,
+    "toolsets": {
+      "nsis": "0.0.0"
+    },
     "appId": "com.superfokus.app",
     "productName": "SuperFokus",
     "directories": {
@@ -33,9 +33,7 @@
       "target": [
         "dmg"
       ],
-      "icon": "assets/fokusicon.png",
-      "entitlements": "build/entitlements.mac.plist",
-      "entitlementsInherit": "build/entitlements.mac.plist"
+      "icon": "assets/fokusicon.png"
     },
     "nsis": {
       "oneClick": false,
@@ -43,33 +41,35 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
     },
-    "asar": true,
-    "asarUnpack": [
-      "src/main/fokus-sb-helper.js",
-      "**/*.node"
-    ],
-    "files": [
-      "src/**/*",
-      "assets/**/*",
-      "index.html",
-      "package.json",
-      "*.node"
-    ]
+    "asar": {
+      "unpack": [
+        "src/main/fokus-sb-helper.js"
+      ]
+    },
+    "fileOptions": {
+      "files": [
+        "src/**/*",
+        "assets/**/*",
+        "index.html",
+        "package.json"
+      ]
+    }
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "@napi-rs/cli": "^3.6.2",
-    "@playwright/test": "^1.45.3",
-    "electron": "^30.0.0",
-    "electron-builder": "^26.8.1"
+    "@playwright/test": "^1.65.2",
+    "electron": "^45.6.1",
+    "electron-builder": "27.0.0-alpha.16"
+  },
+  "overrides": {
+    "tar@^7": "8.1.3"
   },
   "dependencies": {
     "@vscode/sudo-prompt": "^9.3.2",
-    "chart.js": "^4.5.1",
-    "electron-store": "^11.0.2",
-    "fokus-native": "file:."
+    "chart.js": "^4.6.2",
+    "electron-store": "^12.0.0"
   }
 }

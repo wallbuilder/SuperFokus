@@ -2,8 +2,13 @@ const { app, Notification, ipcMain, session } = require('electron');
 const path = require('path');
 const util = require('util');
 
-// Set user data path to a local directory to avoid permission issues on this system.
-app.setPath('userData', path.join(__dirname, '../../electron-data'));
+// Preserve existing development profiles and let packaged builds use Electron's per-user directory.
+if (!app.isPackaged) {
+    const profile = process.argv.includes('--no-single-instance')
+        ? '../../test-results/electron-data'
+        : '../../electron-data';
+    app.setPath('userData', path.join(__dirname, profile));
+}
 
 // Services
 const windowManager = require('./services/WindowManager');

@@ -1,5 +1,7 @@
 # Major Update: Rust Core Integration (v1.0.0 \[Part 2\])  
 
+> Archived proposal. SuperFokus uses JavaScript and Electron for these features.
+
 ## Objective
 Transition SuperFokus from a pure Node.js/JavaScript application to a high-performance hybrid architecture by integrating Rust-based native modules. This will improve system-level efficiency, security, and the reliability of core features like the Site Blocker and Smart Pause.
 
