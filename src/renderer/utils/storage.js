@@ -7,6 +7,7 @@ export const store = {
     set: (key, value) => {
         ipcRenderer.store.set(key, value);
     },
+    setConfirmed: (key, value) => ipcRenderer.store.setConfirmed(key, value),
     setMultiple: (dataObj) => {
         ipcRenderer.store.setMultiple(dataObj);
     },

@@ -1,73 +1,54 @@
 import { store } from '../storage.js';
-import { customSoundPacks, soundPacks } from './audio-definitions.js';
+import { customSoundPacks, setCustomSoundPacks, soundPacks } from './audio-definitions.js';
 
-export async function loadFileAsDataURL(file) {
-    if (window.electronAPI) {
-        const arrayBuffer = await file.arrayBuffer();
-        const fileName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
-        const filePath = await window.electronAPI.invoke('save-audio-file', fileName, arrayBuffer);
-        return filePath;
-    }
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (event) => resolve(event.target.result);
-        reader.onerror = (error) => reject(error);
-        reader.readAsDataURL(file);
-    });
+export async function importAudioFile(file) {
+    const name = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const src = await window.electronAPI.invoke('save-audio-file', `${crypto.randomUUID()}-${name}`, await file.arrayBuffer());
+    if (!src) throw new Error(`Could not import "${file.name}". Choose a supported audio file under 15 MB.`);
+    return src;
 }
 
-export async function saveCustomSoundPack(packName, notifs, ambient) {
-    if (!packName) {
-        alert('Please enter a name for your custom soundpack.');
-        return;
-    }
-    if (soundPacks[packName]) {
-        alert(`A soundpack with the name "${packName}" already exists. Please choose a different name.`);
-        return;
-    }
-
-    const formattedNotifs = notifs.map((dataUrl, idx) => ({ id: `${packName}-notif-${idx}`, label: `Notification ${idx + 1}`, src: dataUrl }));
-    const formattedAmbient = ambient.map((dataUrl, idx) => ({ id: `${packName}-ambient-${idx}`, label: `Ambient ${idx + 1}`, src: dataUrl }));
-
-    customSoundPacks[packName] = {
-        label: packName,
-        notifs: formattedNotifs,
-        ambient: formattedAmbient
-    };
-
-    // Add to the main soundPacks object as well so it's selectable immediately
-    soundPacks[packName] = customSoundPacks[packName];
-
-    await store.set('customSoundPacks', customSoundPacks);
-    // UI updates are handled in audio-ui.js which will call this, or facade will coordinate
+export async function removeAudioFile(src) {
+    if (src?.startsWith('file://')) await window.electronAPI.invoke('delete-audio-file', src);
 }
 
-export async function deleteCustomSoundPack(packName) {
-    if (!packName || packName === 'none') {
-        alert('Please select a custom soundpack to delete.');
-        return;
+export async function savePack(name, notifications, backgrounds) {
+    if (!name) throw new Error('Enter a name for your sound pack.');
+    if (Object.hasOwn(soundPacks, name) || Object.hasOwn(customSoundPacks, name)) {
+        throw new Error(`A sound pack named "${name}" already exists. Choose a different name.`);
     }
-    if (!customSoundPacks[packName]) {
-        alert('Selected soundpack not found in custom soundpacks.');
-        return;
-    }
+    if (!notifications.length && !backgrounds.length) throw new Error('Add at least one sound to your pack.');
 
-    if (confirm(`Are you sure you want to delete the custom soundpack "${packName}"?`)) {
-        if (window.electronAPI) {
-            const pack = customSoundPacks[packName];
-            if (pack.notifs) pack.notifs.forEach(n => {
-                if (n.src && n.src.startsWith('file://')) window.electronAPI.invoke('delete-audio-file', n.src);
-            });
-            if (pack.ambient) pack.ambient.forEach(a => {
-                if (a.src && a.src.startsWith('file://')) window.electronAPI.invoke('delete-audio-file', a.src);
-            });
+    const imported = [];
+    async function importTracks(files, kind) {
+        const tracks = [];
+        for (const file of files) {
+            const src = await importAudioFile(file);
+            imported.push(src);
+            tracks.push({ id: `${kind}-${tracks.length}`, label: file.name, src });
         }
-        // Remove from main soundPacks object
-        delete soundPacks[packName];
-        // Remove from customSoundPacks
-        delete customSoundPacks[packName];
-        await store.set('customSoundPacks', customSoundPacks);
-        return true;
+        return tracks;
     }
-    return false;
+    try {
+        const pack = {
+            label: name,
+            notifs: await importTracks(notifications, 'notif'),
+            ambient: await importTracks(backgrounds, 'ambient')
+        };
+        const packs = { ...customSoundPacks, [name]: pack };
+        await store.setConfirmed('customSoundPacks', packs);
+        setCustomSoundPacks(packs);
+    } catch (error) {
+        await Promise.all(imported.map(removeAudioFile));
+        throw error;
+    }
+}
+
+export async function deletePack(name) {
+    const pack = customSoundPacks[name];
+    const packs = { ...customSoundPacks };
+    delete packs[name];
+    await store.setConfirmed('customSoundPacks', packs);
+    setCustomSoundPacks(packs);
+    return pack;
 }

@@ -1,39 +1,42 @@
-export let soundPacks = {
+export const soundPacks = {
     classic: {
+        label: 'Classic (Default)',
         notifs: [
-            { id: 'classic-notif-1', label: 'Classic Notification 1' },
-            { id: 'classic-notif-2', label: 'Classic Notification 2' },
-            { id: 'classic-notif-3', label: 'Classic Notification 3' },
+            { id: 'classic-notif-1', label: 'Rising chime' },
+            { id: 'classic-notif-2', label: 'Soft beep' },
+            { id: 'classic-notif-3', label: 'Rising buzz' },
             { id: 'nature-notif-1', label: 'Chime (Legacy)' }
         ],
         ambient: [
-            { id: 'classic-bg-1', label: 'Classic Ambient 1' },
-            { id: 'classic-bg-2', label: 'Classic Ambient 2' },
-            { id: 'classic-bg-3', label: 'Classic Ambient 3' }
+            { id: 'classic-bg-1', label: 'Low rumble' },
+            { id: 'classic-bg-2', label: 'Brown noise' },
+            { id: 'classic-bg-3', label: 'Filtered noise' }
         ]
     },
     nature: {
+        label: 'Nature (Zen)',
         notifs: [
-            { id: 'nature-notif-1', label: 'Nature Notification 1' },
-            { id: 'nature-notif-2', label: 'Nature Notification 2' },
-            { id: 'nature-notif-3', label: 'Nature Notification 3' }
+            { id: 'nature-notif-1', label: 'Water splash' },
+            { id: 'nature-notif-2', label: 'Lightning' },
+            { id: 'nature-notif-3', label: 'Owl hoot' }
         ],
         ambient: [
-            { id: 'nature-bg-1', label: 'Nature Ambient 1' },
-            { id: 'nature-bg-2', label: 'Nature Ambient 2' },
-            { id: 'nature-bg-3', label: 'Nature Ambient 3' }
+            { id: 'nature-bg-1', label: 'Forest birds' },
+            { id: 'nature-bg-2', label: 'Deep sea' },
+            { id: 'nature-bg-3', label: 'Rain' }
         ]
     },
     mechanical: {
+        label: 'Mechanical',
         notifs: [
-            { id: 'mech-notif-1', label: 'Mech Notification 1' },
-            { id: 'mech-notif-2', label: 'Mech Notification 2' },
-            { id: 'mech-notif-3', label: 'Mech Notification 3' }
+            { id: 'mech-notif-1', label: 'Laser charge' },
+            { id: 'mech-notif-2', label: 'Robot movement' },
+            { id: 'mech-notif-3', label: 'Robot clicks' }
         ],
         ambient: [
-            { id: 'mech-bg-1', label: 'Mech Ambient 1' },
-            { id: 'mech-bg-2', label: 'Mech Ambient 2' },
-            { id: 'mech-bg-3', label: 'Mech Ambient 3' }
+            { id: 'mech-bg-1', label: 'Slow hum' },
+            { id: 'mech-bg-2', label: 'Machine pulse' },
+            { id: 'mech-bg-3', label: 'Sweeping hum' }
         ]
     }
 };

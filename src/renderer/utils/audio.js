@@ -1,214 +1,146 @@
 import { store } from './storage.js';
-import { 
-    soundPacks, 
-    customSoundPacks, 
-    customNotifs, 
-    customAmbientData,
-    setCustomSoundPacks,
-    setCustomNotifs,
-    setCustomAmbientData
+import {
+    customNotifs, customAmbientData, setCustomNotifs, setCustomAmbientData, setCustomSoundPacks
 } from './audio/audio-definitions.js';
-import { 
-    playChime, 
+import { playChime, toggleAmbientNoise, setChimeVolume, setAmbientVolume } from './audio/audio-engine.js';
+import { importAudioFile, removeAudioFile, savePack, deletePack } from './audio/audio-storage.js';
+import { updateSoundSelectors, updateCustomPackUI, updateCustomNotifsUI, updateCustomAmbientUI } from './audio/audio-ui.js';
 
-    toggleAmbientNoise,
-    setChimeVolume,
-    setAmbientVolume
-} from './audio/audio-engine.js';
-import { 
-    loadFileAsDataURL, 
-    saveCustomSoundPack as savePackLogic, 
-    deleteCustomSoundPack as deletePackLogic 
-} from './audio/audio-storage.js';
-import { 
-    updateSoundSelectors, 
-    updateCustomNotifsUI, 
-    updateCustomAmbientUI, 
-    updateCustomPackUI 
-} from './audio/audio-ui.js';
+const byId = id => document.getElementById(id);
+const triggers = ['alert-session-start', 'alert-break-start', 'alert-session-complete'];
 
-/**
- * Facade for Audio Utilities
- */
+function savePreferences() {
+    store.set('soundPreferences', {
+        pack: byId('sound-pack-selector').value,
+        chime: byId('notification-sound-selector').value,
+        ambient: byId('ambient-noise-selector').value,
+        chimeVolume: Number(byId('chime-volume').value),
+        ambientVolume: Number(byId('ambient-volume').value),
+        triggers: Object.fromEntries(triggers.map(id => [id, byId(id).checked]))
+    });
+}
 
 export async function initAudio() {
-    const savedCustomNotifs = await store.get('customNotifsData', []);
-    if (Array.isArray(savedCustomNotifs)) {
-        const normalized = savedCustomNotifs.map((n, idx) => {
-            if (typeof n === 'string') {
-                let name = `Custom Notification ${idx + 1}`;
-                if (n.startsWith('file://')) {
-                    name = n.substring(n.lastIndexOf('/') + 1);
-                    const match = name.match(/^\d+-(.+)$/);
-                    if (match) {
-                        name = match[1];
-                    }
-                }
-                return { name, src: n };
-            }
-            if (n && typeof n === 'object' && n.name) {
-                const match = n.name.match(/^\d+-(.+)$/);
-                if (match) {
-                    n.name = match[1];
-                }
-            }
-            return n;
-        });
-        setCustomNotifs(normalized);
+    const [notifs, ambient, packs, saved] = await Promise.all([
+        store.get('customNotifsData', []), store.get('customAmbientData', null),
+        store.get('customSoundPacks', {}), store.get('soundPreferences', {})
+    ]);
+    if (Array.isArray(notifs)) {
+        setCustomNotifs(notifs.filter(item => typeof item === 'string' || typeof item?.src === 'string').map((item, index) => {
+            const src = typeof item === 'string' ? item : item.src;
+            const name = item.name || (src.startsWith('file://') && src.split('/').pop()) || `Custom Notification ${index + 1}`;
+            return { name: name.replace(/^\d+-/, ''), src };
+        }));
     }
-    
-    const savedCustomAmbient = await store.get('customAmbientData', null);
-    if (savedCustomAmbient) {
-        setCustomAmbientData(savedCustomAmbient);
+    setCustomAmbientData(ambient);
+    setCustomSoundPacks(packs || {});
+    const preferences = saved || {};
+    updateSoundSelectors(preferences);
+    updateCustomNotifsUI(savePreferences);
+    updateCustomAmbientUI();
+    updateCustomPackUI();
+
+    for (const [id, volume] of [['chime-volume', preferences.chimeVolume], ['ambient-volume', preferences.ambientVolume]]) {
+        if (Number.isFinite(volume) && volume >= 0 && volume <= 1) byId(id).value = volume;
     }
-
-    const savedCustomSoundPacks = await store.get('customSoundPacks', {});
-    if (savedCustomSoundPacks) {
-        setCustomSoundPacks(savedCustomSoundPacks);
-        // Merge into soundPacks for selection
-        Object.assign(soundPacks, savedCustomSoundPacks);
+    for (const id of triggers) {
+        if (typeof preferences.triggers?.[id] === 'boolean') byId(id).checked = preferences.triggers[id];
+        byId(id).addEventListener('change', savePreferences);
     }
-
-    setupEventListeners();
-}
-
-function setupEventListeners() {
-    const testChimeBtn = document.getElementById('test-chime-btn');
-    if (testChimeBtn) {
-        testChimeBtn.addEventListener('click', () => playChime('test'));
-    }
-
-    const chimeVolumeInput = document.getElementById('chime-volume');
-    if (chimeVolumeInput) {
-        chimeVolumeInput.addEventListener('input', (e) => {
-            setChimeVolume(parseFloat(e.target.value));
-        });
-    }
-
-    const soundPackSelector = document.getElementById('sound-pack-selector');
-    if (soundPackSelector) {
-        soundPackSelector.addEventListener('change', () => {
-            updateSoundSelectors();
-            toggleAmbientNoise();
-        });
-    }
-
-    const ambientNoiseSelector = document.getElementById('ambient-noise-selector');
-    if (ambientNoiseSelector) {
-        ambientNoiseSelector.addEventListener('change', toggleAmbientNoise);
-    }
-
-    const ambientVolumeInput = document.getElementById('ambient-volume');
-    if (ambientVolumeInput) {
-        ambientVolumeInput.addEventListener('input', (e) => {
-            setAmbientVolume(parseFloat(e.target.value));
-        });
-    }
-
-    const chimeFileInput = document.getElementById('chime-file-input');
-    const uploadChimeBtn = document.getElementById('upload-chime-btn');
-
-    if (uploadChimeBtn && chimeFileInput) {
-        uploadChimeBtn.addEventListener('click', () => {
-            if (customNotifs.length < 10) {
-                chimeFileInput.click();
-            }
-        });
-
-        chimeFileInput.addEventListener('change', async (e) => {
-            const file = e.target.files[0];
-            if (file) {
-                try {
-                    const dataUrl = await loadFileAsDataURL(file);
-                    customNotifs.push({ name: file.name, src: dataUrl });
-                    store.set('customNotifsData', customNotifs);
-                    updateCustomNotifsUI();
-                    updateSoundSelectors();
-                    
-                    const notifSelector = document.getElementById('notification-sound-selector');
-                    if (notifSelector) {
-                        notifSelector.value = `custom-notif-${customNotifs.length - 1}`;
-                    }
-                } catch (err) {
-                    console.error('Error uploading custom notification sound:', err);
-                }
-            }
-            e.target.value = '';
-        });
-    }
-
-    const ambientFileInput = document.getElementById('ambient-file-input');
-    const uploadAmbientBtn = document.getElementById('upload-ambient-btn');
-    const deleteAmbientBtn = document.getElementById('delete-custom-ambient-btn');
-
-    if (uploadAmbientBtn && ambientFileInput) {
-        uploadAmbientBtn.addEventListener('click', () => {
-            ambientFileInput.click();
-        });
-
-        ambientFileInput.addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    const dataUrl = ev.target.result;
-                    setCustomAmbientData(dataUrl);
-                    store.set('customAmbientData', dataUrl);
-                    updateCustomAmbientUI();
-                    updateSoundSelectors();
-                    
-                    const ambientSelector = document.getElementById('ambient-noise-selector');
-                    if (ambientSelector) {
-                        ambientSelector.value = 'custom-ambient';
-                        toggleAmbientNoise();
-                    }
-                };
-                reader.readAsDataURL(file);
-            }
-            e.target.value = '';
-        });
-    }
-
-    if (deleteAmbientBtn) {
-        deleteAmbientBtn.addEventListener('click', () => {
-            setCustomAmbientData(null);
-            store.delete('customAmbientData');
-            updateCustomAmbientUI();
-            updateSoundSelectors();
-            toggleAmbientNoise();
-        });
-    }
-}
-
-export async function saveCustomSoundPack(packName, notifs, ambient) {
-    await savePackLogic(packName, notifs, ambient);
-    updateSoundSelectors(); 
-    updateCustomPackUI(); 
-
-    const packSelector = document.getElementById('sound-pack-selector');
-    if (packSelector) {
-        packSelector.value = packName;
-        toggleAmbientNoise();
-    }
-    alert(`Custom soundpack "${packName}" saved successfully!`);
-}
-
-export async function deleteCustomSoundPack(packName) {
-    const success = await deletePackLogic(packName);
-    if (success) {
+    toggleAmbientNoise();
+    byId('test-chime-btn').addEventListener('click', () => playChime('test'));
+    byId('sound-pack-selector').addEventListener('change', () => {
         updateSoundSelectors();
-        updateCustomPackUI();
-        alert(`Custom soundpack "${packName}" deleted.`);
+        toggleAmbientNoise();
+        savePreferences();
+    });
+    byId('notification-sound-selector').addEventListener('change', savePreferences);
+    byId('ambient-noise-selector').addEventListener('change', () => {
+        toggleAmbientNoise();
+        savePreferences();
+    });
+    for (const [id, setVolume] of [['chime-volume', setChimeVolume], ['ambient-volume', setAmbientVolume]]) {
+        byId(id).addEventListener('input', event => {
+            setVolume(Number(event.target.value));
+            savePreferences();
+        });
     }
+    setupIndividualUploads();
 }
 
-export { 
-    playChime, 
+function setupIndividualUploads() {
+    async function upload(file, isChime) {
+        const src = await importAudioFile(file);
+        const previous = customAmbientData;
+        try {
+            if (isChime) {
+                const notifications = [...customNotifs, { name: file.name, src }];
+                await store.setConfirmed('customNotifsData', notifications);
+                setCustomNotifs(notifications);
+                updateCustomNotifsUI(savePreferences);
+                updateSoundSelectors({ chime: 'custom-notif-' + (notifications.length - 1) });
+            } else {
+                await store.setConfirmed('customAmbientData', src);
+                setCustomAmbientData(src);
+                updateCustomAmbientUI();
+                updateSoundSelectors({ ambient: 'custom-ambient' });
+                toggleAmbientNoise();
+            }
+        } catch (error) {
+            await removeAudioFile(src);
+            throw error;
+        }
+        savePreferences();
+        if (!isChime) await removeAudioFile(previous);
+    }
 
-    toggleAmbientNoise, 
-    loadFileAsDataURL, 
-    updateCustomPackUI,
-    updateSoundSelectors,
-    updateCustomNotifsUI,
-    updateCustomAmbientUI
-};
+    for (const kind of ['chime', 'ambient']) {
+        const input = byId(kind + '-file-input');
+        const button = byId('upload-' + kind + '-btn');
+        button.addEventListener('click', () => input.click());
+        input.addEventListener('change', async () => {
+            const file = input.files[0];
+            if (!file) return;
+            button.disabled = true;
+            try { await upload(file, kind === 'chime'); }
+            catch (error) { alert(error.message); }
+            finally {
+                input.value = '';
+                button.disabled = false;
+            }
+        });
+    }
+    byId('delete-custom-ambient-btn').addEventListener('click', async () => {
+        const previous = customAmbientData;
+        store.delete('customAmbientData');
+        setCustomAmbientData(null);
+        updateCustomAmbientUI();
+        const wasActive = byId('ambient-noise-selector').value === 'custom-ambient';
+        updateSoundSelectors();
+        if (wasActive) toggleAmbientNoise();
+        savePreferences();
+        await removeAudioFile(previous);
+    });
+}
+
+export async function saveCustomSoundPack(name, notifications, backgrounds) {
+    await savePack(name, notifications, backgrounds);
+    updateCustomPackUI();
+    updateSoundSelectors({ pack: name, chime: '', ambient: 'none' });
+    toggleAmbientNoise();
+    savePreferences();
+}
+
+export async function deleteCustomSoundPack(name) {
+    const removed = await deletePack(name);
+    const wasActive = byId('sound-pack-selector').value === name;
+    updateCustomPackUI();
+    updateSoundSelectors();
+    if (wasActive) {
+        toggleAmbientNoise();
+        savePreferences();
+    }
+    await Promise.all([...removed.notifs, ...removed.ambient].map(track => removeAudioFile(track.src)));
+}
+
+export { playChime, toggleAmbientNoise };

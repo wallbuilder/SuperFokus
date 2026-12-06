@@ -5,11 +5,59 @@ let completedRounds = 0;
 let dailyStats = {}; // { "YYYY-MM-DD": minutes }
 let sessionHistory = []; // [{ time, mode, duration }]
 
+// Daily chart buckets in older profiles use UTC. Use completion timestamps for the
+// home screen's local day, then keep its total independently of the 50-entry history.
+let todayProgress;
+let midnightTimer;
+
+function localDay(date) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
+}
+
+function progressFor(now) {
+    const day = localDay(now);
+    if (todayProgress?.day !== day) {
+        const entries = sessionHistory.filter(entry => localDay(new Date(entry.time)) === day);
+        todayProgress = {
+            day,
+            minutes: entries.reduce((total, entry) => total + (Number(entry.duration) || 0), 0),
+            completed: entries.length > 0,
+            // On upgrade the old history can be missing earlier sessions from today.
+            partial: entries.length === 50 && completedRounds > 50
+        };
+    }
+    return todayProgress;
+}
+
+function renderHomeProgress() {
+    const now = new Date();
+    const progress = progressFor(now);
+    const link = document.getElementById('home-progress');
+    document.getElementById('home-prompt').hidden = progress.completed;
+    link.hidden = !progress.completed;
+    if (progress.completed) {
+        const unit = progress.minutes === 1 ? 'minute' : 'minutes';
+        link.textContent = progress.minutes
+            ? `${progress.partial ? 'At least ' : ''}${progress.minutes} ${unit} focused today`
+            : 'Focus session completed today';
+    }
+    clearTimeout(midnightTimer);
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 0, 0);
+    midnightTimer = setTimeout(renderHomeProgress, midnight - now);
+}
+
 export async function initStats() {
     totalFocusTime = await store.get('totalFocusTime', 0);
     completedRounds = await store.get('completedRounds', 0);
     dailyStats = await store.get('dailyStats', {});
     sessionHistory = await store.get('sessionHistory', []);
+    todayProgress = await store.get('dashboardFocusToday', null);
+    document.getElementById('home-progress').addEventListener('click', () => {
+        document.querySelector('[data-modal="modal-focus-stats"]').click();
+    });
+    window.addEventListener('focus', renderHomeProgress);
+    document.addEventListener('visibilitychange', renderHomeProgress);
     await updateStatsUI();
 }
 
@@ -18,6 +66,7 @@ export async function updateStatsUI() {
     const statRoundsEl = document.getElementById('stat-rounds');
     if (statTotalTimeEl) statTotalTimeEl.innerText = `${totalFocusTime}m`;
     if (statRoundsEl) statRoundsEl.innerText = completedRounds;
+    renderHomeProgress();
     renderHistory();
 }
 
@@ -67,10 +116,13 @@ export function renderHistory() {
 }
 
 export function recordFocusSession(minutes, mode = 'Focus Session') {
+    const now = new Date();
+    const progress = progressFor(now);
+    progress.minutes += minutes;
+    progress.completed = true;
     totalFocusTime += minutes;
     completedRounds += 1;
     
-    const now = new Date();
     sessionHistory.push({
         time: now.toISOString(),
         mode: mode,
@@ -82,13 +134,8 @@ export function recordFocusSession(minutes, mode = 'Focus Session') {
     const today = now.toISOString().split('T')[0];
     dailyStats[today] = (dailyStats[today] || 0) + minutes;
     
-    setTimeout(() => {
-        store.set('totalFocusTime', totalFocusTime);
-        store.set('completedRounds', completedRounds);
-        store.set('sessionHistory', sessionHistory);
-        store.set('dailyStats', dailyStats);
-    }, 0);
-    
+    store.setMultiple({ totalFocusTime, completedRounds, sessionHistory, dailyStats, dashboardFocusToday: progress });
+
     updateStatsUI();
     renderChart();
 }

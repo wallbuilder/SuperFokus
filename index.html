@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' data: blob:;">
     <meta charset="UTF-8">
     <title>SuperFokus Dashboard</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -993,6 +993,18 @@
       }
       #dashboard-layout { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(190px,1fr); gap:15px; margin-top:10px; }
       #dashboard-layout .home-menu { grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; }
+      .mode-description, .pinned-name { margin-top:.35rem; font-size:.85rem; font-weight:400; line-height:1.3; }
+      .hide-mode-descriptions .mode-description { display:none; }
+      #quick-start-tile { display:flex; flex-direction:column; min-width:0; border:1px solid var(--input-border); border-radius:15px; background:var(--timer-bg); color:var(--timer-text); overflow-wrap:anywhere; }
+      #quick-start { flex:1; background:transparent; color:inherit; box-shadow:none; padding:1rem .8rem .5rem; }
+      #quick-start .icon { font-size:1.65rem; margin-bottom:.25rem; }
+      #quick-start:disabled { opacity:.7; cursor:default; transform:none; }
+      #change-quick-start, #dashboard-subtitle button { background:transparent; color:inherit; border:0; font:inherit; text-decoration:underline; text-underline-offset:.2em; cursor:pointer; }
+      #change-quick-start { align-self:center; padding:.4rem .75rem .65rem; font-size:.85rem; }
+      #dashboard-subtitle button { padding:0; }
+      /* Cyber themes outline buttons globally. These actions share their tile or heading. */
+      #quick-start, #change-quick-start, #dashboard-subtitle button { border:none !important; box-shadow:none !important; background:transparent !important; color:inherit !important; }
+      #dashboard-layout button:focus-visible, #dashboard-subtitle button:focus-visible { outline:3px solid var(--accent-color); outline-offset:2px; }
       #quick-look { align-self:start; min-width:0; display:flex; flex-direction:column; gap:.65rem; padding:1.4rem; border:1px solid var(--input-border); border-radius:15px; background:color-mix(in srgb,var(--timer-bg) 94%,var(--accent-color)); color:var(--timer-text); box-shadow:0 4px 10px #0001; overflow-wrap:anywhere; }
       #quick-heading { font:500 .92rem Roboto,sans-serif; margin:0 0 .35rem; padding:0; border:none; color:inherit; }
       #quick-mode { font-size:1.4rem; }
@@ -1084,6 +1096,7 @@
             
             <div class="tabs" style="display: flex; gap: 10px; margin-bottom: 15px; border-bottom: 2px solid var(--border-color); padding-bottom: 10px; overflow-x: auto;">
                 <button class="tab-btn active" data-tab="tab-themes" style="background: none; border: none; color: var(--text-color); padding: 5px 10px; cursor: pointer; font-size: 1rem; font-weight: 500; border-radius: 5px; transition: 0.3s;">Themes</button>
+                <button class="tab-btn" data-tab="tab-dashboard" style="background: none; border: none; color: var(--text-color); padding: 5px 10px; cursor: pointer; font-size: 1rem; font-weight: 500; border-radius: 5px; transition: 0.3s;">Dashboard</button>
                 <button class="tab-btn" data-tab="tab-sounds" style="background: none; border: none; color: var(--text-color); padding: 5px 10px; cursor: pointer; font-size: 1rem; font-weight: 500; border-radius: 5px; transition: 0.3s;">Sounds</button>
                 <button class="tab-btn" data-tab="tab-integration" style="background: none; border: none; color: var(--text-color); padding: 5px 10px; cursor: pointer; font-size: 1rem; font-weight: 500; border-radius: 5px; transition: 0.3s;">Integration</button>
                 <button class="tab-btn" data-tab="tab-advanced" style="background: none; border: none; color: var(--text-color); padding: 5px 10px; cursor: pointer; font-size: 1rem; font-weight: 500; border-radius: 5px; transition: 0.3s;">Advanced</button>
@@ -1184,112 +1197,122 @@
                 </div>
             </div>
 
+            <div id="tab-dashboard" class="tab-content" style="display:none;">
+                <div class="form-group">
+                    <label for="quick-start-preset">Quick Start preset</label>
+                    <select id="quick-start-preset"></select>
+                </div>
+                <label><input type="checkbox" id="show-mode-descriptions" checked> Show mode descriptions on the dashboard</label>
+            </div>
+
             <!-- Sounds Tab -->
             <div id="tab-sounds" class="tab-content" style="display: none;">
-                
-                <div style="font-size: 1.1rem; margin-bottom: 15px; font-weight: 500;">Sound Settings</div>
-                
+
+
                 <div class="form-group" style="margin-bottom: 25px;">
-                    <label>Sound Library Pack:</label>
+                    <label for="sound-pack-selector">Sound pack</label>
                     <select id="sound-pack-selector" style="width: 100%; margin-bottom: 5px;">
                         <option value="classic">Classic (Default)</option>
                         <option value="nature">Nature (Zen)</option>
                         <option value="mechanical">Mechanical</option>
                     </select>
-                    <small style="display: block; color: var(--timer-subtext);">The selected pack determines the available ambient and notification sounds below.</small>
+                    <small style="display: block; color: var(--timer-subtext);">A pack groups alert and background sounds. Your choices save automatically.</small>
                 </div>
 
                 <div style="background: var(--timer-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color);">
-                    <h3 style="margin-top: 0; font-size: 1rem; color: var(--timer-subtext); margin-bottom: 20px;">Pack Specific Sounds</h3>
-                    
+
                     <div class="form-group" style="margin-bottom: 25px;">
-                        <label>Notification Sound:</label>
-                        <select id="notification-sound-selector" style="width: 100%; margin-bottom: 10px;">
-                            <option value="notif-1">Notification Sound 1</option>
-                            <option value="notif-2">Notification Sound 2</option>
-                            <option value="notif-3">Notification Sound 3</option>
-                        </select>
+                        <label for="notification-sound-selector">Alert sound</label>
+                        <select id="notification-sound-selector" style="width: 100%; margin-bottom: 10px;"></select>
                         <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 10px;">
-                            <label style="margin: 0;">Volume:</label>
+                            <label for="chime-volume" style="margin: 0;">Alert volume</label>
                             <input type="range" id="chime-volume" min="0" max="1" step="0.1" value="1" style="flex: 1;">
-                            <button class="action-btn" id="test-chime-btn" style="margin-top: 0; width: auto; padding: 0.5rem 1rem; background: var(--header-grad-1);">Test</button>
+                            <button class="action-btn" id="test-chime-btn" style="margin-top: 0; width: auto; padding: 0.5rem 1rem; background: var(--header-grad-1);">Play alert</button>
                         </div>
-                        <div>
-                            <input type="file" id="chime-file-input" accept="audio/*" style="display: none;">
-                            <button class="action-btn" id="upload-chime-btn" style="margin-top: 0; width: 100%; background: var(--input-bg); color: var(--text-color); border: 1px solid var(--border-color);">Upload Custom Notification</button>
-                        </div>
-                        <div id="custom-notifs-container" style="display: flex; flex-direction: column; gap: 5px; margin-top: 10px;"></div>
+
                     </div>
-                    
+
                     <div class="form-group" style="margin-bottom: 25px;">
-                        <label>Alert Triggers:</label>
-                        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
+                        <div id="alert-times-label">Play the alert when</div>
+                        <div role="group" aria-labelledby="alert-times-label" style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
                             <label style="display: flex; align-items: center; gap: 10px; font-weight: normal; margin: 0;">
-                                <input type="checkbox" id="alert-session-start" checked> Session Start
+                                <input type="checkbox" id="alert-session-start" checked> A session starts
                             </label>
                             <label style="display: flex; align-items: center; gap: 10px; font-weight: normal; margin: 0;">
-                                <input type="checkbox" id="alert-break-start" checked> Break Start
+                                <input type="checkbox" id="alert-break-start" checked> A break starts
                             </label>
                             <label style="display: flex; align-items: center; gap: 10px; font-weight: normal; margin: 0;">
-                                <input type="checkbox" id="alert-session-complete" checked> Session Complete
+                                <input type="checkbox" id="alert-session-complete" checked> A session ends
                             </label>
                         </div>
                     </div>
 
                     <div class="form-group" style="margin-bottom: 0; padding-top: 20px; border-top: 1px solid var(--border-color);">
-                        <label>Ambient Background Noise:</label>
+                        <label for="ambient-noise-selector">Background sound</label>
                         <select id="ambient-noise-selector" style="width: 100%; margin-top: 5px;">
                             <option value="none">None</option>
                         </select>
                         <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px; margin-bottom: 10px;">
-                            <label style="margin: 0;">Volume:</label>
+                            <label for="ambient-volume" style="margin: 0;">Background volume</label>
                             <input type="range" id="ambient-volume" min="0" max="1" step="0.1" value="0.5" style="flex: 1;">
                         </div>
-                        <div>
-                            <input type="file" id="ambient-file-input" accept="audio/*" style="display: none;">
-                            <button class="action-btn" id="upload-ambient-btn" style="margin-top: 0; width: 100%; background: var(--input-bg); color: var(--text-color); border: 1px solid var(--border-color);">Upload Custom Background Noise</button>
-                        </div>
-                        <div id="custom-ambient-container" style="display:none; align-items: center; gap: 10px; margin-top: 10px; padding: 10px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 8px;">
-                            <span style="flex: 1; font-size: 0.9rem;" id="custom-ambient-label">Custom BG Active</span>
-                            <button class="action-btn" id="delete-custom-ambient-btn" style="margin-top: 0; background: #e74c3c; width: auto; padding: 5px 10px;">Delete</button>
-                        </div>
+
                     </div>
                 </div>
 
-                <div style="margin-top: 25px; padding-top: 20px; border-top: 2px solid var(--border-color);">
-                    <h3 style="margin-top: 0; font-size: 1.1rem; color: var(--timer-subtext); margin-bottom: 15px;">Custom Soundpack Creator</h3>
-                    
-                    <div class="form-group">
-                        <label for="custom-pack-name">Soundpack Name:</label>
-                        <input type="text" id="custom-pack-name" placeholder="e.g. My Custom Pack" style="width: 100%;">
+                <details id="individual-sounds" style="margin-top: 20px;">
+                    <summary style="cursor: pointer; font-weight: 500;">Add your own sound</summary>
+                    <p>Choose a file to use with any pack.</p>
+                    <div>
+                        <input type="file" id="chime-file-input" accept="audio/*" style="display: none;">
+                        <button class="action-btn" id="upload-chime-btn" style="margin-top: 0; width: 100%; background: var(--input-bg); color: var(--text-color); border: 1px solid var(--border-color);">Choose an alert file</button>
                     </div>
+                    <div id="custom-notifs-container" style="display: flex; flex-direction: column; gap: 5px; margin-top: 10px;"></div>
+                    <div>
+                        <input type="file" id="ambient-file-input" accept="audio/*" style="display: none;">
+                        <button class="action-btn" id="upload-ambient-btn" style="margin-top: 0; width: 100%; background: var(--input-bg); color: var(--text-color); border: 1px solid var(--border-color);">Choose a background file</button>
+                    </div>
+                    <div id="custom-ambient-container" style="display:none; align-items: center; gap: 10px; margin-top: 10px; padding: 10px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 8px;">
+                        <span style="flex: 1; font-size: 0.9rem;" id="custom-ambient-label">Uploaded background sound</span>
+                        <button class="action-btn" id="delete-custom-ambient-btn" style="margin-top: 0; background: #e74c3c; width: auto; padding: 5px 10px;">Delete</button>
+                    </div>
+                </details>
 
-                    <div class="form-group">
-                        <label for="custom-notif-upload">Upload Custom Notifications:</label>
-                        <input type="file" id="custom-notif-upload" accept="audio/*" multiple style="display: none;">
-                        <button class="action-btn" id="custom-notif-upload-btn" style="margin-top: 0; width: 100%; background: var(--header-grad-1);">Add Notification Sound(s)</button>
-                        <div id="custom-notif-preview" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px;"></div>
-                    </div>
+                <details id="sound-library" style="margin-top: 20px;">
+                    <summary style="cursor: pointer; font-weight: 500;">Create or delete a sound pack</summary>
+                    <fieldset id="pack-editor" style="border: 0; padding: 0; margin: 20px 0 0;">
+                        <legend>Create a sound pack</legend>
+                        <div class="form-group">
+                            <label for="custom-pack-name">Pack name</label>
+                            <input type="text" id="custom-pack-name" placeholder="e.g. Rainy afternoon" style="width: 100%;">
+                        </div>
 
-                    <div class="form-group">
-                        <label for="custom-ambient-upload">Upload Custom Ambient Sounds:</label>
-                        <input type="file" id="custom-ambient-upload" accept="audio/*" multiple style="display: none;">
-                        <button class="action-btn" id="custom-ambient-upload-btn" style="margin-top: 0; width: 100%; background: var(--header-grad-1);">Add Ambient Sound(s)</button>
-                        <div id="custom-ambient-preview" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px;"></div>
-                    </div>
-                    
-                    <button class="action-btn" id="save-custom-pack-btn" style="background: #27ae60;">Save Custom Soundpack</button>
+                        <div class="form-group">
+                            <input type="file" id="custom-notif-upload" accept="audio/*" multiple style="display: none;">
+                            <button class="action-btn" id="custom-notif-upload-btn" style="margin-top: 0; width: 100%; background: var(--header-grad-1);">Add alert files</button>
+                            <div id="custom-notif-preview" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px;"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <input type="file" id="custom-ambient-upload" accept="audio/*" multiple style="display: none;">
+                            <button class="action-btn" id="custom-ambient-upload-btn" style="margin-top: 0; width: 100%; background: var(--header-grad-1);">Add background files</button>
+                            <div id="custom-ambient-preview" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px;"></div>
+                        </div>
+
+                        <button class="action-btn" id="save-custom-pack-btn" style="background: #27ae60;">Save and use this pack</button>
+                    </fieldset>
 
                     <div class="form-group" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border-color);">
-                        <label for="custom-packs-selector">My Custom Soundpacks:</label>
+                        <label for="custom-packs-selector">Pack to delete</label>
                         <div style="display: flex; gap: 10px;">
                             <select id="custom-packs-selector" style="flex: 1;">
-                                <option value="none">No Custom Packs</option>
+                                <option value="">No custom packs</option>
                             </select>
-                            <button class="action-btn" id="delete-custom-pack-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c;">Delete Selected</button>
+                            <button class="action-btn" id="delete-custom-pack-btn" disabled style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c;">Delete pack</button>
                         </div>
                     </div>
-                </div>
+                    <p id="pack-feedback" role="status"></p>
+                </details>
             </div>
 
             <!-- Integration Tab -->
@@ -1554,30 +1577,43 @@
 
     <div class="container">
       <h1 id="dashboard-title">Dashboard</h1>
-        <h2 id="dashboard-subtitle" style="margin-top: 0; margin-bottom: 1.5rem; color: var(--timer-subtext);">Select a Fokus Mode to get started</h2>
+      <h2 id="dashboard-subtitle" style="margin-top:0; margin-bottom:1.5rem; color:var(--timer-subtext);">
+        <span id="home-subtitle"><span id="home-prompt">Select a Fokus Mode to get started</span><button id="home-progress" title="Open Fokus Stats" hidden></button></span>
+        <button id="select-another-mode-btn" hidden>Select another Fokus Mode</button>
+      </h2>
       
       <div id="dashboard-layout">
       <div id="home-menu" class="home-menu">
         <button class="home-btn" data-mode="repeating-reminders">
-          <span class="icon">⟳</span> Repeating Reminders
+          <span class="icon">⟳</span><span class="mode-name">Repeating Reminders</span>
+          <span class="mode-description">Repeat a reminder.</span>
         </button>
         <button class="home-btn" data-mode="pomo-style">
-          <span class="icon pomo-icon">✓</span> Pomo Style
+          <span class="icon pomo-icon">✓</span><span class="mode-name">Pomo Style</span>
+          <span class="mode-description">Alternate focus and breaks.</span>
         </button>
         <button class="home-btn" data-mode="micro-sprint">
-          <span class="icon mask-icon" style="-webkit-mask-image: url('assets/micro-sprint.png'); mask-image: url('assets/micro-sprint.png'); height: 1em; width: 1em;"></span> Micro-Task Sprint
+          <span class="icon mask-icon" style="-webkit-mask-image: url('assets/micro-sprint.png'); mask-image: url('assets/micro-sprint.png'); height: 1em; width: 1em;"></span><span class="mode-name">Micro-Task Sprint</span>
+          <span class="mode-description">Time each task.</span>
         </button>
         <button class="home-btn" data-mode="flow-state">
-          <span class="icon mask-icon" style="-webkit-mask-image: url('assets/flow-state.png'); mask-image: url('assets/flow-state.png'); height: 1em; width: 1em;"></span> Flow State Stopwatch
+          <span class="icon mask-icon" style="-webkit-mask-image: url('assets/flow-state.png'); mask-image: url('assets/flow-state.png'); height: 1em; width: 1em;"></span><span class="mode-name">Flow State Stopwatch</span>
+          <span class="mode-description">Focus without a time limit.</span>
         </button>
         <button class="home-btn" data-mode="health-mode">
-          <span class="icon">♡</span> Health Mode
+          <span class="icon">♡</span><span class="mode-name">Health Mode</span>
+          <span class="mode-description">Eye and posture breaks.</span>
         </button>
-        <button class="home-btn" style="background: var(--timer-bg); color: var(--timer-subtext); cursor: not-allowed; opacity: 0.8; border: 1px solid var(--border-color); box-shadow: none;">
-          <span class="icon">❓</span> Coming Soon
-        </button>
+        <div id="quick-start-tile">
+          <button id="quick-start" class="home-btn" disabled>
+            <span class="icon" aria-hidden="true">▶</span>Quick Start
+            <span id="quick-start-name" class="pinned-name"></span>
+          </button>
+          <button id="change-quick-start">Change preset</button>
+        </div>
         <button class="home-btn workflow-btn" data-mode="workflows" style="grid-column: span 2;">
-          <span class="icon" style="font-size: 1.5rem; margin-bottom: 5px;">⚙</span> Workflows
+          <span class="icon" style="font-size: 1.5rem; margin-bottom: 5px;">⚙</span><span class="mode-name">Workflows</span>
+          <span class="mode-description">Run your modes in sequence.</span>
         </button>
       </div>
 

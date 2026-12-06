@@ -1,5 +1,3 @@
-import { customNotifs, customAmbientData, soundPacks } from './audio-definitions.js';
-
 let chimeAudio = null;
 const chimeAudioElement = document.getElementById('chime-audio');
 if (chimeAudioElement) {
@@ -151,20 +149,18 @@ export function toggleAmbientNoise() {
     stopSynthAmbient();
     
     if (type === 'none') {
+        ambientAudio.removeAttribute('src');
+        ambientAudio.load();
         return;
     }
 
-    if (type.startsWith('classic-bg-') || type.startsWith('mech-bg-')) {
+    const src = ambientSelector.selectedOptions[0]?.dataset.src;
+    if (!src && (type.startsWith('classic-bg-') || type.startsWith('mech-bg-'))) {
         startSynthAmbient(type, vol);
         return;
     }
 
-    if (type === 'custom-ambient' && customAmbientData) {
-        ambientAudio.src = customAmbientData;
-    } else {
-        ambientAudio.src = `assets/sounds/${type}.mp3`;
-    }
-    
+    ambientAudio.src = src || `assets/sounds/${type}.mp3`;
     ambientAudio.volume = vol;
     ambientAudio.play().catch(e => console.log('Ambient play failed:', e));
 }
@@ -264,58 +260,20 @@ export function playChime(eventType = 'test') {
     
     const selectedNotif = notifSelector ? notifSelector.value : `${pack}-notif-1`;
 
-    if (selectedNotif && selectedNotif.startsWith('custom-notif-')) {
-        if (chimeAudio) {
-            const chimeVolumeInput = document.getElementById('chime-volume');
-            if (chimeVolumeInput) chimeAudio.volume = parseFloat(chimeVolumeInput.value);
-            const idx = parseInt(selectedNotif.split('-').pop(), 10);
-            if (customNotifs[idx]) {
-                const item = customNotifs[idx];
-                const soundSrc = (item && typeof item === 'object') ? item.src : item;
-                if (soundSrc) {
-                    chimeAudio.src = soundSrc;
-                    chimeAudio.currentTime = 0;
-                    chimeAudio.play().catch(e => {
-                        console.warn(`[Audio] Failed to play custom notification ${idx}, using fallback.`, e);
-                        playSynthChime(pack, eventType);
-                    });
-                    return;
-                }
-            }
-        }
+    if (!selectedNotif) return;
+    const src = notifSelector?.selectedOptions[0]?.dataset.src;
+    if (!chimeAudio || (pack === 'classic' && !src)) {
         playSynthChime(pack, eventType);
         return;
     }
-
-    if (pack === 'classic') {
+    chimeAudio.volume = Number(document.getElementById('chime-volume').value);
+    chimeAudio.src = src || `assets/sounds/${selectedNotif}.mp3`;
+    chimeAudio.currentTime = 0;
+    chimeAudio.play().catch(error => {
+        if (error.name === 'AbortError') return;
+        console.warn(`[Audio] Could not play ${selectedNotif}`, error);
         playSynthChime(pack, eventType);
-        return;
-    }
-
-    if (chimeAudio) {
-        const chimeVolumeInput = document.getElementById('chime-volume');
-        if (chimeVolumeInput) chimeAudio.volume = parseFloat(chimeVolumeInput.value);
-        if (selectedNotif.startsWith('custom-notif-')) {
-            const idx = parseInt(selectedNotif.split('-').pop(), 10);
-            const item = customNotifs[idx];
-            chimeAudio.src = (item && typeof item === 'object') ? item.src : item;
-        } else {
-            chimeAudio.src = `assets/sounds/${selectedNotif}.mp3`;
-        }
-
-        chimeAudio.currentTime = 0;
-        chimeAudio.play().catch(e => {
-            console.warn(`[Audio] Failed to play ${selectedNotif}, using fallback.`, e);
-            if (selectedNotif !== 'nature-notif-1') {
-                chimeAudio.src = 'assets/sounds/nature-notif-1.mp3';
-                chimeAudio.play().catch(() => playSynthChime(pack, eventType));
-            } else {
-                playSynthChime(pack, eventType);
-            }
-        });
-    } else {
-        playSynthChime(pack, eventType);
-    }
+    });
 }
 
 export function setChimeVolume(vol) {

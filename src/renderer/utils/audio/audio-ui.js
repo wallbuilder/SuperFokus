@@ -1,120 +1,63 @@
 import { store } from '../storage.js';
-import { 
-    soundPacks, 
-    customSoundPacks, 
-    customNotifs, 
-    customAmbientData,
-    setCustomNotifs,
-    setCustomAmbientData
-} from './audio-definitions.js';
-import { toggleAmbientNoise } from './audio-engine.js';
+import { customSoundPacks, soundPacks, customNotifs, customAmbientData } from './audio-definitions.js';
+import { removeAudioFile } from './audio-storage.js';
 
-export function updateSoundSelectors() {
-    try {
-        const packSelector = document.getElementById('sound-pack-selector');
-        const customPacksSelector = document.getElementById('custom-packs-selector');
-
-        const currentPack = packSelector ? packSelector.value : 'classic';
-        let currentNotif = '';
-        let currentAmbient = '';
-
-        const notifSelector = document.getElementById('notification-sound-selector');
-        const ambientSelector = document.getElementById('ambient-noise-selector');
-
-        if (notifSelector) currentNotif = notifSelector.value;
-        if (ambientSelector) currentAmbient = ambientSelector.value;
-
-        if (packSelector) {
-            packSelector.innerHTML = '';
-            Object.keys(soundPacks).filter(key => !customSoundPacks.hasOwnProperty(key)).forEach(packId => {
-                const opt = document.createElement('option');
-                opt.value = packId;
-                opt.innerText = soundPacks[packId].label || packId;
-                packSelector.appendChild(opt);
-            });
-            Object.keys(customSoundPacks).forEach(packId => {
-                const opt = document.createElement('option');
-                opt.value = packId;
-                opt.innerText = customSoundPacks[packId].label || packId;
-                packSelector.appendChild(opt);
-            });
-        }
-
-        if (customPacksSelector) {
-            customPacksSelector.innerHTML = '<option value="none">No Custom Packs</option>';
-            Object.keys(customSoundPacks).forEach(packId => {
-                const opt = document.createElement('option');
-                opt.value = packId;
-                opt.innerText = customSoundPacks[packId].label || packId;
-                customPacksSelector.appendChild(opt);
-            });
-            customPacksSelector.value = 'none';
-        }
-
-        if (packSelector) {
-            if (soundPacks[currentPack]) {
-                packSelector.value = currentPack;
-            } else {
-                packSelector.value = 'classic';
-            }
-        }
-
-        const pack = packSelector ? packSelector.value : 'classic';
-
-        if (notifSelector && ambientSelector) {
-            notifSelector.innerHTML = '';
-            if (soundPacks[pack]) {
-                soundPacks[pack].notifs.forEach(n => {
-                    const opt = document.createElement('option');
-                    opt.value = n.id;
-                    opt.innerText = n.label;
-                    notifSelector.appendChild(opt);
-                });
-            }
-            
-            customNotifs.forEach((n, idx) => {
-                const opt = document.createElement('option');
-                opt.value = `custom-notif-${idx}`;
-                const name = (n && typeof n === 'object') ? (n.name || `Custom Notification ${idx + 1}`) : `Custom Notification ${idx + 1}`;
-                opt.innerText = name;
-                notifSelector.appendChild(opt);
-            });
-
-            ambientSelector.innerHTML = '<option value="none">None</option>';
-            if (soundPacks[pack]) {
-                soundPacks[pack].ambient.forEach(a => {
-                    const opt = document.createElement('option');
-                    opt.value = a.id;
-                    opt.innerText = a.label;
-                    ambientSelector.appendChild(opt);
-                });
-            }
-
-            if (customAmbientData) {
-                const opt = document.createElement('option');
-                opt.value = 'custom-ambient';
-                opt.innerText = 'Custom Background Noise';
-                ambientSelector.appendChild(opt);
-            }
-
-            if (Array.from(notifSelector.options).some(o => o.value === currentNotif)) {
-                notifSelector.value = currentNotif;
-            } else {
-                notifSelector.value = notifSelector.options[0] ? notifSelector.options[0].value : '';
-            }
-
-            if (Array.from(ambientSelector.options).some(o => o.value === currentAmbient)) {
-                ambientSelector.value = currentAmbient;
-            } else {
-                ambientSelector.value = 'none';
-            }
-        }
-    } catch (error) {
-        console.error('Error in updateSoundSelectors:', error);
-    }
+function selectAvailable(select, value) {
+    if (Array.from(select.options).some(option => option.value === value)) select.value = value;
 }
 
-export function updateCustomNotifsUI() {
+export function updateSoundSelectors({
+    pack = document.getElementById('sound-pack-selector').value,
+    chime = document.getElementById('notification-sound-selector').value,
+    ambient = document.getElementById('ambient-noise-selector').value
+} = {}) {
+    const selector = document.getElementById('sound-pack-selector');
+    const notifications = document.getElementById('notification-sound-selector');
+    const backgrounds = document.getElementById('ambient-noise-selector');
+    const packs = { ...soundPacks, ...customSoundPacks };
+    selector.replaceChildren(...Object.entries(packs).map(([id, entry]) => new Option(entry.label || id, id)));
+    selectAvailable(selector, pack);
+
+    const selected = packs[selector.value];
+    function trackOption(track) {
+        const option = new Option(track.label, track.id);
+        if (track.src) {
+            option.value = 'pack:' + selector.value + ':' + track.id;
+            option.dataset.src = track.src;
+        }
+        return option;
+    }
+    notifications.replaceChildren(...selected.notifs.map(trackOption));
+    customNotifs.forEach((item, index) => {
+        const option = new Option(item.name || `Custom notification ${index + 1}`, 'custom-notif-' + index);
+        option.dataset.src = item.src;
+        notifications.add(option);
+    });
+    if (!notifications.length) notifications.add(new Option('None', ''));
+    selectAvailable(notifications, chime);
+    document.getElementById('test-chime-btn').disabled = !notifications.value;
+
+    backgrounds.replaceChildren(new Option('None', 'none'), ...selected.ambient.map(trackOption));
+    if (customAmbientData) {
+        const option = new Option('Uploaded background sound', 'custom-ambient');
+        option.dataset.src = customAmbientData;
+        backgrounds.add(option);
+    }
+    selectAvailable(backgrounds, ambient);
+}
+
+export function updateCustomPackUI() {
+    const selector = document.getElementById('custom-packs-selector');
+    const previous = selector.value;
+    const packs = Object.entries(customSoundPacks);
+    selector.replaceChildren(new Option(packs.length ? 'Select a pack' : 'No custom packs', ''),
+        ...packs.map(([id, pack]) => new Option(pack.label || id, id)));
+    selectAvailable(selector, previous);
+    selector.disabled = !packs.length;
+    document.getElementById('delete-custom-pack-btn').disabled = !selector.value;
+}
+
+export function updateCustomNotifsUI(savePreferences) {
     const container = document.getElementById('custom-notifs-container');
     if (!container) return;
     
@@ -132,7 +75,7 @@ export function updateCustomNotifsUI() {
         label.style.flex = '1';
         label.style.fontSize = '0.9rem';
         const name = (n && typeof n === 'object') ? (n.name || `Custom Notification ${idx + 1}`) : `Custom Notification ${idx + 1}`;
-        label.innerText = `Custom Notification ${idx + 1} (${name})`;
+        label.textContent = name;
 
         const delBtn = document.createElement('button');
         delBtn.className = 'action-btn';
@@ -141,20 +84,23 @@ export function updateCustomNotifsUI() {
         delBtn.style.background = '#e74c3c';
         delBtn.style.width = 'auto';
         delBtn.innerText = 'Delete';
+        delBtn.setAttribute('aria-label', 'Delete ' + name);
         delBtn.onclick = async () => {
             const item = customNotifs[idx];
             const soundSrc = (item && typeof item === 'object') ? item.src : item;
-            if (window.electronAPI && soundSrc && typeof soundSrc === 'string' && soundSrc.startsWith('file://')) {
-                try {
-                    await window.electronAPI.invoke('delete-audio-file', soundSrc);
-                } catch (err) {
-                    console.error('Failed to delete custom audio file from disk:', err);
-                }
+            const selector = document.getElementById('notification-sound-selector');
+            let chime = selector.value;
+            if (chime.startsWith('custom-notif-')) {
+                const selected = Number(chime.slice('custom-notif-'.length));
+                if (selected === idx) chime = '';
+                if (selected > idx) chime = 'custom-notif-' + (selected - 1);
             }
             customNotifs.splice(idx, 1);
             store.set('customNotifsData', customNotifs);
-            updateCustomNotifsUI();
-            updateSoundSelectors();
+            updateCustomNotifsUI(savePreferences);
+            updateSoundSelectors({ chime });
+            savePreferences();
+            await removeAudioFile(soundSrc);
         };
 
         div.appendChild(label);
@@ -176,23 +122,11 @@ export function updateCustomAmbientUI() {
     const container = document.getElementById('custom-ambient-container');
     if (!container) return;
 
+    document.getElementById('upload-ambient-btn').textContent = customAmbientData
+        ? 'Replace your background file' : 'Choose a background file';
     if (customAmbientData) {
         container.style.display = 'flex';
     } else {
         container.style.display = 'none';
-    }
-}
-
-export function updateCustomPackUI() {
-    const customPacksSelector = document.getElementById('custom-packs-selector');
-    if (customPacksSelector) {
-        customPacksSelector.innerHTML = '<option value="none">No Custom Packs</option>';
-        Object.keys(customSoundPacks).forEach(packId => {
-            const opt = document.createElement('option');
-            opt.value = packId;
-            opt.innerText = customSoundPacks[packId].label || packId;
-            customPacksSelector.appendChild(opt);
-        });
-        customPacksSelector.value = 'none';
     }
 }

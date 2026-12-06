@@ -1,4 +1,4 @@
-import { store, migrateStore } from './utils/storage.js';
+import { migrateStore } from './utils/storage.js';
 import { initializeDomElements, initializeButtonListeners, initializeCustomSoundpackListeners } from './dom-init.js';
 
 // Modular Refactor of renderer.js
@@ -22,10 +22,8 @@ export function returnToHome(isManualUserAction = false) {
     });
     if (homeMenu) homeMenu.style.display = 'grid';
     if (dashboardTitle) dashboardTitle.innerText = 'Dashboard';
-    const dashboardSubtitle = document.getElementById('dashboard-subtitle');
-    if (dashboardSubtitle) {
-        dashboardSubtitle.innerHTML = '<span style="color: var(--timer-subtext);">Select a Fokus Mode to get started</span>';
-    }
+    document.getElementById('home-subtitle').hidden = false;
+    document.getElementById('select-another-mode-btn').hidden = true;
 }
 
 // Initial Setup
@@ -51,25 +49,19 @@ export function switchMode(mode) {
     configSections[mode].classList.add('active');
     const btn = document.querySelector(`.home-btn[data-mode="${mode}"]`);
     if (btn) {
-      const titleText = btn.innerText.replace(/[\n\r]+|[\s]{2,}/g, ' ').trim();
-      if (dashboardTitle) dashboardTitle.innerText = titleText.replace(/^[⟳✓☑⏱⚙❤️♡]\s*/, '');
+      dashboardTitle.textContent = btn.querySelector('.mode-name').textContent;
     }
   }
 
-  const dashboardSubtitle = document.getElementById('dashboard-subtitle');
-  if (dashboardSubtitle) {
-      dashboardSubtitle.innerHTML = '<span id="select-another-mode-btn" style="text-decoration: underline; cursor: pointer; color: var(--accent-color);">Select another Fokus Mode</span>';
-      const selectAnotherBtn = document.getElementById('select-another-mode-btn');
-      if (selectAnotherBtn) {
-          selectAnotherBtn.addEventListener('click', () => {
-              const modal = document.getElementById('choose-extra-mode');
-              if (modal) modal.classList.add('active');
-          });
-      }
-  }
+  document.getElementById('home-subtitle').hidden = true;
+  document.getElementById('select-another-mode-btn').hidden = false;
 }
 
-document.querySelectorAll('.home-btn').forEach(btn => {
+document.getElementById('select-another-mode-btn').addEventListener('click', () => {
+    document.getElementById('choose-extra-mode').classList.add('active');
+});
+
+document.querySelectorAll('.home-btn[data-mode]').forEach(btn => {
   btn.addEventListener('click', () => {
     const mode = btn.getAttribute('data-mode');
     switchMode(mode);
@@ -127,61 +119,26 @@ if (headerTitle) {
               });
           }
           const startupScreen = document.getElementById('startup-screen');
-          const loadingBar = document.getElementById('startup-loading-bar');
-          const loadingText = document.getElementById('startup-loading-text');
-          
-          if (!startupScreen) {
-            await runInitializationSteps(theme, stats, audio, workflows, pomo, repeating, sprint, flow, integration, siteBlocker);
-            return;
+          if (startupScreen) {
+              document.getElementById('startup-loading-bar').style.width = '100%';
+              document.getElementById('startup-loading-text').textContent = 'Starting SuperFokus...';
           }
-          
-          const steps = [
-            { progress: 20, text: 'Core modules loaded.' },
-            { progress: 50, text: 'Initializing UI & Features...' },
-            { progress: 80, text: 'Finalizing setup...' },
-            { progress: 100, text: 'Starting SuperFokus...' }
-          ];
-
-          let currentStep = 0;
-          const executeStepsSequentially = async () => {
-              if (loadingBar) loadingBar.style.width = '100%';
-              if (loadingText) loadingText.innerText = 'Starting SuperFokus...';
-
-              initializeDomElements(workflows.setupWorkflowEventListeners, workflows.setupWorkflowPresetsEventListeners);
-              await Promise.all([
-                  theme.initTheme(), stats.initStats(), audio.initAudio(), workflows.initWorkflows(),
-                  pomo.initPomo(), repeating.initRepeating(), sprint.initSprint(), flow.initFlow(),
-                  integration.setupIntegrationUI(), siteBlocker.initSiteBlocker()
-              ]);
-
-              initializeButtonListeners(repeating.initializeRepeatingButtonListeners); 
-              initializeCustomSoundpackListeners(
-                  audio.updateCustomNotifsUI, audio.updateCustomAmbientUI, audio.updateCustomPackUI,
-                  audio.updateSoundSelectors, audio.loadFileAsDataURL, audio.saveCustomSoundPack, audio.deleteCustomSoundPack
-              );
-              await stats.updateStatsUI();
-              stats.renderChart();
-
+          initializeDomElements(workflows.setupWorkflowEventListeners, workflows.setupWorkflowPresetsEventListeners);
+          await Promise.all([
+              theme.initTheme(), stats.initStats(), audio.initAudio(), workflows.initWorkflows(),
+              pomo.initPomo(), repeating.initRepeating(), sprint.initSprint(), flow.initFlow(),
+              integration.setupIntegrationUI(), siteBlocker.initSiteBlocker()
+          ]);
+          initializeButtonListeners(repeating.initializeRepeatingButtonListeners);
+          initializeCustomSoundpackListeners(audio.saveCustomSoundPack, audio.deleteCustomSoundPack);
+          await stats.updateStatsUI();
+          stats.renderChart();
+          const { initDashboard } = await import('./features/dashboard.js');
+          await initDashboard();
+          if (startupScreen) {
               startupScreen.style.opacity = '0';
               setTimeout(() => { startupScreen.style.display = 'none'; }, 400);
-          };
-          executeStepsSequentially();
-        };
-
-        const runInitializationSteps = async (theme, stats, audio, workflows, pomo, repeating, sprint, flow, integration, siteBlocker) => {
-            initializeDomElements(workflows.setupWorkflowEventListeners, workflows.setupWorkflowPresetsEventListeners);
-            await Promise.all([
-                theme.initTheme(), stats.initStats(), audio.initAudio(), workflows.initWorkflows(),
-                pomo.initPomo(), repeating.initRepeating(), sprint.initSprint(), flow.initFlow(),
-                integration.setupIntegrationUI(), siteBlocker.initSiteBlocker()
-            ]);
-            initializeButtonListeners(repeating.initializeRepeatingButtonListeners);
-            initializeCustomSoundpackListeners(
-                audio.updateCustomNotifsUI, audio.updateCustomAmbientUI, audio.updateCustomPackUI, 
-                audio.updateSoundSelectors, audio.loadFileAsDataURL, audio.saveCustomSoundPack, audio.deleteCustomSoundPack
-            );
-            await stats.updateStatsUI();
-            stats.renderChart();
+          }
         };
 
         if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', initApp);

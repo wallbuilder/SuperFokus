@@ -123,6 +123,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     store: {
         get: (key, defaultValue) => ipcRenderer.invoke('store-get', key, defaultValue),
         set: (key, value) => ipcRenderer.send('store-set', key, value),
+        setConfirmed: (key, value) => ipcRenderer.invoke('store-set', key, value),
         setMultiple: (dataObj) => ipcRenderer.send('store-set-multiple', dataObj),
         delete: (key) => ipcRenderer.send('store-delete', key)
     },

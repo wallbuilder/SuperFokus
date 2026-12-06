@@ -1,7 +1,7 @@
 const { ipcMain, app, Notification, BrowserWindow } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { fileURLToPath } = require('url');
+const { fileURLToPath, pathToFileURL } = require('url');
 const windowManager = require('./WindowManager');
 
 let store = null;
@@ -63,15 +63,17 @@ function isPathInsideDir(targetPath, parentDir) {
 }
 
 async function init() {
-    ipcMain.on('store-set', async (event, key, value) => {
-        if (!windowManager.isOriginSafe(event)) return;
-        try {
-            validateStoreValue(key, value);
-            const activeStore = store || await initStore();
-            if (activeStore) activeStore.set(key, value);
-        } catch (err) {
-            console.error('[IpcMainHandlers] Store validation error:', err.message);
-        }
+    async function writeStoreValue(event, key, value) {
+        if (!windowManager.isOriginSafe(event)) throw new Error('Unknown settings source');
+        validateStoreValue(key, value);
+        const activeStore = store || await initStore();
+        if (!activeStore) throw new Error('Settings storage unavailable');
+        activeStore.set(key, value);
+    }
+
+    ipcMain.handle('store-set', writeStoreValue);
+    ipcMain.on('store-set', (event, key, value) => {
+        writeStoreValue(event, key, value).catch(err => console.error('[Settings]', err.message));
     });
 
     ipcMain.on('store-set-multiple', async (event, dataObj) => {
@@ -202,7 +204,7 @@ async function init() {
         const buffer = Buffer.from(arrayBuffer);
         if (buffer.length > MAX_AUDIO_FILE_SIZE) return null;
         await fs.promises.writeFile(filePath, buffer);
-        return `file://${filePath.replace(/\\/g, '/')}`;
+        return pathToFileURL(filePath).href;
     });
 
     ipcMain.handle('delete-audio-file', async (event, fileUrl) => {
