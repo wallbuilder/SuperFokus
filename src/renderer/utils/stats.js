@@ -96,7 +96,7 @@ export function recordFocusSession(minutes, mode = 'Focus Session') {
 let statsChartInstance = null;
 export function renderChart() {
     const canvas = document.getElementById('statsChart');
-    if (!canvas) return;
+    if (!canvas?.parentElement.clientWidth) return;
     const ctx = canvas.getContext('2d');
     
     const labels = [];
@@ -110,6 +110,7 @@ export function renderChart() {
     }
 
     if (statsChartInstance) {
+        statsChartInstance.resize();
         statsChartInstance.data.labels = labels;
         statsChartInstance.data.datasets[0].data = data;
         statsChartInstance.update();

@@ -1,3 +1,5 @@
+import { renderChart } from '../utils/stats.js';
+
 // --- Custom Modal Alert Replacement ---
 const customAlertModal = document.getElementById('custom-alert-modal');
 const customAlertMsgEl = document.getElementById('custom-alert-message');
@@ -82,6 +84,7 @@ menuItems.forEach(item => {
             // Close other modals first to prevent stacking
             modalOverlays.forEach(m => m.classList.remove('active'));
             modal.classList.add('active');
+            if (modal.id === 'modal-focus-stats') requestAnimationFrame(renderChart);
         }
     });
 });
