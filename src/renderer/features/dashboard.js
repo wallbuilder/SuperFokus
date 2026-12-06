@@ -67,7 +67,7 @@ export async function initDashboard() {
     }
 
     function applyDescriptions() {
-        document.getElementById('home-menu').classList.toggle('hide-mode-descriptions', !descriptions.checked);
+        document.getElementById('dashboard-layout').classList.toggle('hide-mode-descriptions', !descriptions.checked);
     }
     descriptions.checked = showDescriptions;
     applyDescriptions();

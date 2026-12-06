@@ -25,26 +25,26 @@
             background: #16213e;
             color: #e0e0e0;
         }
-        body.cyber-green-mode {
+        body.cyber-mode {
             background: #000000 !important;
-            color: #00ff66 !important;
-            border-top: 1.5vmin solid #00ff66 !important;
+            color: var(--cyber-ink) !important;
+            border-top: 1.5vmin solid var(--cyber-ink) !important;
         }
-        body.cyber-green-mode #label {
-            color: #00ff66 !important;
+        body.cyber-mode #label {
+            color: var(--cyber-ink) !important;
         }
-        body.cyber-green-mode #timer {
-            color: #00ff66 !important;
+        body.cyber-mode #timer {
+            color: var(--cyber-ink) !important;
         }
-        body.cyber-green-mode .progress-container {
+        body.cyber-mode .progress-container {
             background: #111 !important;
-            border: 1px solid #00ff66 !important;
+            border: 1px solid var(--cyber-ink) !important;
         }
-        body.cyber-green-mode #progress-bar {
-            background: #00ff66 !important;
+        body.cyber-mode #progress-bar {
+            background: var(--cyber-ink) !important;
         }
-        body.cyber-green-mode #extra-info {
-            color: #00cc55 !important;
+        body.cyber-mode #extra-info {
+            color: var(--cyber-muted) !important;
         }
         #label { font-size: 7.5vmin; font-weight: 500; margin-bottom: 3vmin; color: var(--theme-color, #6a11cb); transition: color 0.3s; text-align: center; }
         #timer { font-size: 22vmin; font-weight: bold; margin-bottom: 5vmin; line-height: 1; transition: opacity 0.3s, color 0.3s; }
@@ -102,18 +102,20 @@
         .control-btn:active {
             transform: scale(0.95);
         }
-        body.cyber-green-mode .control-btn {
+        body.cyber-mode .control-btn {
             background: #000000 !important;
-            color: #00ff66 !important;
-            border: 1px solid #00ff66 !important;
-            box-shadow: 0 0 5px #00ff66;
+            color: var(--cyber-ink) !important;
+            border: 1px solid var(--cyber-ink) !important;
+            box-shadow: 0 0 5px var(--cyber-ink);
         }
-        body.cyber-green-mode .control-btn:hover {
-            background: #00ff66 !important;
+        body.cyber-mode .control-btn:hover {
+            background: var(--cyber-ink) !important;
             color: #000000 !important;
-            box-shadow: 0 0 10px #00ff66;
+            box-shadow: 0 0 10px var(--cyber-ink);
         }
     </style>
+    <link rel="stylesheet" href="./theme/theme-transition.css">
+    <link rel="stylesheet" href="./theme/window-palettes.css">
 </head>
 <body>
     <div id="label">Timer</div>

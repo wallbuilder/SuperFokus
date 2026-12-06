@@ -1,3 +1,4 @@
+import { applyWindowTheme } from './theme/window-theme.js';
 const ipcRenderer = window.electronAPI;
 
 let expandInterval = null;
@@ -78,22 +79,7 @@ function startAutoCloseCountdown(totalSeconds) {
     }, 1000);
 }
 
-ipcRenderer.on('set-theme', (themeData) => {
-    // Reset any previous custom styles
-    document.body.classList.remove('dark-mode');
-    document.body.classList.remove('cyber-green-mode');
-    document.documentElement.style.cssText = '';
-
-    if (themeData.mode === 'dark') {
-        document.body.classList.add('dark-mode');
-    } else if (themeData.mode === 'cyber-green') {
-        document.body.classList.add('cyber-green-mode');
-    } else if (themeData.mode === 'custom' && themeData.colors) {
-        for (const [variable, value] of Object.entries(themeData.colors)) {
-            document.documentElement.style.setProperty(variable, value);
-        }
-    }
-});
+ipcRenderer.on('set-theme', applyWindowTheme);
 
 ipcRenderer.on('display-message', (payload) => {
     clearCountdown();

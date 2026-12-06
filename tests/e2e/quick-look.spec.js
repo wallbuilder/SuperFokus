@@ -116,12 +116,18 @@ test('tile placement and colors follow window width and theme', async ({}, info)
   const box = await panel.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(grid.x + grid.width);
   expect(box.y).toBeCloseTo(grid.y, 0);
+  const workflows = page.locator('.workflow-btn');
+  const wideRow = await workflows.boundingBox();
+  expect(box.y + box.height).toBeCloseTo(grid.y + grid.height, 0);
+  expect(wideRow.x).toBeCloseTo(grid.x, 0);
+  expect(wideRow.x + wideRow.width).toBeCloseTo(box.x + box.width, 0);
+  expect(wideRow.y - box.y - box.height).toBeCloseTo(15, 0);
   const colors = new Set();
   for (const mode of ['light', 'dark', 'cyber-green', 'cyber-blue', 'cyber-white', 'cyber-lightblue']) {
     await page.evaluate(async mode => {
       const theme = await import('./src/renderer/ui/theme/theme-engine.js');
       theme.setCurrentThemeMode(mode);
-      theme.applyTheme();
+      await theme.applyTheme();
       await Promise.all(document.body.getAnimations({ subtree: true })
         .filter(animation => animation.effect.getTiming().iterations !== Infinity)
         .map(animation => animation.finished.catch(() => {})));
@@ -136,7 +142,10 @@ test('tile placement and colors follow window width and theme', async ({}, info)
   expect(narrow.x).toBeGreaterThanOrEqual(0);
   expect(narrow.x + narrow.width).toBeLessThanOrEqual(480);
   await page.screenshot({ path: info.outputPath('narrow.png'), fullPage: true });
-  expect((await panel.boundingBox()).y).toBeGreaterThanOrEqual(narrow.y + narrow.height);
+  const narrowRow = await workflows.boundingBox();
+  expect(narrowRow.width).toBeCloseTo(narrow.width, 0);
+  expect(narrowRow.y).toBeGreaterThanOrEqual(narrow.y + narrow.height);
+  expect((await panel.boundingBox()).y).toBeGreaterThanOrEqual(narrowRow.y + narrowRow.height);
   await expect(tile('pause')).toHaveText('');
   await expect(tile('stop')).toHaveText('');
 });

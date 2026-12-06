@@ -44,31 +44,33 @@
             --header-title-color: #f1f2f6;
         }
 
-        body.cyber-green-mode {
+        body.cyber-mode {
             background: #000000 !important;
-            color: #00ff66 !important;
+            color: var(--cyber-ink) !important;
             --header-grad-1: #000000;
             --header-grad-2: #000000;
-            --header-title-color: #00ff66;
+            --header-title-color: var(--cyber-ink);
         }
 
-        body.cyber-green-mode * {
-            color: #00ff66 !important;
-            border-color: #00ff66 !important;
+        body.cyber-mode * {
+            color: var(--cyber-ink) !important;
+            border-color: var(--cyber-ink) !important;
         }
 
-        body.cyber-green-mode .btn {
+        body.cyber-mode .btn {
             background: #000000 !important;
-            color: #00ff66 !important;
-            box-shadow: inset 0 0 0 2px #00ff66 !important;
+            color: var(--cyber-ink) !important;
+            box-shadow: inset 0 0 0 2px var(--cyber-ink) !important;
             border: none !important;
         }
 
-        body.cyber-green-mode .btn:hover {
-            box-shadow: inset 0 0 0 2px #00ff66, 0 0 10px rgba(0, 255, 102, 0.5) !important;
+        body.cyber-mode .btn:hover {
+            box-shadow: inset 0 0 0 2px var(--cyber-ink), 0 0 10px rgba(0, 255, 102, 0.5) !important;
             transform: scale(1.05) translateY(-2px);
         }
     </style>
+    <link rel="stylesheet" href="./theme/theme-transition.css">
+    <link rel="stylesheet" href="./theme/window-palettes.css">
 </head>
 <body>
     <h1 id="title">Break Time</h1>

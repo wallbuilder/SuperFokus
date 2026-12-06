@@ -1,0 +1,40 @@
+/* Apply the target palette in one style update before capturing the new view. */
+:root.applying-theme,
+:root.applying-theme *,
+:root.applying-theme *::before,
+:root.applying-theme *::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+}
+
+:root:active-view-transition-type(theme)::view-transition {
+    pointer-events: none;
+}
+
+:root:active-view-transition-type(theme)::view-transition-group(root),
+:root:active-view-transition-type(theme)::view-transition-old(root),
+:root:active-view-transition-type(theme)::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+/* A soft edge reveals the complete new palette without washing out the entire
+   window when the foreground and background swap brightness. */
+:root:active-view-transition-type(theme)::view-transition-new(root) {
+    mask-image: linear-gradient(to right, black 46%, transparent 54%);
+    mask-size: 240% 100%;
+    mask-repeat: no-repeat;
+    animation: reveal-theme 300ms ease-in-out both;
+}
+
+@keyframes reveal-theme {
+    from { mask-position: 100% 0; }
+    to { mask-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root:active-view-transition-type(theme)::view-transition-new(root) {
+        mask-image: none;
+        animation: none;
+    }
+}

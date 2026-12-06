@@ -1,3 +1,4 @@
+import { applyWindowTheme } from './window-theme.js';
 import { ipcRenderer } from '../../utils/ipc.js';
 import { store } from '../../utils/storage.js';
 import { modeLabels, modeNames } from './theme-config.js';
@@ -24,40 +25,14 @@ export function updateHeaderToggleButtonText() {
 }
 
 export function applyTheme() {
-    document.documentElement.style.removeProperty('--header-grad-1');
-    document.documentElement.style.removeProperty('--header-grad-2');
-    document.documentElement.style.removeProperty('--accent-color');
-    document.documentElement.style.removeProperty('--header-title-color');
-    document.documentElement.style.removeProperty('--h1-color');
-    document.documentElement.style.removeProperty('--h2-color');
-    document.documentElement.style.removeProperty('--h3-color');
-    document.documentElement.style.removeProperty('--text-color');
-    document.documentElement.style.removeProperty('--bg-grad-1');
-    document.documentElement.style.removeProperty('--bg-grad-2');
-    document.documentElement.style.removeProperty('--container-bg');
-    document.documentElement.style.removeProperty('--drawer-bg');
-    document.documentElement.style.removeProperty('--heading-color');
-    document.documentElement.style.removeProperty('--modal-bg');
-    document.body.classList.remove('dark-mode');
-    document.body.classList.remove('cyber-green-mode');
-    document.body.classList.remove('cyber-white-mode');
-    document.body.classList.remove('cyber-lightblue-mode');
-    document.body.classList.remove('cyber-blue-mode');
-
     const themeData = {
         mode: currentThemeMode,
         isDark: currentThemeMode === 'dark' || currentThemeMode.startsWith('cyber-'),
         colors: {}
     };
 
-    if (currentThemeMode === 'dark') {
-        document.body.classList.add('dark-mode');
-    } else if (currentThemeMode.startsWith('cyber-')) {
-        document.body.classList.add(currentThemeMode + '-mode');
-    }
-
     ipcRenderer.send('theme-changed', themeData);
-    updateHeaderToggleButtonText();
+    return applyWindowTheme(themeData, updateHeaderToggleButtonText);
 }
 
 export function applyHeaderToggleVisibility() {

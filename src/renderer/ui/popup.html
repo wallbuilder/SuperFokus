@@ -32,21 +32,21 @@
             --timer-bg: #16213e;
         }
 
-        body.cyber-green-mode {
+        body.cyber-mode {
             --bg-grad-1: #000000;
             --bg-grad-2: #000000;
-            --text-color: #00ff66;
+            --text-color: var(--cyber-ink);
             --header-grad-1: #000000;
             --header-grad-2: #000000;
             --container-bg: #121212;
-            --heading-color: #00ff66;
-            --border-color: #00ff66;
+            --heading-color: var(--cyber-ink);
+            --border-color: var(--cyber-ink);
             --timer-bg: #000000;
         }
 
-        body.cyber-green-mode * {
-            color: #00ff66 !important;
-            border-color: #00ff66 !important;
+        body.cyber-mode * {
+            color: var(--cyber-ink) !important;
+            border-color: var(--cyber-ink) !important;
         }
 
         body {
@@ -101,13 +101,13 @@
             font-size: 2.2rem;
         }
 
-        body.cyber-green-mode.blocking {
+        body.cyber-mode.blocking {
             background: #000000 !important;
         }
 
-        body.cyber-green-mode.blocking .popup-container {
+        body.cyber-mode.blocking .popup-container {
             background: #121212 !important;
-            border: 2px solid #00ff66 !important;
+            border: 2px solid var(--cyber-ink) !important;
         }
 
 
@@ -131,15 +131,15 @@
             box-shadow: 0 4px 15px rgba(0,0,0,0.2);
         }
 
-        body.cyber-green-mode .close-btn {
+        body.cyber-mode .close-btn {
             background: #000000 !important;
-            color: #00ff66 !important;
-            box-shadow: inset 0 0 0 2px #00ff66 !important;
+            color: var(--cyber-ink) !important;
+            box-shadow: inset 0 0 0 2px var(--cyber-ink) !important;
             border: none !important;
         }
 
-        body.cyber-green-mode .close-btn:hover:not(:disabled) {
-            box-shadow: inset 0 0 0 2px #00ff66, 0 0 10px rgba(0, 255, 102, 0.5) !important;
+        body.cyber-mode .close-btn:hover:not(:disabled) {
+            box-shadow: inset 0 0 0 2px var(--cyber-ink), 0 0 10px rgba(0, 255, 102, 0.5) !important;
             transform: translateY(-2px);
         }
 
@@ -173,6 +173,8 @@
             border: 1px solid rgba(255,255,255,0.1);
         }
     </style>
+    <link rel="stylesheet" href="./theme/theme-transition.css">
+    <link rel="stylesheet" href="./theme/window-palettes.css">
 </head>
 <body>
     <script src="./popup-error.js"></script>
