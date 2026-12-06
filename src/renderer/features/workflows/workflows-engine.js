@@ -2,22 +2,45 @@ import { ipcRenderer } from '../../utils/ipc.js';
 import { sharedState } from '../../utils/state.js';
 import { customAlert } from '../../ui/modals.js';
 import { playChime } from '../../utils/audio.js';
-import { timerState, setPresetAndStart, stopAllActive } from '../TimerService.js';
+import { setPresetAndStart } from '../TimerService.js';
 import { formatTime } from '../../utils/ui-helpers.js';
 import { showOSNotification } from '../../utils/notifications.js';
 import { workflowState, workflowBlocks } from './workflows-state.js';
+import { stopPomoStyle } from '../pomo-timer.js';
+import { stopSprintMode } from '../micro-sprint.js';
+import { stopRepeatingReminders } from '../repeating.js';
 import { switchMode } from '../../renderer.js';
 
 const startWorkflowBtn = document.getElementById('start-workflow-btn');
 const stopWorkflowBtn = document.getElementById('stop-workflow-btn');
 
+let nextStepTimeout;
+
 export function resetWorkflowState() {
+    clearTimeout(nextStepTimeout);
+    sharedState.triggerNextWorkflowBlock = null;
+    sharedState.workflowMode = null;
     workflowState.isWorkflowRunning = false;
     sharedState.isWorkflowRunning = false;
     workflowState.currentBlockIndex = 0;
     workflowState.currentCycle = 0;
     if (startWorkflowBtn) startWorkflowBtn.style.display = 'block';
     if (stopWorkflowBtn) stopWorkflowBtn.style.display = 'none';
+    window.dispatchEvent(new Event('workflow-session-changed'));
+}
+
+export function stopWorkflow() {
+    const type = sharedState.workflowMode;
+    resetWorkflowState();
+    if (type === 'pomo') stopPomoStyle();
+    if (type === 'sprint') stopSprintMode();
+    if (type === 'repeating') stopRepeatingReminders();
+    if (type === 'break') {
+        ipcRenderer.send('stop-timer', 'workflow-break');
+        ipcRenderer.send('close-popup', 'workflow-break');
+        ipcRenderer.send('close-fullscreen', 'workflow-break');
+        ipcRenderer.send('close-timer-window', 'workflow-break');
+    }
 }
 
 export function startNextWorkflowBlock() {
@@ -26,7 +49,7 @@ export function startNextWorkflowBlock() {
     if (workflowState.currentBlockIndex >= workflowBlocks.length) {
         customAlert('Workflow Complete!');
         resetWorkflowState();
-        switchMode('workflows');
+        if (document.getElementById('dashboard-layout').style.display === 'none') switchMode('workflows');
         return;
     }
 
@@ -40,6 +63,7 @@ export function startNextWorkflowBlock() {
     }
 
     workflowState.currentCycle++;
+    sharedState.workflowMode = currentBlock.type;
 
     // Execute Break Block if it is next in the Workflow
     if (currentBlock.type === 'break') {
@@ -49,6 +73,7 @@ export function startNextWorkflowBlock() {
         ipcRenderer.send('start-timer', { id: 'workflow-break', seconds: durationSecs });
 
         ipcRenderer.send('show-break-popup', { 
+            timerId: 'workflow-break',
             type: 'Break', 
             duration: durationSecs, 
             fullScreen: currentBlock.blocksScreen,
@@ -56,8 +81,9 @@ export function startNextWorkflowBlock() {
         });
 
         if (!currentBlock.blocksScreen) {
-            ipcRenderer.send('open-timer-window', 'pomo');
+            ipcRenderer.send('open-timer-window', 'workflow-break');
             ipcRenderer.send('update-timer-window', {
+                type: 'workflow-break',
                 phase: 'Break Time',
                 timeLeft: formatTime(durationSecs),
                 percent: 100
@@ -72,9 +98,10 @@ export function startNextWorkflowBlock() {
         'repeating': 'repeating-reminders'
     };
 
-    switchMode(modeMap[currentBlock.type]);
+    if (document.getElementById('dashboard-layout').style.display === 'none') switchMode(modeMap[currentBlock.type]);
 
     requestAnimationFrame(() => {
+        if (!workflowState.isWorkflowRunning) return;
         setPresetAndStart(currentBlock.type, currentBlock.presetKey);
     }); // slight delay to ensure UI updates after switching modes
 }
@@ -96,9 +123,13 @@ export function setupEngineListeners() {
                 customAlert('Please add blocks to your Building Stack first.');
                 return;
             }
+            workflowState.startedAt = Date.now();
             workflowState.isWorkflowRunning = true;
             sharedState.isWorkflowRunning = true;
-            sharedState.triggerNextWorkflowBlock = startNextWorkflowBlock;
+            sharedState.triggerNextWorkflowBlock = () => {
+                clearTimeout(nextStepTimeout);
+                nextStepTimeout = setTimeout(startNextWorkflowBlock, 500);
+            };
             workflowState.currentBlockIndex = 0;
             workflowState.currentCycle = 0;
             startWorkflowBtn.style.display = 'none';
@@ -109,16 +140,7 @@ export function setupEngineListeners() {
 
     if (stopWorkflowBtn) {
         stopWorkflowBtn.addEventListener('click', () => {
-            workflowState.isWorkflowRunning = false;
-
-            ipcRenderer.send('stop-timer', 'workflow-break');
-            ipcRenderer.send('close-popup');
-            ipcRenderer.send('close-fullscreen');
-            ipcRenderer.send('close-timer-window');
-
-            stopAllActive();
-
-            resetWorkflowState();
+            stopWorkflow();
             switchMode('workflows');
         });
     }
@@ -128,6 +150,7 @@ export function setupEngineListeners() {
             const currentBlock = workflowBlocks[workflowState.currentBlockIndex];
             if (currentBlock && currentBlock.type === 'break') {
                 ipcRenderer.send('update-timer-window', {
+                    type: 'workflow-break',
                     phase: 'Break Time',
                     timeLeft: formatTime(data.remaining),
                     percent: data.total > 0 ? (data.remaining / data.total) * 100 : 0
@@ -140,12 +163,12 @@ export function setupEngineListeners() {
         if (payload.type === 'workflow-break' && payload.event === 'complete') {
             playChime('session-start');
             showOSNotification('start');
-            ipcRenderer.send('close-popup');
-            ipcRenderer.send('close-fullscreen');
-            ipcRenderer.send('close-timer-window');
+            ipcRenderer.send('close-popup', 'workflow-break');
+            ipcRenderer.send('close-fullscreen', 'workflow-break');
+            ipcRenderer.send('close-timer-window', 'workflow-break');
             
             if (workflowState.isWorkflowRunning || sharedState.isWorkflowRunning) {
-                setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+                sharedState.triggerNextWorkflowBlock?.();
             }
         }
     });

@@ -21,6 +21,8 @@ const ALLOWED_SEND_CHANNELS = [
     'blocker-stop',
     'update-blocker-rules',
     'clear-all-blocks',
+    'pause-health-mode',
+    'resume-health-mode',
     'start-health-mode',
     'stop-health-mode',
     'store-set',
@@ -47,6 +49,7 @@ const ALLOWED_ON_CHANNELS = [
     'start-next-phase',
     'blocker-status',
     'blocker-error',
+    'quick-look-changed',
     'timer-event',
     'start-flow-state-from-dock',
     'pause-timer-from-dock',
@@ -113,7 +116,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         }
     },
     invoke: (channel, ...args) => {
-        if (['store-get', 'save-audio-file', 'delete-audio-file'].includes(channel)) {
+        if (['quick-look-get', 'store-get', 'save-audio-file', 'delete-audio-file'].includes(channel)) {
             return ipcRenderer.invoke(channel, ...args);
         }
     },

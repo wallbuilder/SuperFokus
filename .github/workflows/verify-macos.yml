@@ -67,6 +67,16 @@ jobs:
               await expect.poll(() => app.evaluate(({ app }) => app.dock.getBadge())).toBe('');
               await app.evaluate(({ app }) => app.dock.getMenu().items.find(item => item.label === 'Start Flow State').click());
               await expect(page.locator('#stop-flow-btn')).toBeVisible();
+              await page.locator('#header-title').click();
+              await expect(page.locator('#quick-mode')).toHaveText('Flow State Stopwatch');
+              await expect(page.locator('#quick-blocker-state')).toHaveText('Off');
+              await page.locator('#quick-pause').click();
+              await expect(page.locator('#quick-state')).toHaveText('Paused');
+              await page.locator('#quick-stop').click();
+              await expect(page.locator('#quick-mode')).toHaveText('Pomo Style');
+              await expect(page.locator('#quick-state')).toHaveText('Paused');
+              await page.locator('#quick-stop').click();
+              await expect(page.locator('#quick-mode')).toHaveText('No active Fokus mode');
             } finally {
               await app.close();
             }

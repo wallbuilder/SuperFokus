@@ -268,6 +268,7 @@ function updateSprintDisplay() {
 
     // Update timer popup - pass only the count to avoid duplicate labeling in the timer window
     ipcRenderer.send('update-timer-window', {
+        type: 'sprint',
         task: taskName,
         timeLeft: formatTime(sprintState.sprintTimerSeconds),
         percent: (sprintState.sprintTimerSeconds / sprintState.sprintDurationSeconds) * 100,
@@ -302,12 +303,12 @@ ipcRenderer.on('timer-event', (payload) => {
             recordFocusSession(Math.round(sprintState.sprintDurationSeconds / 60), 'Micro-Task Sprint');
             
             if (sprintAutostartCheckbox && sprintAutostartCheckbox.checked) {
-                setTimeout(() => {
+                sprintAdvance = setTimeout(() => {
                     sprintState.currentSprintTaskIndex++;
                     if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length) {
                         stopSprintMode();
-                        if (sharedState.isWorkflowRunning) {
-                            setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+                        if (sharedState.workflowMode === 'sprint') {
+                            sharedState.triggerNextWorkflowBlock?.();
                         }
                     } else {
                         startNextSprintTask();
@@ -324,8 +325,8 @@ ipcRenderer.on('timer-event', (payload) => {
 export function startNextSprintTask() {
     if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length && sprintState.sprintTasks.length > 0) {
         stopSprintMode();
-        if (sharedState.isWorkflowRunning) {
-            setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+        if (sharedState.workflowMode === 'sprint') {
+            sharedState.triggerNextWorkflowBlock?.();
         }
         return;
     }
@@ -336,10 +337,12 @@ export function startNextSprintTask() {
     ipcRenderer.send('start-timer', { id: 'sprint', seconds: sprintState.sprintTimerSeconds });
 }
 
+let sprintAdvance;
 export function stopSprintMode() {
+    clearTimeout(sprintAdvance);
     sprintState.isSprintRunning = false;
     ipcRenderer.send('stop-timer', 'sprint');
-    ipcRenderer.send('close-timer-window');
+    ipcRenderer.send('close-timer-window', 'sprint');
     if (startSprintBtn) startSprintBtn.style.display = 'block';
     if (stopSprintBtn) stopSprintBtn.style.display = 'none';
     setInputsLocked('config-micro-sprint', false);
@@ -351,7 +354,7 @@ export function stopSprintMode() {
 if (stopSprintBtn) {
     stopSprintBtn.addEventListener('click', () => {
         stopSprintMode();
-        if (sharedState.isWorkflowRunning) {
+        if (sharedState.workflowMode === 'sprint') {
             const stopWf = document.getElementById('stop-workflow-btn');
             if (stopWf) stopWf.click();
         }
@@ -397,7 +400,7 @@ if (startSprintBtn) {
             startSprintMode();
         } else {
             stopSprintMode();
-            if (sharedState.isWorkflowRunning) {
+            if (sharedState.workflowMode === 'sprint') {
                 const stopWf = document.getElementById('stop-workflow-btn');
                 if (stopWf) stopWf.click();
             }
@@ -410,8 +413,8 @@ if (nextSprintBtn) {
         sprintState.currentSprintTaskIndex++;
         if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length) {
             stopSprintMode();
-            if (sharedState.isWorkflowRunning) {
-                setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+            if (sharedState.workflowMode === 'sprint') {
+                sharedState.triggerNextWorkflowBlock?.();
             }
         } else {
             startNextSprintTask();
@@ -425,8 +428,8 @@ if (skipSprintBtn) {
         sprintState.currentSprintTaskIndex++;
         if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length) {
             stopSprintMode();
-            if (sharedState.isWorkflowRunning) {
-                setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+            if (sharedState.workflowMode === 'sprint') {
+                sharedState.triggerNextWorkflowBlock?.();
             }
         } else {
             startNextSprintTask();

@@ -135,10 +135,10 @@ async function init() {
         }
     });
 
-    ipcMain.on('close-popup', (event) => {
+    ipcMain.on('close-popup', (event, owner) => {
         if (!windowManager.isOriginSafe(event)) return;
         if (windowManager.mainWindow && event.sender === windowManager.mainWindow.webContents) {
-            windowManager.closeAllPopups();
+            windowManager.closeAllPopups(owner);
         } else {
             const win = BrowserWindow.fromWebContents(event.sender);
             if (win && !win.isDestroyed()) {
@@ -152,19 +152,22 @@ async function init() {
         if (!windowManager.isOriginSafe(event)) return;
         const hideTimer = store ? store.get('hide-timer-all-modes', false) : false;
         if (hideTimer) return;
-        if (type === 'pomo') windowManager.createPomoTimerWindow();
+        if (type === 'workflow-break') windowManager._createTimerWindow(type);
+        else if (type === 'pomo') windowManager.createPomoTimerWindow();
         else if (type === 'sprint') windowManager.createMicroSprintTimerWindow();
         else if (type === 'flow') windowManager.createFlowTimerWindow();
     });
 
     ipcMain.on('update-timer-window', (event, data) => {
         if (!windowManager.isOriginSafe(event)) return;
+        if (data?.type && data.type !== windowManager.timerWindowType) return;
         if (windowManager.timerWindow && !windowManager.timerWindow.isDestroyed()) {
             windowManager.timerWindow.webContents.send('update-timer-window', data);
         }
     });
 
-    ipcMain.on('close-timer-window', (event) => {
+    ipcMain.on('close-timer-window', (event, type) => {
+        if (type && type !== windowManager.timerWindowType) return;
         if (!windowManager.isOriginSafe(event)) return;
         if (windowManager.timerWindow && !windowManager.timerWindow.isDestroyed()) {
             windowManager.timerWindow.close();

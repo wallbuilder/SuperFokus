@@ -3,7 +3,7 @@ import { initializeDomElements, initializeButtonListeners, initializeCustomSound
 
 // Modular Refactor of renderer.js
 // --- Mode Switching Definitions ---
-const homeMenu = document.getElementById('home-menu');
+const homeMenu = document.getElementById('dashboard-layout');
 const dashboardTitle = document.getElementById('dashboard-title');
 const headerTitle = document.getElementById('header-title');
 
@@ -95,6 +95,7 @@ if (headerTitle) {
     try {
         console.log('[Startup] Starting migration...');
         await migrateStore();
+        await import('./features/quick-look.js');
         console.log('[Startup] Migration complete. Loading modules...');
 
         const [

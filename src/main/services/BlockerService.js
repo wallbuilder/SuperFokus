@@ -29,6 +29,36 @@ const helperPath = app.isPackaged
     ? path.join(process.resourcesPath, 'app.asar.unpacked', 'src', 'main', 'fokus-sb-helper.js')
     : path.join(__dirname, '../fokus-sb-helper.js');
 let blocksApplied = false;
+let status = 'Off';
+let statusVersion = 0;
+
+function beginUpdate() {
+    const version = ++statusVersion;
+    function report(next, message) {
+        if (version !== statusVersion) return;
+        status = next;
+        const contents = windowManager.mainWindow?.webContents;
+        if (!contents || contents.isDestroyed()) return;
+        contents.send('quick-look-changed');
+        if (message) contents.send(next === 'Failed' ? 'blocker-error' : 'blocker-status', message);
+    }
+    report('Pending');
+    return report;
+}
+
+// Serialize system changes so an older operation cannot overwrite newer rules.
+let ruleUpdates = Promise.resolve();
+function queueUpdate(apply) {
+    const report = beginUpdate();
+    ruleUpdates = ruleUpdates.then(() => new Promise(resolve => {
+        const finish = (state, message) => {
+            report(state, message);
+            resolve();
+        };
+        try { apply(finish); }
+        catch (error) { finish('Failed', error.message); }
+    }));
+}
 
 function getHostsFilePath() {
     if (process.platform === 'darwin') return '/etc/hosts';
@@ -90,7 +120,9 @@ function runElevated(command, commandArgs, callback) {
         const isTestMode = process.argv.includes('--no-single-instance');
         if (isTestMode) {
             console.log(`[BlockerService] Mocking runElevated in test mode for command: ${command}`);
-            setTimeout(() => finish(null, 'Mock Success', ''), 50);
+            const error = process.env.SUPERFOKUS_MOCK_ELEVATION_FAILURE === command
+                ? new Error('Mock elevation failed') : null;
+            setTimeout(() => finish(error, 'Mock Success', ''), 50);
             return;
         }
 
@@ -137,7 +169,7 @@ function closeExistingProxy() {
     });
 }
 
-function startProxy(targetHosts, targetUrls, mode = 'allow') {
+function startProxy(targetHosts, targetUrls, mode, ready) {
     closeExistingProxy().then(() => {
         const parsedUrls = [];
         if (targetUrls) {
@@ -190,7 +222,7 @@ function startProxy(targetHosts, targetUrls, mode = 'allow') {
             }
         });
         server.on('error', (err) => {
-            console.error('[Proxy] Server error:', err.message);
+            ready(err);
         });
         server.on('connect', (req, clientSocket, head) => {
             const host = req.url.split(':')[0].toLowerCase();
@@ -234,32 +266,40 @@ function startProxy(targetHosts, targetUrls, mode = 'allow') {
             if (process.platform === 'win32') {
                 exec('reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyEnable /t REG_DWORD /d 1 /f', (err1) => {
                     if (err1) {
-                        console.error('[Proxy] Failed to enable proxy:', err1);
+                        ready(err1);
                         return;
                     }
                     exec('reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyServer /t REG_SZ /d 127.0.0.1:8080 /f', (err2) => {
                         if (!err2) {
                             refreshWindowsProxy();
+                            ready();
                         } else {
-                            console.error('[Proxy] Failed to set proxy server:', err2);
+                            ready(err2);
                         }
                     });
                 });
-            }
+            } else ready();
         });
-    });
+    }).catch(ready);
 }
 
-function stopProxy() {
+function stopProxy(done = () => {}) {
     if (proxyServer) {
         proxyServer.close();
         proxyServer = null;
         if (process.platform === 'win32') {
             exec('reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyEnable /t REG_DWORD /d 0 /f', (err) => {
                 if (!err) refreshWindowsProxy();
+                done(err);
             });
+            return;
         }
     }
+    done();
+}
+
+function disableProxy(done) {
+    stopProxy(error => error ? done(error) : setMacProxy(false, done));
 }
 
 function setMacProxy(enable, callback) {
@@ -361,29 +401,22 @@ function registerIpcHandlers() {
         blockerRules = sanitized;
         const activeStore = store || await ensureStore();
         if (activeStore) activeStore.set('blocker-rules', sanitized);
-        updateRules(sanitized);
+        queueUpdate(report => updateRules(sanitized, report));
     });
 
     ipcMain.on('clear-all-blocks', async (event) => {
         if (!windowManager.isOriginSafe(event)) return;
-        stopProxy();
-        blockerRules.active = false;
+        blockerRules = { ...blockerRules, active: false };
         const activeStore = store || await ensureStore();
         if (activeStore) activeStore.set('blocker-rules', blockerRules);
-        setMacProxy(false, () => {
-            runElevated('clear', [], (error) => {
-                if (error) {
-                    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                        windowManager.mainWindow.webContents.send('blocker-error', 'Failed to clear all blocks.');
-                    }
-                } else {
-                    blocksApplied = false;
-                    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                        windowManager.mainWindow.webContents.send('blocker-status', 'All blocks cleared');
-                    }
-                }
+        queueUpdate(report => disableProxy(err => {
+            if (err) return report('Failed', err.message);
+            runElevated('clear', [], error => {
+                if (error) return report('Failed', error.message);
+                blocksApplied = false;
+                report('Off', 'All blocks cleared');
             });
-        });
+        }));
     });
 
     ipcMain.on('blocker-start', (event, data) => {
@@ -413,7 +446,8 @@ async function init() {
     // Handle startup state & cleanup without unnecessary UAC prompts or race conditions
     if (blockerRules.active && blockerRules.alwaysRun && (blockerRules.domains.length > 0 || blockerRules.urls.length > 0)) {
         console.log('[BlockerService] Applying always-run rules on startup');
-        updateRules(blockerRules);
+        const savedRules = blockerRules;
+        queueUpdate(report => updateRules(savedRules, report));
     } else {
         // Ensure active state is reset to false on fresh start when alwaysRun is not enabled
         if (blockerRules.active) {
@@ -423,11 +457,13 @@ async function init() {
         // Only run elevated clear on startup if leftover SuperFokus markers actually exist in hosts file
         if (hasActiveHostsBlocks()) {
             console.log('[BlockerService] Startup cleanup: removing leftover hosts file blocks');
+            const report = beginUpdate();
             runElevated('clear', [], (error) => {
                 if (error) {
-                    console.error('[BlockerService] Startup clear failed:', error.message);
+                    report('Failed', error.message);
                 } else {
                     blocksApplied = false;
+                    report('Off');
                 }
             });
         } else {
@@ -436,7 +472,7 @@ async function init() {
     }
 }
 
-function updateRules(rules) {
+function updateRules(rules, report) {
     const allHosts = new Set();
     const allUrls = new Set();
 
@@ -462,24 +498,20 @@ function updateRules(rules) {
         }
     }
 
-    if (rules.mode === 'allow' && rules.active && (allHosts.size > 0 || allUrls.size > 0)) {
-        const finishAllowMode = () => {
-            startProxy(allHosts, allUrls, 'allow');
-            setMacProxy(true, () => {
-                if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                    windowManager.mainWindow.webContents.send('blocker-status', '✓ Allow-only mode ACTIVE.');
-                }
-            });
-        };
+    function proxyReady(error, message) {
+        if (error) return report('Failed', error.message);
+        setMacProxy(true, err => err ? report('Failed', err.message) : report('On', message));
+    }
+    if (rules.mode === 'allow' && rules.active && (allHosts.size || allUrls.size)) {
+        const enable = () => startProxy(allHosts, allUrls, 'allow', err => proxyReady(err, '✓ Allow-only mode ACTIVE.'));
         if (blocksApplied || hasActiveHostsBlocks()) {
-            runElevated('clear', [], () => {
+            runElevated('clear', [], error => {
+                if (error) return report('Failed', error.message);
                 blocksApplied = false;
-                finishAllowMode();
+                enable();
             });
-        } else {
-            finishAllowMode();
-        }
-    } else if (rules.mode === 'block' && rules.active && (allHosts.size > 0 || allUrls.size > 0)) {
+        } else enable();
+    } else if (rules.mode === 'block' && rules.active && (allHosts.size || allUrls.size)) {
         if (allUrls.size > 0 && session && session.defaultSession) {
             const urlFilters = Array.from(allUrls)
                 .map(toWebRequestPattern)
@@ -498,12 +530,7 @@ function updateRules(rules) {
         const domains = Array.from(allHosts);
         if (domains.length === 0 && !blocksApplied && !hasActiveHostsBlocks()) {
             // Only URL blocking requested, no hosts file modification needed
-            startProxy(allHosts, allUrls, 'block');
-            setMacProxy(true, () => {
-                if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                    windowManager.mainWindow.webContents.send('blocker-status', 'Domains & URLs blocked successfully');
-                }
-            });
+            startProxy(allHosts, allUrls, 'block', err => proxyReady(err, 'Domains & URLs blocked successfully'));
             return;
         }
 
@@ -512,55 +539,30 @@ function updateRules(rules) {
         fs.promises.mkdir(userDataDir, { recursive: true })
             .then(() => fs.promises.writeFile(tempPath, JSON.stringify(domains), { encoding: 'utf-8', mode: 0o600 }))
             .then(() => {
-                runElevated('apply-file', [tempPath], (error) => {
-                    fs.promises.unlink(tempPath).catch(() => {});
-                    if (error) {
-                        if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                            windowManager.mainWindow.webContents.send('blocker-error', error.message);
-                        }
-                        return;
-                    } 
-                    
+                runElevated('apply-file', [tempPath], async (error) => {
+                    await fs.promises.unlink(tempPath).catch(() => {});
+                    if (error) return report('Failed', error.message);
                     blocksApplied = domains.length > 0;
-                    
-                    if (allUrls.size > 0) {
-                        startProxy(allHosts, allUrls, 'block');
-                        setMacProxy(true, () => {
-                            if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                                windowManager.mainWindow.webContents.send('blocker-status', 'Domains & URLs blocked successfully');
-                            }
-                        });
+                    if (allUrls.size) {
+                        startProxy(allHosts, allUrls, 'block', err => proxyReady(err, 'Domains & URLs blocked successfully'));
                     } else {
-                        stopProxy();
-                        setMacProxy(false, () => {
-                            if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                                windowManager.mainWindow.webContents.send('blocker-status', 'Domains blocked successfully');
-                            }
-                        });
+                        disableProxy(err => err ? report('Failed', err.message) : report('On', 'Domains blocked successfully'));
                     }
                 });
             })
             .catch(e => {
                 console.error('[BlockerService] Failed to prepare domain list:', e);
-                if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                    windowManager.mainWindow.webContents.send('blocker-error', 'Failed to prepare domain list.');
-                }
+                report('Failed', 'Failed to prepare domain list.');
             });
     } else {
-        stopProxy();
-        setMacProxy(false, () => {
-            if (blocksApplied || hasActiveHostsBlocks()) {
-                runElevated('clear', [], (error) => {
-                    if (!error) blocksApplied = false;
-                    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                        windowManager.mainWindow.webContents.send('blocker-status', 'Blocks cleared');
-                    }
-                });
-            } else {
-                if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                    windowManager.mainWindow.webContents.send('blocker-status', 'Blocks cleared');
-                }
-            }
+        disableProxy(err => {
+            if (err) return report('Failed', err.message);
+            if (!blocksApplied && !hasActiveHostsBlocks()) return report('Off', 'Blocks cleared');
+            runElevated('clear', [], error => {
+                if (error) return report('Failed', error.message);
+                blocksApplied = false;
+                report('Off', 'Blocks cleared');
+            });
         });
     }
 }
@@ -591,4 +593,4 @@ function cleanup(callback) {
     return true;
 }
 
-module.exports = { init, cleanup, runElevated, stopProxy, setMacProxy, getBlocksApplied: () => blocksApplied };
+module.exports = { getStatus: () => status, init, cleanup, runElevated, stopProxy, setMacProxy, getBlocksApplied: () => blocksApplied };

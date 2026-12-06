@@ -12,6 +12,7 @@ let isHealthRunning = false;
 
 if (startHealthBtn) {
     startHealthBtn.addEventListener('click', () => {
+        if (!healthEyeSaver?.checked && !healthPostureCheck?.checked) return;
         isHealthRunning = true;
         if (startHealthBtn) startHealthBtn.style.display = 'none';
         if (stopHealthBtn) stopHealthBtn.style.display = 'block';

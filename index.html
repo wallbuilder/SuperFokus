@@ -991,6 +991,29 @@
       body.cyber-blue-mode ::placeholder {
         color: #0044cc !important;
       }
+      #dashboard-layout { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(190px,1fr); gap:15px; margin-top:10px; }
+      #dashboard-layout .home-menu { grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; }
+      #quick-look { align-self:start; min-width:0; display:flex; flex-direction:column; gap:.65rem; padding:1.4rem; border:1px solid var(--input-border); border-radius:15px; background:color-mix(in srgb,var(--timer-bg) 94%,var(--accent-color)); color:var(--timer-text); box-shadow:0 4px 10px #0001; overflow-wrap:anywhere; }
+      #quick-heading { font:500 .92rem Roboto,sans-serif; margin:0 0 .35rem; padding:0; border:none; color:inherit; }
+      #quick-mode { font-size:1.4rem; }
+      #quick-look :is(#quick-clock,#quick-detail,#quick-state):empty { display:none; }
+      #quick-clock { font-size:2rem; font-weight:500; font-variant-numeric:tabular-nums; }
+      #quick-look button,#quick-picker { font-family:inherit; color:inherit; }
+      #quick-picker { max-width:100%; background:var(--input-bg); }
+      .quick-controls { display:flex; gap:.6rem; margin:.4rem 0 1rem; }
+      .quick-controls button { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; border:1px solid var(--input-border); background:var(--input-bg); cursor:pointer; }
+      .quick-controls button:disabled { opacity:.45; cursor:default; }
+      #quick-look :focus-visible { outline:3px solid var(--accent-color); outline-offset:3px; }
+      #quick-pause span { width:5px; height:14px; border-inline:4px solid currentColor; box-sizing:content-box; }
+      #quick-pause.resume span { width:0; height:0; border:7px solid transparent; border-right:0; border-left:12px solid currentColor; }
+      #quick-stop span { width:13px; height:13px; background:currentColor; border-radius:2px; }
+      #quick-blocker { border-radius:8px; margin-top:.3rem; background:transparent; border:0; border-top:1px solid var(--input-border); padding:.75rem .5rem; display:flex; justify-content:space-between; gap:.5rem; align-items:center; cursor:pointer; font-size:.95rem; }
+      @media(max-width:680px) {
+        .container { width:94%; box-sizing:border-box; padding:1.25rem; }
+        #dashboard-layout { grid-template-columns:minmax(0,1fr); }
+        #github-link, #version { position:static; display:inline-block; margin:0 3% 1rem; }
+        #version { float:right; }
+      }
     </style>
   </head>
   <body>
@@ -1533,6 +1556,7 @@
       <h1 id="dashboard-title">Dashboard</h1>
         <h2 id="dashboard-subtitle" style="margin-top: 0; margin-bottom: 1.5rem; color: var(--timer-subtext);">Select a Fokus Mode to get started</h2>
       
+      <div id="dashboard-layout">
       <div id="home-menu" class="home-menu">
         <button class="home-btn" data-mode="repeating-reminders">
           <span class="icon">⟳</span> Repeating Reminders
@@ -1557,6 +1581,20 @@
         </button>
       </div>
 
+      <aside id="quick-look" aria-labelledby="quick-heading">
+        <h2 id="quick-heading">Quick Look</h2>
+        <select id="quick-picker" aria-label="Choose active Fokus mode" hidden></select>
+        <strong id="quick-mode">No active Fokus mode</strong>
+        <span id="quick-state" role="status"></span>
+        <span id="quick-clock" role="timer"></span>
+        <span id="quick-detail"></span>
+        <div class="quick-controls">
+          <button id="quick-pause" aria-label="Pause session" title="Pause session" disabled><span aria-hidden="true"></span></button>
+          <button id="quick-stop" aria-label="Stop session" title="Stop session" disabled><span aria-hidden="true"></span></button>
+        </div>
+        <button id="quick-blocker" title="Open Site Blocker settings">Site Blocker <strong id="quick-blocker-state">Loading…</strong></button>
+      </aside>
+      </div>
       <!-- Flow State Config -->
       <div id="config-flow-state" class="config-section">
         <h3>Flow State Stopwatch</h3>

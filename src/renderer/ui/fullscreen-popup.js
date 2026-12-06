@@ -1,7 +1,8 @@
 const ipcRenderer = window.electronAPI;
 
 let timerSeconds = 0;
-let timerInterval = null;
+let timerId;
+let standaloneTimer;
 let isAutoStart = true;
 
 const timerDisplay = document.getElementById('timer');
@@ -32,30 +33,37 @@ ipcRenderer.on('set-theme', (themeData) => {
 
 ipcRenderer.on('set-fullscreen-data', (data) => {
     document.getElementById('title').innerText = `${data.type} Time`;
+    clearInterval(standaloneTimer);
+    timerId = data.timerId;
+    nextBtn.style.display = 'none';
     timerSeconds = data.duration;
     isAutoStart = data.autoStart;
     
     updateDisplay();
-    startTimer();
+    if (!timerId) {
+        const deadline = Date.now() + timerSeconds * 1000;
+        standaloneTimer = setInterval(() => {
+            timerSeconds = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+            updateDisplay();
+            if (!timerSeconds) {
+                clearInterval(standaloneTimer);
+                onTimerComplete();
+            }
+        }, 1000);
+    }
 });
 
 function updateDisplay() {
     timerDisplay.innerText = formatTime(timerSeconds);
 }
 
-function startTimer() {
-    const endTime = Date.now() + (timerSeconds * 1000);
-    timerInterval = setInterval(() => {
-        const remaining = Math.round((endTime - Date.now()) / 1000);
-        timerSeconds = Math.max(0, remaining);
-        if (timerSeconds <= 0) {
-            timerSeconds = 0;
-            clearInterval(timerInterval);
-            onTimerComplete();
-        }
-        updateDisplay();
-    }, 1000);
-}
+ipcRenderer.on('timer-tick', ticks => {
+    const tick = ticks.find(item => item.id === timerId);
+    if (!tick) return;
+    timerSeconds = tick.remaining;
+    updateDisplay();
+    if (timerSeconds === 0) onTimerComplete();
+});
 
 function onTimerComplete() {
     if (isAutoStart) {

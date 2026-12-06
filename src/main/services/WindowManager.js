@@ -360,6 +360,8 @@ class WindowManager {
             });
         }
 
+        targetWin.healthReminderType = healthType;
+        targetWin.popupOwner = popupType === 'Repeating Reminder' ? 'repeating' : popupType;
         if (autoDismissMs > 0) {
             const winToClose = targetWin;
             setTimeout(() => {
@@ -372,20 +374,14 @@ class WindowManager {
         }
     }
 
-    closeAllPopups() {
-        if (this.popupWindows) {
-            for (const win of [...this.popupWindows]) {
-                if (win && !win.isDestroyed()) {
-                    win.close();
-                }
-            }
-        }
-        if (this.popupWindow && !this.popupWindow.isDestroyed()) {
-            this.popupWindow.close();
+    closeAllPopups(owner) {
+        for (const win of this.popupWindows) {
+            if (!win.isDestroyed() && (!owner || win.popupOwner === owner)) win.close();
         }
     }
 
     _createTimerWindow(type) {
+        this.timerWindowType = type;
         let targetDisplay = screen.getPrimaryDisplay();
         if (this.mainWindow && !this.mainWindow.isDestroyed()) {
             targetDisplay = screen.getDisplayMatching(this.mainWindow.getBounds());
@@ -401,7 +397,7 @@ class WindowManager {
             this.timerWindow.setSize(windowWidth, windowHeight);
             this.timerWindow.show();
             this.timerWindow.webContents.send('set-theme', this.currentThemeData);
-            this.timerWindow.webContents.send('init-timer', type);
+            this.timerWindow.webContents.send('init-timer', this.timerWindowType);
             return this.timerWindow;
         }
 
@@ -427,7 +423,7 @@ class WindowManager {
 
         this.timerWindow.webContents.on('did-finish-load', () => {
             this.timerWindow.webContents.send('set-theme', this.currentThemeData);
-            this.timerWindow.webContents.send('init-timer', type);
+            this.timerWindow.webContents.send('init-timer', this.timerWindowType);
         });
 
         this.timerWindow.on('close', (e) => {
@@ -448,6 +444,7 @@ class WindowManager {
     createFlowTimerWindow() { return this._createTimerWindow('flow'); }
 
     createFullscreenWindow(data) {
+        this.fullscreenOwner = data.timerId;
         if (this.fullscreenWindow && !this.fullscreenWindow.isDestroyed()) {
             if (process.platform === 'darwin') {
                 try {
