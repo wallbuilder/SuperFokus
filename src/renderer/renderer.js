@@ -1,3 +1,4 @@
+import { initDashboard } from './features/dashboard.js';
 import { store, migrateStore } from './utils/storage.js';
 import { initializeDomElements, initializeButtonListeners, initializeCustomSoundpackListeners } from './dom-init.js';
 
@@ -69,7 +70,7 @@ export function switchMode(mode) {
   }
 }
 
-document.querySelectorAll('.home-btn').forEach(btn => {
+document.querySelectorAll('.home-btn[data-mode]').forEach(btn => {
   btn.addEventListener('click', () => {
     const mode = btn.getAttribute('data-mode');
     switchMode(mode);
@@ -146,6 +147,7 @@ if (headerTitle) {
                   integration.setupIntegrationUI(), siteBlocker.initSiteBlocker()
               ]);
 
+              await initDashboard();
               initializeButtonListeners(repeating.initializeRepeatingButtonListeners); 
               initializeCustomSoundpackListeners(
                   audio.updateCustomNotifsUI, audio.updateCustomAmbientUI, audio.updateCustomPackUI,
@@ -167,6 +169,7 @@ if (headerTitle) {
                 pomo.initPomo(), repeating.initRepeating(), sprint.initSprint(), flow.initFlow(),
                 integration.setupIntegrationUI(), siteBlocker.initSiteBlocker()
             ]);
+            await initDashboard();
             initializeButtonListeners(repeating.initializeRepeatingButtonListeners);
             initializeCustomSoundpackListeners(
                 audio.updateCustomNotifsUI, audio.updateCustomAmbientUI, audio.updateCustomPackUI, 

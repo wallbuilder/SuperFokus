@@ -14,6 +14,7 @@ const stopWorkflowBtn = document.getElementById('stop-workflow-btn');
 export function resetWorkflowState() {
     workflowState.isWorkflowRunning = false;
     sharedState.isWorkflowRunning = false;
+    window.dispatchEvent(new Event('workflow-session-changed'));
     workflowState.currentBlockIndex = 0;
     workflowState.currentCycle = 0;
     if (startWorkflowBtn) startWorkflowBtn.style.display = 'block';
@@ -98,6 +99,7 @@ export function setupEngineListeners() {
             }
             workflowState.isWorkflowRunning = true;
             sharedState.isWorkflowRunning = true;
+            window.dispatchEvent(new Event('workflow-session-changed'));
             sharedState.triggerNextWorkflowBlock = startNextWorkflowBlock;
             workflowState.currentBlockIndex = 0;
             workflowState.currentCycle = 0;
