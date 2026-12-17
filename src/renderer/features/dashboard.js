@@ -4,9 +4,9 @@ import { workflowState, workflowBlocks, workflowPresets } from './workflows/work
 
 const defaultPin = 'pomo/quick-study';
 const modes = [
+    { id: 'repeating', name: 'Repeating Reminders', running: () => timerState.repeating.isRepeatingRunning },
     { id: 'pomo', name: 'Pomo Style', running: () => timerState.pomo.isPomoRunning },
     { id: 'sprint', name: 'Micro-Task Sprint', running: () => timerState.sprint.isSprintRunning },
-    { id: 'repeating', name: 'Repeating Reminders', running: () => timerState.repeating.isRepeatingRunning },
     { id: 'workflow', name: 'Workflows', running: () => workflowState.isWorkflowRunning }
 ];
 

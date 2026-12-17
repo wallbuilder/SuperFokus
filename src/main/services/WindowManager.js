@@ -282,13 +282,25 @@ class WindowManager {
                 this.currentPopupIsBlocking = true;
             } else {
                 this.currentPopupIsBlocking = false;
-                if (popupType === 'Repeating Reminder' && totalPopups > 1 && popupIndex > 0) {
-                    const targetDisplay = screen.getPrimaryDisplay();
-                    const { x: workX, y: workY, width: workWidth, height: workHeight } = targetDisplay.workArea;
-                    const maxX = workX + workWidth - 500;
-                    const maxY = workY + workHeight - 350;
-                    winOptions.x = maxX > workX ? Math.floor(workX + Math.random() * (maxX - workX)) : workX;
-                    winOptions.y = maxY > workY ? Math.floor(workY + Math.random() * (maxY - workY)) : workY;
+                if (popupType === 'Repeating Reminder' && totalPopups > 1) {
+                    const area = screen.getPrimaryDisplay().workArea;
+                    winOptions.width = Math.min(winOptions.width, area.width);
+                    winOptions.height = Math.min(winOptions.height, area.height);
+                    const existing = [...this.popupWindows]
+                        .filter(win => win.isRepeatingReminder && !win.isDestroyed())
+                        .map(win => win.getBounds());
+                    // Favor open space while giving each cycle a fresh layout.
+                    let bestDistance = -1;
+                    for (let attempt = 0; attempt < 24; attempt++) {
+                        const x = area.x + Math.round(Math.random() * (area.width - winOptions.width));
+                        const y = area.y + Math.round(Math.random() * (area.height - winOptions.height));
+                        const distance = Math.min(...existing.map(pos => Math.hypot(x - pos.x, y - pos.y)));
+                        if (distance > bestDistance) {
+                            Object.assign(winOptions, { x, y });
+                            bestDistance = distance;
+                        }
+                        if (!existing.length) break;
+                    }
                 }
             }
 
