@@ -1,7 +1,7 @@
 const { test, expect, _electron: electron } = require('@playwright/test');
 
-test('Quick Start lists reminders first, remembers the pin and starts the chosen timer', async () => {
-    const launch = () => electron.launch({ args: ['src/main/main.js', '--no-single-instance'] });
+test('Quick Start lists reminders first, remembers the pin and starts the chosen timer', async ({}, info) => {
+    const launch = () => electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + info.outputPath('profile')] });
     let app = await launch();
     try {
         let page = await app.firstWindow();

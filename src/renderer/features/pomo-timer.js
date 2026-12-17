@@ -420,6 +420,7 @@ function updatePomoDisplay(notifyWindow = false) {
         const phaseName = currentPhase ? (currentPhase.type === 'work' ? 'Work Session' : 'Break Time') : 'Finished';
         
         ipcRenderer.send('update-timer-window', {
+            type: 'pomo',
             phase: phaseName,
             timeLeft: formatTime(pomoState.pomoTimer),
             percent: percent,
@@ -523,8 +524,8 @@ function handlePhaseEnd() {
         playChime('session-complete');
         showOSNotification('end');
         stopPomoStyle();
-        if (sharedState.isWorkflowRunning) {
-            setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+        if (sharedState.workflowMode === 'pomo') {
+            sharedState.triggerNextWorkflowBlock?.();
         }
         return;
     } else {
@@ -538,8 +539,8 @@ function handlePhaseEnd() {
         }
     }
 
-    ipcRenderer.send('close-popup');
-    ipcRenderer.send('close-fullscreen');
+    ipcRenderer.send('close-popup', 'pomo');
+    ipcRenderer.send('close-fullscreen', 'pomo');
     
     pomoState.currentPhaseIndex++;
 
@@ -553,6 +554,7 @@ function handlePhaseEnd() {
 }
 
 export function stopPomoStyle() {
+    if (!pomoState.isPomoRunning) return;
     pomoState.isPomoRunning = false;
     pomoState.isPomoPaused = false;
     ipcRenderer.send('stop-timer', 'pomo');
@@ -565,9 +567,9 @@ export function stopPomoStyle() {
         pausePomoBtn.innerHTML = 'Pause <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
         pausePomoBtn.title = 'Pause';
     }
-    ipcRenderer.send('close-timer-window');
-    ipcRenderer.send('close-popup');
-    ipcRenderer.send('close-fullscreen');
+    ipcRenderer.send('close-timer-window', 'pomo');
+    ipcRenderer.send('close-popup', 'pomo');
+    ipcRenderer.send('close-fullscreen', 'pomo');
 }
 
 export function startPomoStyle() {
@@ -611,7 +613,7 @@ if (startPomoBtn) {
             startPomoStyle();
         } else {
             stopPomoStyle();
-            if (sharedState.isWorkflowRunning) {
+            if (sharedState.workflowMode === 'pomo') {
                 const stopWf = document.getElementById('stop-workflow-btn');
                 if (stopWf) stopWf.click();
             }
@@ -645,12 +647,12 @@ document.addEventListener('click', (e) => {
 if (continuePomoBtn) continuePomoBtn.addEventListener('click', startPomoPhase);
 
 ipcRenderer.on('start-next-phase', () => {
-    if (sharedState.isWorkflowRunning) {
+    if (sharedState.workflowMode === 'break') {
         ipcRenderer.send('stop-timer', 'workflow-break');
-        ipcRenderer.send('close-popup');
-        ipcRenderer.send('close-fullscreen');
-        ipcRenderer.send('close-timer-window');
-        setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+        ipcRenderer.send('close-popup', 'workflow-break');
+        ipcRenderer.send('close-fullscreen', 'workflow-break');
+        ipcRenderer.send('close-timer-window', 'workflow-break');
+        sharedState.triggerNextWorkflowBlock?.();
     } else {
         ipcRenderer.send('stop-timer', 'pomo');
         handlePhaseEnd();

@@ -23,6 +23,7 @@ export async function migrateStore() {
             'dailyStats', 'sessionHistory', 'customChimeData', 'customPomoPresets', 
             'repeatingPresets', 'sprintPresets', 'workflowPresets'
         ];
+        const isNewProfile = keysToMigrate.every(key => localStorage.getItem(key) === null);
         const dataToMigrate = {};
         for (const key of keysToMigrate) {
             const val = localStorage.getItem(key);
@@ -42,6 +43,7 @@ export async function migrateStore() {
             }
         }
         
+        if (isNewProfile) store.set('gettingStartedInvitation', 'pending');
         store.set('migratedToElectronStore', true);
         console.log('[Migration] Settings moved to electron-store and localStorage cleared.');
     }

@@ -1,0 +1,112 @@
+﻿const { test, expect, _electron: electron } = require('@playwright/test');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+
+test('first launch, skip, replay, practice and everyday preview', async ({}, info) => {
+    test.setTimeout(60000);
+    const profile = info.outputPath('profile');
+    await fs.mkdir(profile, { recursive: true });
+    const launch = () => electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + profile] });
+    let app = await launch();
+    try {
+        let page = await app.firstWindow();
+        await expect(page.locator('#tour-name')).toHaveText('Getting started with SuperFokus');
+        await page.click('#skip-tour');
+        await app.close();
+        app = await launch();
+        page = await app.firstWindow();
+        await page.click('.home-btn[data-mode="repeating-reminders"]');
+        await expect(page.locator('#tour-invitation')).toBeHidden();
+        await page.selectOption('#repeating-presets', 'concentration');
+        await page.fill('#reminder-message', 'Unsaved message');
+        await page.fill('#reminder-interval', '1');
+        await expect(page.locator('#reminder-summary')).toContainText('1 minute and 30 seconds');
+        await page.click('#header-title');
+        await page.click('#change-quick-start');
+        const pin = await page.locator('#quick-start-preset').inputValue();
+        await page.click('#replay-tour');
+        const step = page.locator('#tour-step');
+        await expect(step).toContainText('Step 1 of 4');
+        const tile = page.locator('.home-btn[data-mode="repeating-reminders"]');
+        await tile.focus();
+        await page.keyboard.press('Enter');
+        await expect(step).toContainText('Step 2 of 4');
+        await expect(page.locator('#reminder-summary')).toHaveText('Every 30 seconds, show 2 popups. Run for 3 rounds.');
+        await page.selectOption('#reminder-popups-count', '5');
+        await page.click('#tour-next');
+        await page.click('#tour-back');
+        await expect(page.locator('#reminder-popups-count')).toHaveValue('5');
+        await page.click('#tour-next');
+        await page.click('#preview-round');
+        const previewCount = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter(w => w.getTitle() === 'Reminder preview').length);
+        await expect.poll(previewCount).toBe(5);
+        const sample = app.windows().find(w => w.url().endsWith('/popup.html'));
+        await sample.getByRole('button', { name: 'Dismiss preview' }).click();
+        await expect.poll(previewCount).toBe(0);
+        await expect(page.locator('#preview-round')).toBeFocused();
+        await page.click('#tour-next');
+        await expect(step).toContainText('Step 4 of 4');
+        await page.click('#tour-next');
+        await expect(page.locator('#tour-guide')).toBeHidden();
+        await expect(page.locator('#quick-start-preset')).toHaveValue(pin);
+        await tile.click();
+        await expect(page.locator('#reminder-message')).toHaveValue('Unsaved message');
+        await expect(page.locator('#reminder-interval')).toHaveValue('1');
+        await page.locator('label').filter({ has: page.locator('#infinite-rounds') }).click();
+        await expect(page.locator('#reminder-summary')).toContainText('Repeat until stopped.');
+        await page.fill('#reminder-interval', '0');
+        await page.fill('#reminder-interval-seconds', '0');
+        await expect(page.locator('#preview-round')).toBeDisabled();
+        await page.fill('#reminder-interval-seconds', '10');
+        await page.selectOption('#preview-position', 'fixed');
+        await page.evaluate(() => window.electronAPI.send('show-popup', {type: 'Repeating Reminder', message:'Real reminder', closeDelay:60000}));
+        await page.click('#preview-round');
+        await expect.poll(previewCount).toBe(1);
+        await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Reminder preview').close());
+        await expect.poll(previewCount).toBe(0);
+        expect(await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().filter(w => w.isRepeatingReminder).length)).toBe(1);
+    } finally { await app.close(); }
+});
+
+test('existing profiles can replay, exit and restart an interrupted tour', async ({}, info) => {
+    const profile = info.outputPath('existing');
+    await fs.mkdir(profile, { recursive: true });
+    await fs.writeFile(path.join(profile,'config.json'), JSON.stringify({ migratedToElectronStore:true, startupSplashSeconds:0 }));
+    const app = await electron.launch({ args:['src/main/main.js','--no-single-instance','--test-profile=' + profile] });
+    try {
+        const page = await app.firstWindow();
+        await page.click('#change-quick-start');
+        await expect(page.locator('#tour-invitation')).toBeHidden();
+        await page.click('#replay-tour');
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#tour-guide')).toBeHidden();
+        await page.click('#change-quick-start');
+        await page.click('#replay-tour');
+        await page.reload();
+        await page.click('#change-quick-start');
+        await expect(page.locator('#tour-guide')).toBeHidden();
+        await page.click('#replay-tour');
+        await expect(page.locator('#tour-step')).toContainText('Step 1 of 4');
+    } finally { await app.close(); }
+});
+
+test('accept the first-launch tour and keep an active reminder running during replay', async ({}, info) => {
+    const app = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + info.outputPath('profile')] });
+    try {
+        const page = await app.firstWindow();
+        await page.click('#take-tour');
+        await expect(page.locator('#tour-step')).toContainText('Step 1 of 4');
+        await page.click('#tour-exit');
+        await page.click('.home-btn[data-mode="repeating-reminders"]');
+        await page.selectOption('#repeating-presets', 'concentration');
+        await page.click('#start-repeating-btn');
+        await page.click('#header-title');
+        await page.click('#change-quick-start');
+        await page.click('#replay-tour');
+        await expect(page.locator('#tour-busy')).toBeVisible();
+        await expect(page.locator('#tour-guide')).toBeHidden();
+        await page.click('#modal-customization .modal-close');
+        await page.click('.home-btn[data-mode="repeating-reminders"]');
+        await expect(page.locator('#repeating-timer-display')).toBeVisible();
+    } finally { await app.close(); }
+});

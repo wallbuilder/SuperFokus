@@ -5,8 +5,8 @@ test.describe('Repeating Reminders E2E Tests', () => {
   let electronApp;
   let window;
 
-  test.beforeEach(async () => {
-    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance'] });
+  test.beforeEach(async ({}, info) => {
+    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + info.outputPath('profile')] });
     window = await electronApp.firstWindow();
   });
 
@@ -47,6 +47,7 @@ test.describe('Repeating Reminders E2E Tests', () => {
     // Verify timer display is visible and countdown has started
     const timerDisplay = window.locator('#repeating-timer-display');
     await expect(timerDisplay).toBeVisible();
+    await expect(window.getByRole('checkbox', { name: 'Close all popups together' })).toBeEnabled();
 
     const timeLeft = window.locator('#repeating-time-left');
     await expect(timeLeft).toHaveText('00:05');
@@ -76,5 +77,36 @@ test.describe('Repeating Reminders E2E Tests', () => {
           b.x + b.width <= area.x + area.width && b.y + b.height <= area.y + area.height);
       return new Set(positions.map(b => [b.x, b.y].join(','))).size;
     }), { timeout: 10000 }).toBe(5);
+  });
+
+  test('Close now follows the saved preference and only dismisses repeating reminders', async () => {
+    await window.click('.home-btn[data-mode="repeating-reminders"]');
+    const toggle = window.getByRole('checkbox', {name: 'Close all popups together'});
+    await expect(toggle).not.toBeChecked();
+    const count = () => electronApp.evaluate(({BrowserWindow}) =>
+      BrowserWindow.getAllWindows().filter(win => win.isRepeatingReminder).length);
+    const round = n => window.evaluate(n => window.electronAPI.send('show-reminder-round', {message: 'Reminder', duration: 60000, count: n}), n);
+    const closeOne = async () => {
+      const popup = electronApp.windows().find(page => page.url().endsWith('/popup.html'));
+      await popup.locator('#close-btn').click();
+    };
+    await round(3);
+    await expect.poll(count).toBe(3);
+    await closeOne();
+    await expect.poll(count).toBe(2);
+    await toggle.check();
+    await window.reload();
+    await window.click('.home-btn[data-mode="repeating-reminders"]');
+    await expect(toggle).toBeChecked();
+    await window.evaluate(() => window.electronAPI.send('preview-reminder', {count:1, placement:'fixed', message:'Preview'}));
+    await round(5);
+    await closeOne();
+    await expect.poll(count).toBe(0);
+    await window.waitForTimeout(1500); // Wait beyond the last staggered popup.
+    expect(await count()).toBe(0);
+    expect(await electronApp.evaluate(({BrowserWindow}) =>
+      BrowserWindow.getAllWindows().some(win => win.getTitle() === 'Reminder preview'))).toBe(true);
+    await round(2);
+    await expect.poll(count).toBe(2);
   });
 });

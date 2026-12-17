@@ -29,6 +29,15 @@ const helperPath = app.isPackaged
     ? path.join(process.resourcesPath, 'app.asar.unpacked', 'src', 'main', 'fokus-sb-helper.js')
     : path.join(__dirname, '../fokus-sb-helper.js');
 let blocksApplied = false;
+let blockerStatus = 'Off';
+
+function reportBlockerStatus(status, message) {
+    blockerStatus = status;
+    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+        const channel = status === 'Failed' ? 'blocker-error' : 'blocker-status';
+        windowManager.mainWindow.webContents.send(channel, message);
+    }
+}
 
 function getHostsFilePath() {
     if (process.platform === 'darwin') return '/etc/hosts';
@@ -373,14 +382,10 @@ function registerIpcHandlers() {
         setMacProxy(false, () => {
             runElevated('clear', [], (error) => {
                 if (error) {
-                    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                        windowManager.mainWindow.webContents.send('blocker-error', 'Failed to clear all blocks.');
-                    }
+                    reportBlockerStatus('Failed', 'Failed to clear all blocks.');
                 } else {
                     blocksApplied = false;
-                    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                        windowManager.mainWindow.webContents.send('blocker-status', 'All blocks cleared');
-                    }
+                    reportBlockerStatus('Off', 'All blocks cleared');
                 }
             });
         });
@@ -466,9 +471,7 @@ function updateRules(rules) {
         const finishAllowMode = () => {
             startProxy(allHosts, allUrls, 'allow');
             setMacProxy(true, () => {
-                if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                    windowManager.mainWindow.webContents.send('blocker-status', '✓ Allow-only mode ACTIVE.');
-                }
+                reportBlockerStatus('On', '✓ Allow-only mode ACTIVE.');
             });
         };
         if (blocksApplied || hasActiveHostsBlocks()) {
@@ -500,9 +503,7 @@ function updateRules(rules) {
             // Only URL blocking requested, no hosts file modification needed
             startProxy(allHosts, allUrls, 'block');
             setMacProxy(true, () => {
-                if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                    windowManager.mainWindow.webContents.send('blocker-status', 'Domains & URLs blocked successfully');
-                }
+                reportBlockerStatus('On', 'Domains & URLs blocked successfully');
             });
             return;
         }
@@ -515,9 +516,7 @@ function updateRules(rules) {
                 runElevated('apply-file', [tempPath], (error) => {
                     fs.promises.unlink(tempPath).catch(() => {});
                     if (error) {
-                        if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                            windowManager.mainWindow.webContents.send('blocker-error', error.message);
-                        }
+                        reportBlockerStatus('Failed', error.message);
                         return;
                     } 
                     
@@ -526,40 +525,31 @@ function updateRules(rules) {
                     if (allUrls.size > 0) {
                         startProxy(allHosts, allUrls, 'block');
                         setMacProxy(true, () => {
-                            if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                                windowManager.mainWindow.webContents.send('blocker-status', 'Domains & URLs blocked successfully');
-                            }
+                            reportBlockerStatus('On', 'Domains & URLs blocked successfully');
                         });
                     } else {
                         stopProxy();
                         setMacProxy(false, () => {
-                            if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                                windowManager.mainWindow.webContents.send('blocker-status', 'Domains blocked successfully');
-                            }
+                            reportBlockerStatus('On', 'Domains blocked successfully');
                         });
                     }
                 });
             })
             .catch(e => {
                 console.error('[BlockerService] Failed to prepare domain list:', e);
-                if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                    windowManager.mainWindow.webContents.send('blocker-error', 'Failed to prepare domain list.');
-                }
+                reportBlockerStatus('Failed', 'Failed to prepare domain list.');
             });
     } else {
         stopProxy();
         setMacProxy(false, () => {
             if (blocksApplied || hasActiveHostsBlocks()) {
                 runElevated('clear', [], (error) => {
-                    if (!error) blocksApplied = false;
-                    if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                        windowManager.mainWindow.webContents.send('blocker-status', 'Blocks cleared');
-                    }
+                    if (error) return reportBlockerStatus('Failed', error.message);
+                    blocksApplied = false;
+                    reportBlockerStatus('Off', 'Blocks cleared');
                 });
             } else {
-                if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-                    windowManager.mainWindow.webContents.send('blocker-status', 'Blocks cleared');
-                }
+                reportBlockerStatus('Off', 'Blocks cleared');
             }
         });
     }
@@ -591,4 +581,4 @@ function cleanup(callback) {
     return true;
 }
 
-module.exports = { init, cleanup, runElevated, stopProxy, setMacProxy, getBlocksApplied: () => blocksApplied };
+module.exports = { init, cleanup, runElevated, stopProxy, setMacProxy, getBlocksApplied: () => blocksApplied, getStatus: () => blockerStatus };

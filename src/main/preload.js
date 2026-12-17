@@ -8,6 +8,9 @@ const ALLOWED_SEND_CHANNELS = [
     'pause-timer',
     'resume-timer',
     'show-popup',
+    'show-reminder-round',
+    'preview-reminder',
+    'dismiss-reminder-preview',
     'close-popup',
     'open-timer-window',
     'update-timer-window',
@@ -21,6 +24,8 @@ const ALLOWED_SEND_CHANNELS = [
     'blocker-stop',
     'update-blocker-rules',
     'clear-all-blocks',
+    'pause-health-mode',
+    'resume-health-mode',
     'start-health-mode',
     'stop-health-mode',
     'store-set',
@@ -33,6 +38,7 @@ const ALLOWED_SEND_CHANNELS = [
 // Whitelist of channels the renderer can LISTEN to from the main process
 const ALLOWED_ON_CHANNELS = [
     'display-message',
+    'reminder-preview-dismissed',
     'set-theme',
     'init-timer',
     'update-timer-window',
@@ -47,6 +53,7 @@ const ALLOWED_ON_CHANNELS = [
     'start-next-phase',
     'blocker-status',
     'blocker-error',
+    'quick-look-changed',
     'timer-event',
     'start-flow-state-from-dock',
     'pause-timer-from-dock',
@@ -113,7 +120,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         }
     },
     invoke: (channel, ...args) => {
-        if (['store-get', 'save-audio-file', 'delete-audio-file'].includes(channel)) {
+        if (['quick-look-get', 'store-get', 'save-audio-file', 'delete-audio-file'].includes(channel)) {
             return ipcRenderer.invoke(channel, ...args);
         }
     },

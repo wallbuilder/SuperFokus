@@ -3,7 +3,8 @@ const path = require('path');
 const util = require('util');
 
 // Set user data path to a local directory to avoid permission issues on this system.
-app.setPath('userData', path.join(__dirname, '../../electron-data'));
+const testProfile = process.argv.includes('--no-single-instance') && app.commandLine.getSwitchValue('test-profile');
+app.setPath('userData', testProfile && path.isAbsolute(testProfile) ? testProfile : path.join(__dirname, '../../electron-data'));
 
 // Services
 const windowManager = require('./services/WindowManager');

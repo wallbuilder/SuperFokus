@@ -1,5 +1,6 @@
 const ipcRenderer = window.electronAPI;
 
+let preview = false;
 let expandInterval = null;
 let autoCloseInterval = null;
 
@@ -103,6 +104,15 @@ ipcRenderer.on('display-message', (payload) => {
         autoCloseInterval = null;
     }
 
+    if (payload?.preview) {
+        preview = true;
+        document.title = 'Reminder preview';
+        document.getElementById('message-title').textContent = 'Preview';
+        document.getElementById('message-content').textContent = payload.message;
+        document.getElementById('close-btn-text').textContent = 'Dismiss preview';
+        document.getElementById('close-btn').focus();
+        return;
+    }
     let message = '';
     let delay = null;
     let fullscreenData = null;
@@ -173,14 +183,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (closeBtn) {
         closeBtn.addEventListener('click', () => {
             if (!closeBtn.disabled) {
-                ipcRenderer.send('close-popup');
+                ipcRenderer.send(preview ? 'dismiss-reminder-preview' : 'close-popup', 'manual');
             }
         });
         closeBtn.addEventListener('mouseenter', () => {
+            if (preview) return;
             if (!closeBtn.disabled) {
                 const btnText = document.getElementById('close-btn-text');
                 if (btnText) btnText.innerText = 'Close now';
             }
         });
     }
+});
+window.addEventListener('keydown', event => {
+    if (preview && event.key === 'Escape') ipcRenderer.send('dismiss-reminder-preview');
 });

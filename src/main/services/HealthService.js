@@ -1,66 +1,68 @@
 const { ipcMain } = require('electron');
 const windowManager = require('./WindowManager');
 
-let healthIntervals = { eye: null, posture: null };
-let healthConfig = {
-    eyeSaver: false,
-    postureCheck: false,
-    blockingMode: 'popup', 
-    eyeSaverInterval: 20 * 60 * 1000, 
-    postureInterval: 45 * 60 * 1000, 
-    eyeBreakDuration: 20 * 1000, 
-    postureBreakDuration: 50 * 1000 
-};
+let session = null;
+let interval = null;
 
-function init() {
-    ipcMain.on('start-health-mode', (event, data) => {
-        if (!windowManager.isOriginSafe(event)) return;
-        if (!data || typeof data !== 'object') return;
-        if (healthIntervals.eye) clearInterval(healthIntervals.eye);
-        if (healthIntervals.posture) clearInterval(healthIntervals.posture);
-        
-        healthConfig.eyeSaver = data.eyeSaver || false;
-        healthConfig.postureCheck = data.postureCheck || false;
-        healthConfig.blockingMode = data.blockingMode || 'popup';
-        if (data.eyeSaverInterval) healthConfig.eyeSaverInterval = data.eyeSaverInterval;
-        if (data.postureInterval) healthConfig.postureInterval = data.postureInterval;
-        if (data.eyeBreakDuration) healthConfig.eyeBreakDuration = data.eyeBreakDuration;
-        if (data.postureBreakDuration) healthConfig.postureBreakDuration = data.postureBreakDuration;
-        
-        if (healthConfig.eyeSaver) {
-            let nextEyeTime = Date.now() + healthConfig.eyeSaverInterval;
-            healthIntervals.eye = setInterval(() => {
-                if (Date.now() >= nextEyeTime) {
-                    windowManager.createPopupWindow("Eye Saver: Look at something 20 feet away for 20 seconds.", healthConfig.eyeBreakDuration, 'eye', false, healthConfig);
-                    nextEyeTime = Date.now() + healthConfig.eyeSaverInterval;
-                }
-            }, 1000);
-        }
-        if (healthConfig.postureCheck) {
-            let nextPostureTime = Date.now() + healthConfig.postureInterval;
-            healthIntervals.posture = setInterval(() => {
-                if (Date.now() >= nextPostureTime) {
-                    windowManager.createPopupWindow("Posture Check: Time to sit up straight and stretch for a minute.", healthConfig.postureBreakDuration, 'posture', false, healthConfig);
-                    nextPostureTime = Date.now() + healthConfig.postureInterval;
-                }
-            }, 1000);
-        }
-    });
-
-    ipcMain.on('stop-health-mode', (event) => {
-        if (!windowManager.isOriginSafe(event)) return;
-        if (healthIntervals.eye) clearInterval(healthIntervals.eye);
-        if (healthIntervals.posture) clearInterval(healthIntervals.posture);
-        if (windowManager.popupWindow && !windowManager.popupWindow.isDestroyed()) windowManager.popupWindow.close();
-    });
+function changed() {
+    windowManager.mainWindow?.webContents.send('quick-look-changed');
 }
 
 function cleanup() {
-    if (healthIntervals.eye) clearInterval(healthIntervals.eye);
-    if (healthIntervals.posture) clearInterval(healthIntervals.posture);
+    clearInterval(interval);
+    interval = null;
+    session = null;
 }
 
-module.exports = {
-    init,
-    cleanup
-};
+function checkReminders() {
+    if (!session || session.paused) return;
+    for (const reminder of session.reminders) {
+        if (Date.now() < reminder.deadline) continue;
+        windowManager.createPopupWindow(reminder.message, reminder.duration, reminder.type, false, session.config);
+        reminder.deadline = Date.now() + reminder.interval;
+        changed();
+    }
+}
+
+function init() {
+    ipcMain.on('start-health-mode', (event, config) => {
+        if (!windowManager.isOriginSafe(event) || !config || typeof config !== 'object') return;
+        cleanup();
+        const startedAt = Date.now();
+        const reminders = [];
+        function add(type, message, interval, duration) {
+            reminders.push({ type, message, interval, duration, deadline: startedAt + interval });
+        }
+        if (config.eyeSaver) add('eye', 'Eye Saver: Look at something 20 feet away for 20 seconds.',
+            Number(config.eyeSaverInterval) || 1200000, Number(config.eyeBreakDuration) || 20000);
+        if (config.postureCheck) add('posture', 'Posture Check: Time to sit up straight and stretch for a minute.',
+            Number(config.postureInterval) || 2700000, Number(config.postureBreakDuration) || 50000);
+        if (reminders.length) {
+            session = { startedAt, paused: false, config, reminders };
+            interval = setInterval(checkReminders, 1000);
+        }
+        changed();
+    });
+    ipcMain.on('pause-health-mode', event => {
+        if (!windowManager.isOriginSafe(event) || !session || session.paused) return;
+        session.paused = true;
+        for (const reminder of session.reminders) reminder.remaining = Math.max(0, reminder.deadline - Date.now());
+        changed();
+    });
+    ipcMain.on('resume-health-mode', event => {
+        if (!windowManager.isOriginSafe(event) || !session?.paused) return;
+        for (const reminder of session.reminders) reminder.deadline = Date.now() + reminder.remaining;
+        session.paused = false;
+        changed();
+    });
+    ipcMain.on('stop-health-mode', event => {
+        if (!windowManager.isOriginSafe(event)) return;
+        cleanup();
+        for (const win of windowManager.popupWindows) {
+            if (!win.isDestroyed() && win.healthReminderType) win.close();
+        }
+        changed();
+    });
+}
+
+module.exports = { init, cleanup, getSession: () => session };

@@ -68,7 +68,15 @@ ipcRenderer.on('timer-tick', (batchedTicks) => {
 ipcRenderer.on('timer-event', (payload) => {
     if (payload.type !== 'repeating') return;
     switch(payload.event) {
+        case 'resumed':
         case 'paused':
+            repeatingState.isRepeatingPaused = payload.event === 'paused';
+            if (pauseRepeatingBtn) {
+                pauseRepeatingBtn.title = repeatingState.isRepeatingPaused ? 'Resume' : 'Pause';
+                pauseRepeatingBtn.textContent = pauseRepeatingBtn.title;
+            }
+            document.getElementById('repeating-timer-display')?.classList.toggle('paused', repeatingState.isRepeatingPaused);
+            if (!repeatingState.isRepeatingPaused) break;
             repeatingState.repeatingTimer = payload.data;
             updateRepeatingDisplay();
             break;
@@ -82,18 +90,8 @@ ipcRenderer.on('timer-event', (payload) => {
             const autocloseSecs = reminderAutocloseInput ? (parseInt(reminderAutocloseInput.value, 10) || 10) : 10;
             const popups = repeatingState.popupsCount || 1;
             const message = reminderMessageInput ? reminderMessageInput.value : '';
-            for (let i = 0; i < popups; i++) {
-                setTimeout(() => {
-                    ipcRenderer.send('show-popup', {
-                        message,
-                        closeDelay: autocloseSecs * 1000,
-                        type: 'Repeating Reminder',
-                        isAutoclose: true,
-                        popupIndex: i,
-                        totalPopups: popups
-                    });
-                }, i * 300);
-            }
+            // Deliver the completed round after final-round stop cleanup.
+            setTimeout(() => ipcRenderer.send('show-reminder-round', { message, duration: autocloseSecs * 1000, count: popups }), 0);
             recordFocusSession(Math.round(repeatingState.currentRepeatingTotalSeconds / 60), 'Repeating Reminder');
             
             if (infiniteRoundsCheckbox && !infiniteRoundsCheckbox.checked) {
@@ -102,8 +100,8 @@ ipcRenderer.on('timer-event', (payload) => {
 
             if (repeatingState.currentRounds <= 0 && (!infiniteRoundsCheckbox || !infiniteRoundsCheckbox.checked)) {
                 stopRepeatingReminders();
-                if (sharedState.isWorkflowRunning) {
-                    setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+                if (sharedState.workflowMode === 'repeating') {
+                    sharedState.triggerNextWorkflowBlock?.();
                 }
             } else {
                 repeatingState.repeatingTimer = repeatingState.currentRepeatingTotalSeconds;
@@ -162,6 +160,7 @@ export function startRepeatingReminders() {
 }
 
 export function stopRepeatingReminders() {
+    if (!repeatingState.isRepeatingRunning) return;
     repeatingState.isRepeatingRunning = false;
     repeatingState.isRepeatingPaused = false;
     ipcRenderer.send('stop-timer', 'repeating');
@@ -173,7 +172,7 @@ export function stopRepeatingReminders() {
         pauseRepeatingBtn.innerHTML = 'Pause <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
         pauseRepeatingBtn.title = 'Pause';
     }
-    ipcRenderer.send('close-popup');
+    ipcRenderer.send('close-popup', 'repeating');
 }
 
 if (startRepeatingBtn) {
@@ -182,7 +181,7 @@ if (startRepeatingBtn) {
             startRepeatingReminders();
         } else {
             stopRepeatingReminders();
-            if (sharedState.isWorkflowRunning) {
+            if (sharedState.workflowMode === 'repeating') {
                 const stopWf = document.getElementById('stop-workflow-btn');
                 if (stopWf) stopWf.click();
             }
@@ -254,6 +253,10 @@ export function checkRepeatingPresetDeviation() {
 }
 
 export async function initRepeating() {
+    const closeAll = document.getElementById('close-all-reminders');
+    closeAll.checked = await store.get('closeAllRepeatingReminders', false);
+    closeAll.addEventListener('change', () => store.set('closeAllRepeatingReminders', closeAll.checked));
+
     repeatingPresets = await store.get('repeatingPresets', {});
     updateRepeatingPresetOptions();
 
@@ -427,26 +430,7 @@ if (cancelSaveRepeatingPresetBtn) {
 }
 
 export function initializeRepeatingButtonListeners() {
-    // More robust pause button handling using event delegation for Repeating Reminders
-    document.addEventListener('click', (e) => {
-      const btn = e.target.closest('#pause-repeating-btn');
-      if (btn) {
-        // Allow pause/resume if timer has been started, regardless of current state
-        if (!repeatingState.isRepeatingPaused) {
-          ipcRenderer.send('pause-timer', 'repeating');
-          repeatingState.isRepeatingPaused = true;
-          const repeatingDisplay = document.getElementById('repeating-timer-display');
-          if (repeatingDisplay) repeatingDisplay.classList.add('paused');
-          btn.innerHTML = 'Resume <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-          btn.title = 'Resume';
-        } else {
-          ipcRenderer.send('resume-timer', 'repeating');
-          repeatingState.isRepeatingPaused = false;
-          const repeatingDisplay = document.getElementById('repeating-timer-display');
-          if (repeatingDisplay) repeatingDisplay.classList.remove('paused');
-          btn.innerHTML = 'Pause <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
-          btn.title = 'Pause';
-        }
-      }
+    pauseRepeatingBtn?.addEventListener('click', () => {
+        ipcRenderer.send(repeatingState.isRepeatingPaused ? 'resume-timer' : 'pause-timer', 'repeating');
     });
 }
