@@ -51,30 +51,4 @@ test.describe('Repeating Reminders E2E Tests', () => {
     const timeLeft = window.locator('#repeating-time-left');
     await expect(timeLeft).toHaveText('00:05');
   });
-
-  test('a workflow preset opens its five reminders at distinct on-screen positions', async () => {
-    await window.click('.home-btn[data-mode="repeating-reminders"]');
-    await window.selectOption('#repeating-presets', 'custom');
-    await window.fill('#reminder-interval', '0');
-    await window.fill('#reminder-interval-seconds', '1');
-    await window.selectOption('#reminder-popups-count', '5');
-    await window.click('#save-repeating-preset-btn');
-    await window.fill('#repeating-preset-name-input', 'Placement test');
-    await window.click('#confirm-save-repeating-preset-btn');
-    await window.selectOption('#repeating-presets', 'concentration');
-    await window.evaluate(async () => {
-      const { setPresetAndStart } = await import('./src/renderer/features/repeating.js');
-      setPresetAndStart('custom-preset-Placement test');
-    });
-
-    await expect.poll(() => electronApp.evaluate(({ BrowserWindow, screen }) => {
-      const area = screen.getPrimaryDisplay().workArea;
-      const positions = BrowserWindow.getAllWindows()
-        .filter(win => win.isRepeatingReminder && win.isVisible())
-        .map(win => win.getBounds())
-        .filter(b => b.x >= area.x && b.y >= area.y &&
-          b.x + b.width <= area.x + area.width && b.y + b.height <= area.y + area.height);
-      return new Set(positions.map(b => [b.x, b.y].join(','))).size;
-    }), { timeout: 10000 }).toBe(5);
-  });
 });

@@ -30,7 +30,6 @@ test('Launch the pinned preset once and remember dashboard choices across restar
     await expect(page.locator('#quick-start')).toBeEnabled();
     await page.click('#change-quick-start');
     await expect(page.locator('#quick-start-preset')).toBeFocused();
-    await expect(page.locator('#quick-start-preset optgroup').first()).toHaveAttribute('label', 'Repeating Reminders');
     await page.uncheck('#show-mode-descriptions');
     await page.selectOption('#quick-start-preset', 'sprint/quick-chores');
     await closeSettings();

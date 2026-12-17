@@ -89,11 +89,10 @@ ipcRenderer.on('timer-event', (payload) => {
             showOSNotification('end');
             const autocloseSecs = reminderAutocloseInput ? (parseInt(reminderAutocloseInput.value, 10) || 10) : 10;
             const popups = repeatingState.popupsCount || 1;
-            const message = reminderMessageInput ? reminderMessageInput.value : '';
             for (let i = 0; i < popups; i++) {
                 setTimeout(() => {
                     ipcRenderer.send('show-popup', {
-                        message,
+                        message: reminderMessageInput ? reminderMessageInput.value : '',
                         closeDelay: autocloseSecs * 1000,
                         type: 'Repeating Reminder',
                         isAutoclose: true,
@@ -130,6 +129,7 @@ export function setPresetAndStart(presetKey) {
     }
     const reminderRoundsInput = document.getElementById('reminder-rounds');
     if (reminderRoundsInput) reminderRoundsInput.value = 1; // 1 round per cycle
+    if (reminderPopupsCountInput) reminderPopupsCountInput.value = 1;
     startRepeatingReminders();
 }
 
