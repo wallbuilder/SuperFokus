@@ -3,16 +3,12 @@
   "version": "1.0.0",
   "description": "Fokus is an Electron application designed to help regulate computer and homework time while minimizing distractions.",
   "main": "src/main/main.js",
-  "napi": {
-    "binaryName": "fokus-native"
-  },
   "scripts": {
     "start": "electron .",
     "test": "playwright test tests/e2e --workers=1",
     "dist": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
-    "build": "npm run build:native",
-    "build:native": "napi build --platform --release --package bridge --manifest-path src/native/Cargo.toml",
+    "build": "electron-builder --dir",
     "prestart": "",
     "pretest": "",
     "predist": "",
@@ -46,19 +42,15 @@
     },
     "asar": true,
     "asarUnpack": [
-      "src/main/fokus-sb-helper.js",
-      "**/*.node"
+      "src/main/fokus-sb-helper.js"
     ],
     "files": [
       "src/**/*",
-      "!src/native/target/**/*",
-      "!src/native/**/target/**/*",
       "!**/electron-data/**/*",
       "!**/test-results/**/*",
       "assets/**/*",
       "index.html",
-      "package.json",
-      "*.node"
+      "package.json"
     ]
   },
   "keywords": [],
@@ -66,7 +58,6 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "@napi-rs/cli": "^3.6.2",
     "@playwright/test": "^1.45.3",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"

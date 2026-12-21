@@ -222,5 +222,5 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
 After completion of all tasks, go through the app and fix all loose ends and security vulnerabilities.
 
 Automated Windows checks and installer packaging passed. Hold distribution pending
-the native rebuild, live blocker checks and clean install, upgrade and uninstall
+live blocker checks and clean install, upgrade and uninstall
 tests listed in [Windows verification](WINDOWS-VERIFICATION.md).
