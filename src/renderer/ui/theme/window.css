@@ -1,0 +1,11 @@
+body.dark-mode { --paper:#141a28; --ink:#f1f5f9 }
+body.ice-mode { --paper:#eaf6fc; --ink:#173b52 }
+body.minimalist-mode { --paper:white; --ink:#242424 }
+body[class*="cyber-"] { --paper:black; --ink:#00ff66 }
+body.cyber-white-mode { --ink:white }
+body.cyber-blue-mode { --ink:#699aff }
+body.cyber-lightblue-mode { --ink:#68eaff }
+body[data-theme]:not([data-theme=light]),body[data-theme]:not([data-theme=light]) .popup-container {
+    background:var(--paper)!important; color:var(--ink)!important;
+}
+body[data-theme]:not([data-theme=light]) :is(#message-content,#message-title,#timer,#label,#title,#message,#extra-info) { color:var(--ink)!important }

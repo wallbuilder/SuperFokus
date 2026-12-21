@@ -8,7 +8,7 @@ export function setInputsLocked(sectionId, locked) {
         const isContinueBtn = text.includes('continue') || input.id.includes('continue') || input.className.includes('continue');
         const isPauseBtn = text.includes('pause') || input.id.includes('pause') || input.className.includes('pause');
         
-        if (isStopBtn || isContinueBtn || isPauseBtn) {
+        if (isStopBtn || isContinueBtn || isPauseBtn || input.hasAttribute('data-editable-while-running')) {
             input.disabled = false; // Always enabled
         } else {
             input.disabled = locked;

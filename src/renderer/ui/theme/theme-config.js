@@ -1,4 +1,5 @@
 export const modeLabels = {
+    ice:'Ice', minimalist:'Minimalist',
     'light': '☀️ Light Mode',
     'dark': '🌙 Dark Mode',
     'cyber-green': '📟 Cyber - Green',
@@ -8,6 +9,7 @@ export const modeLabels = {
 };
 
 export const modeNames = {
+    ice:'Ice', minimalist:'Minimalist',
     'light': 'Light Mode',
     'dark': 'Dark Mode',
     'cyber-green': 'Cyber - Green',

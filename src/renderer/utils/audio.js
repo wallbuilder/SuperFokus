@@ -34,7 +34,27 @@ import {
 export async function initAudio() {
     const savedCustomNotifs = await store.get('customNotifsData', []);
     if (Array.isArray(savedCustomNotifs)) {
-        setCustomNotifs(savedCustomNotifs);
+        const normalized = savedCustomNotifs.map((n, idx) => {
+            if (typeof n === 'string') {
+                let name = `Custom Notification ${idx + 1}`;
+                if (n.startsWith('file://')) {
+                    name = n.substring(n.lastIndexOf('/') + 1);
+                    const match = name.match(/^\d+-(.+)$/);
+                    if (match) {
+                        name = match[1];
+                    }
+                }
+                return { name, src: n };
+            }
+            if (n && typeof n === 'object' && n.name) {
+                const match = n.name.match(/^\d+-(.+)$/);
+                if (match) {
+                    n.name = match[1];
+                }
+            }
+            return n;
+        });
+        setCustomNotifs(normalized);
     }
     
     const savedCustomAmbient = await store.get('customAmbientData', null);
@@ -90,18 +110,17 @@ function setupEventListeners() {
 
     if (uploadChimeBtn && chimeFileInput) {
         uploadChimeBtn.addEventListener('click', () => {
-            if (customNotifs.length < 3) {
+            if (customNotifs.length < 10) {
                 chimeFileInput.click();
             }
         });
 
-        chimeFileInput.addEventListener('change', (e) => {
+        chimeFileInput.addEventListener('change', async (e) => {
             const file = e.target.files[0];
             if (file) {
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    const dataUrl = ev.target.result;
-                    customNotifs.push(dataUrl);
+                try {
+                    const dataUrl = await loadFileAsDataURL(file);
+                    customNotifs.push({ name: file.name, src: dataUrl });
                     store.set('customNotifsData', customNotifs);
                     updateCustomNotifsUI();
                     updateSoundSelectors();
@@ -110,8 +129,9 @@ function setupEventListeners() {
                     if (notifSelector) {
                         notifSelector.value = `custom-notif-${customNotifs.length - 1}`;
                     }
-                };
-                reader.readAsDataURL(file);
+                } catch (err) {
+                    console.error('Error uploading custom notification sound:', err);
+                }
             }
             e.target.value = '';
         });

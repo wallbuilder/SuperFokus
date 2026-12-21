@@ -1,11 +1,16 @@
-const { BrowserWindow, screen, Menu, app, shell } = require('electron');
+const { BrowserWindow, screen, Menu, app, shell, Tray } = require('electron');
 const path = require('path');
+const { fileURLToPath } = require('url');
+
+const APP_ROOT = path.resolve(__dirname, '../../..');
 
 class WindowManager {
     constructor() {
         this.mainWindow = null;
         this.popupWindow = null;
         this.popupWindows = new Set();
+        this.previewWindows = new Set();
+        this.pendingReminderPopups = new Set();
         this.timerWindow = null;
         this.fullscreenWindow = null;
         this.isQuitting = false;
@@ -13,6 +18,7 @@ class WindowManager {
         this.currentPopupIsBlocking = false;
         this.isFocusLocked = false;
         this.canCloseFullscreen = () => true;
+        this.tray = null;
     }
 
     setFocusLock(locked) {
@@ -35,7 +41,12 @@ class WindowManager {
     isOriginSafe(event) {
         try {
             if (!event || !event.senderFrame || !event.senderFrame.url) return false;
-            return new URL(event.senderFrame.url).protocol === 'file:';
+            const parsed = new URL(event.senderFrame.url);
+            if (parsed.protocol !== 'file:') return false;
+            const resolvedPath = path.resolve(fileURLToPath(parsed));
+            const page = path.relative(APP_ROOT, resolvedPath).split(path.sep).join('/');
+            return ['index.html', 'src/renderer/ui/popup.html', 'src/renderer/ui/timer-window.html',
+                'src/renderer/ui/fullscreen-popup.html'].includes(page);
         } catch (e) {
             return false;
         }
@@ -52,6 +63,10 @@ class WindowManager {
 
     setupNavigationHandlers(window) {
         if (!window) return;
+
+        window.webContents.on('will-attach-webview', (event) => {
+            event.preventDefault();
+        });
         
         window.webContents.setWindowOpenHandler(({ url }) => {
             if (this.isSafeExternalUrl(url)) {
@@ -61,10 +76,8 @@ class WindowManager {
         });
 
         window.webContents.on('will-navigate', (event, url) => {
-            if (!this.isSafeExternalUrl(url)) {
-                event.preventDefault();
-            } else {
-                event.preventDefault();
+            event.preventDefault();
+            if (this.isSafeExternalUrl(url)) {
                 shell.openExternal(url);
             }
         });
@@ -115,7 +128,51 @@ class WindowManager {
             }
         });
 
+        this.createTray();
+
         return this.mainWindow;
+    }
+
+    createTray() {
+        if (this.tray) return;
+
+        const iconPath = path.join(__dirname, '../../../assets/fokusicon.png');
+        try {
+            this.tray = new Tray(iconPath);
+            const contextMenu = Menu.buildFromTemplate([
+                { 
+                    label: 'Show SuperFokus', 
+                    click: () => {
+                        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+                            this.mainWindow.show();
+                            this.mainWindow.focus();
+                        }
+                    } 
+                },
+                { type: 'separator' },
+                { 
+                    label: 'Quit', 
+                    click: () => {
+                        this.isQuitting = true;
+                        app.quit();
+                    } 
+                }
+            ]);
+            this.tray.setToolTip('SuperFokus');
+            this.tray.setContextMenu(contextMenu);
+            this.tray.on('click', () => {
+                if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+                    if (this.mainWindow.isVisible()) {
+                        this.mainWindow.focus();
+                    } else {
+                        this.mainWindow.show();
+                        this.mainWindow.focus();
+                    }
+                }
+            });
+        } catch (err) {
+            console.error('[WindowManager] Tray creation failed:', err.message);
+        }
     }
 
     createApplicationMenu() {
@@ -180,12 +237,70 @@ class WindowManager {
         Menu.setApplicationMenu(menu);
     }
 
+    scatterPopup(options, windows) {
+        const area = screen.getPrimaryDisplay().workArea;
+        options.width = Math.min(options.width, area.width);
+        options.height = Math.min(options.height, area.height);
+        const existing = windows.filter(win => !win.isDestroyed()).map(win => win.getBounds());
+        // Favor open space while giving each cycle a fresh layout.
+        let bestDistance = -1;
+        for (let attempt = 0; attempt < 24; attempt++) {
+            const x = area.x + Math.round(Math.random() * (area.width - options.width));
+            const y = area.y + Math.round(Math.random() * (area.height - options.height));
+            const distance = Math.min(...existing.map(pos => Math.hypot(x - pos.x, y - pos.y)));
+            if (distance > bestDistance) {
+                Object.assign(options, { x, y });
+                bestDistance = distance;
+            }
+            if (!existing.length) break;
+        }
+    }
+
+    showReminderPreview({ count, placement, message }) {
+        this.dismissReminderPreview();
+        for (let i = 0; i < count; i++) {
+            const options = { width: 500, height: 350, parent: this.mainWindow, alwaysOnTop: true, resizable: false, show: false };
+            if (placement === 'random') {
+                this.scatterPopup(options, [...this.previewWindows]);
+            } else {
+                const area = screen.getPrimaryDisplay().workArea;
+                options.width = Math.min(area.width, options.width);
+                options.height = Math.min(area.height, options.height);
+                options.x = area.x + Math.floor((area.width - options.width) / 2);
+                options.y = area.y + Math.floor((area.height - options.height) / 2);
+            }
+            const win = this._createWindow(options);
+            this.previewWindows.add(win);
+            win.webContents.once('did-finish-load', () => {
+                win.webContents.send('set-theme', this.currentThemeData);
+                win.webContents.send('display-message', { preview: true, message });
+                win.show();
+            });
+            win.on('closed', () => {
+                if (this.previewWindows.delete(win)) this.dismissReminderPreview(true);
+            });
+            win.loadFile(path.join(__dirname, '../../renderer/ui/popup.html'));
+        }
+    }
+
+    dismissReminderPreview(restoreFocus = false) {
+        const windows = [...this.previewWindows];
+        this.previewWindows.clear();
+        for (const win of windows) {
+            if (!win.isDestroyed()) win.destroy();
+        }
+        if (restoreFocus && this.mainWindow && !this.mainWindow.isDestroyed()) {
+            this.mainWindow.focus();
+            this.mainWindow.webContents.send('reminder-preview-dismissed');
+        }
+    }
+
     createPopupWindow(message, autoDismissMs = 10000, healthType = null, isAutoclose = false, healthConfig = null, popupType = null, popupIndex = 0, totalPopups = 1) {
         const isBlocking = healthType && healthConfig && healthConfig.blockingMode === 'fullscreen';
         let targetWin = null;
         let shouldReuse = false;
 
-        if (this.popupWindow && !this.popupWindow.isDestroyed() && popupType !== 'Repeating Reminder' && this.currentPopupIsBlocking === isBlocking) {
+        if (this.popupWindow && !this.popupWindow.isDestroyed() && !this.popupWindow.isRepeatingReminder && popupType !== 'Repeating Reminder' && this.currentPopupIsBlocking === isBlocking) {
             shouldReuse = true;
             targetWin = this.popupWindow;
         }
@@ -224,13 +339,8 @@ class WindowManager {
                 this.currentPopupIsBlocking = true;
             } else {
                 this.currentPopupIsBlocking = false;
-                if (popupType === 'Repeating Reminder' && totalPopups > 1 && popupIndex > 0) {
-                    const targetDisplay = screen.getPrimaryDisplay();
-                    const { x: workX, y: workY, width: workWidth, height: workHeight } = targetDisplay.workArea;
-                    const maxX = workX + workWidth - 500;
-                    const maxY = workY + workHeight - 350;
-                    winOptions.x = maxX > workX ? Math.floor(workX + Math.random() * (maxX - workX)) : workX;
-                    winOptions.y = maxY > workY ? Math.floor(workY + Math.random() * (maxY - workY)) : workY;
+                if (popupType === 'Repeating Reminder' && totalPopups > 1) {
+                    this.scatterPopup(winOptions, [...this.popupWindows].filter(win => win.isRepeatingReminder));
                 }
             }
 
@@ -252,6 +362,7 @@ class WindowManager {
             targetWin.loadFile(path.join(__dirname, '../../renderer/ui/popup.html'));
 
             targetWin.webContents.on('did-finish-load', () => {
+                if (targetWin.isRepeatingReminder) this.updateReminderLabels();
                 targetWin.webContents.send('set-theme', this.currentThemeData);
                 if (process.platform === 'darwin') {
                     try {
@@ -291,6 +402,7 @@ class WindowManager {
             targetWin.on('closed', () => {
                 if (this.popupWindows) {
                     this.popupWindows.delete(targetWin);
+                    if (targetWin.isRepeatingReminder) this.updateReminderLabels();
                 }
                 if (this.popupWindow === targetWin) {
                     this.popupWindow = null;
@@ -302,6 +414,8 @@ class WindowManager {
             });
         }
 
+        targetWin.healthReminderType = healthType;
+        targetWin.popupOwner = targetWin.isRepeatingReminder ? 'repeating' : popupType;
         if (autoDismissMs > 0) {
             const winToClose = targetWin;
             setTimeout(() => {
@@ -314,20 +428,38 @@ class WindowManager {
         }
     }
 
-    closeAllPopups() {
-        if (this.popupWindows) {
-            for (const win of [...this.popupWindows]) {
-                if (win && !win.isDestroyed()) {
-                    win.close();
-                }
-            }
+    showReminderRound(message, duration, count) {
+        for (let index = 0; index < count; index++) {
+            const timer = setTimeout(() => {
+                this.pendingReminderPopups.delete(timer);
+                this.createPopupWindow(message, duration, null, true, null, 'Repeating Reminder', index, count);
+            }, index * 300);
+            this.pendingReminderPopups.add(timer);
         }
-        if (this.popupWindow && !this.popupWindow.isDestroyed()) {
-            this.popupWindow.close();
+    }
+
+    updateReminderLabels() {
+        const reminders = [...this.popupWindows].filter(win => win.isRepeatingReminder && !win.isDestroyed());
+        for (const win of reminders) win.webContents.send('reminder-count', reminders.length);
+    }
+
+    closeRepeatingReminders() {
+        for (const timer of this.pendingReminderPopups) clearTimeout(timer);
+        this.pendingReminderPopups.clear();
+        for (const win of this.popupWindows) {
+            if (win.isRepeatingReminder && !win.isDestroyed()) win.close();
+        }
+    }
+
+    closeAllPopups(owner) {
+        if (!owner || owner === 'repeating') this.closeRepeatingReminders();
+        for (const win of this.popupWindows) {
+            if (!win.isDestroyed() && (!owner || win.popupOwner === owner)) win.close();
         }
     }
 
     _createTimerWindow(type) {
+        this.timerWindowType = type;
         let targetDisplay = screen.getPrimaryDisplay();
         if (this.mainWindow && !this.mainWindow.isDestroyed()) {
             targetDisplay = screen.getDisplayMatching(this.mainWindow.getBounds());
@@ -343,7 +475,7 @@ class WindowManager {
             this.timerWindow.setSize(windowWidth, windowHeight);
             this.timerWindow.show();
             this.timerWindow.webContents.send('set-theme', this.currentThemeData);
-            this.timerWindow.webContents.send('init-timer', type);
+            this.timerWindow.webContents.send('init-timer', this.timerWindowType);
             return this.timerWindow;
         }
 
@@ -369,7 +501,7 @@ class WindowManager {
 
         this.timerWindow.webContents.on('did-finish-load', () => {
             this.timerWindow.webContents.send('set-theme', this.currentThemeData);
-            this.timerWindow.webContents.send('init-timer', type);
+            this.timerWindow.webContents.send('init-timer', this.timerWindowType);
         });
 
         this.timerWindow.on('close', (e) => {
@@ -390,6 +522,7 @@ class WindowManager {
     createFlowTimerWindow() { return this._createTimerWindow('flow'); }
 
     createFullscreenWindow(data) {
+        this.fullscreenOwner = data.timerId;
         if (this.fullscreenWindow && !this.fullscreenWindow.isDestroyed()) {
             if (process.platform === 'darwin') {
                 try {

@@ -1,5 +1,5 @@
 import { setInputsLocked } from '../utils/ui-helpers.js';
-import { recordFocusSession } from '../utils/stats.js';
+import { stage, endSession } from '../utils/stats.js';
 import { playChime } from '../utils/audio.js';
 import { ipcRenderer } from '../utils/ipc.js';
 
@@ -19,8 +19,9 @@ const stopFlowBtn = document.getElementById('stop-flow-btn');
 const flowTimerDisplay = document.getElementById('flow-timer-display');
 const flowTimeElapsed = document.getElementById('flow-time-elapsed');
 
-ipcRenderer.on('timer-tick', (data) => {
-    if (data.id === 'flow') {
+ipcRenderer.on('timer-tick', (ticks) => {
+    const data = ticks.find(tick => tick.id === 'flow');
+    if (data) {
         flowState.currentFlowElapsed = data.total - data.remaining;
         updateFlowDisplay(flowState.currentFlowElapsed);
         
@@ -49,12 +50,14 @@ function updateFlowDisplay(elapsedSeconds) {
     const timeStr = formatFlowTime(elapsedSeconds);
     flowTimeElapsed.innerText = timeStr;
     ipcRenderer.send('update-timer-window', {
+        type: 'flow',
         task: 'Flow State',
         timeLeft: timeStr
     });
 }
 
 function startFlowState() {
+    stage('flow','Flow State');
     flowState.isFlowRunning = true;
     if (startFlowBtn) startFlowBtn.style.display = 'none';
     if (stopFlowBtn) stopFlowBtn.style.display = 'block';
@@ -83,12 +86,9 @@ function stopFlowState() {
     if (flowTimerDisplay) flowTimerDisplay.classList.add('hidden');
     
     ipcRenderer.send('stop-timer', 'flow');
-    ipcRenderer.send('close-timer-window');
+    ipcRenderer.send('close-timer-window', 'flow');
     
-    const elapsedMinutes = Math.round(flowState.currentFlowElapsed / 60);
-    if (elapsedMinutes > 0) {
-        recordFocusSession(elapsedMinutes, 'Flow State');
-    }
+    endSession('flow', true);
 }
 
 export async function initFlow() {

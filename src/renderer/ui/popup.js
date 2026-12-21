@@ -1,5 +1,6 @@
 const ipcRenderer = window.electronAPI;
 
+let preview = false;
 let expandInterval = null;
 let autoCloseInterval = null;
 
@@ -37,6 +38,14 @@ function startCountdown(delaySeconds, fullscreenData) {
     }, 1000);
 }
 
+let closeLabel = 'Close now';
+ipcRenderer.on('reminder-count', async count => {
+    const grouped = await ipcRenderer.store.get('closeAllRepeatingReminders', true);
+    closeLabel = count > 1 && grouped ? 'Close all' : 'Close now';
+    const btn = document.getElementById('close-btn');
+    if (btn && !btn.disabled && btn.matches(':hover')) document.getElementById('close-btn-text').innerText = closeLabel;
+});
+
 function setCloseButtonState(closeBtn, remaining) {
     if (!closeBtn) return;
     const btnText = document.getElementById('close-btn-text');
@@ -47,7 +56,7 @@ function setCloseButtonState(closeBtn, remaining) {
     if (remaining > 1) {
         closeBtn.disabled = false;
         closeBtn.title = 'Click to close now';
-        btnText.innerText = isHovered ? 'Close now' : `Closes in (${remaining})`;
+        btnText.innerText = isHovered ? closeLabel : `Closes in (${remaining})`;
     } else if (remaining === 1) {
         closeBtn.disabled = true; // final lock at 1s
         closeBtn.title = 'Auto-closing momentarily';
@@ -78,20 +87,10 @@ function startAutoCloseCountdown(totalSeconds) {
     }, 1000);
 }
 
-ipcRenderer.on('set-theme', (themeData) => {
-    // Reset any previous custom styles
-    document.body.classList.remove('dark-mode');
-    document.body.classList.remove('cyber-green-mode');
-    document.documentElement.style.cssText = '';
-
-    if (themeData.mode === 'dark') {
-        document.body.classList.add('dark-mode');
-    } else if (themeData.mode === 'cyber-green') {
-        document.body.classList.add('cyber-green-mode');
-    } else if (themeData.mode === 'custom' && themeData.colors) {
-        for (const [variable, value] of Object.entries(themeData.colors)) {
-            document.documentElement.style.setProperty(variable, value);
-        }
+ipcRenderer.on('set-theme', ({mode}) => {
+    document.body.dataset.theme = mode;
+    for (const theme of ['dark','cyber-green','cyber-blue','cyber-lightblue','cyber-white','ice','minimalist']) {
+        document.body.classList.toggle(theme+'-mode', theme === mode);
     }
 });
 
@@ -103,6 +102,15 @@ ipcRenderer.on('display-message', (payload) => {
         autoCloseInterval = null;
     }
 
+    if (payload?.preview) {
+        preview = true;
+        document.title = 'Reminder preview';
+        document.getElementById('message-title').textContent = 'Preview';
+        document.getElementById('message-content').textContent = payload.message;
+        document.getElementById('close-btn-text').textContent = 'Dismiss preview';
+        document.getElementById('close-btn').focus();
+        return;
+    }
     let message = '';
     let delay = null;
     let fullscreenData = null;
@@ -173,14 +181,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (closeBtn) {
         closeBtn.addEventListener('click', () => {
             if (!closeBtn.disabled) {
-                ipcRenderer.send('close-popup');
+                ipcRenderer.send(preview ? 'dismiss-reminder-preview' : 'close-popup', 'manual');
             }
         });
         closeBtn.addEventListener('mouseenter', () => {
+            if (preview) return;
             if (!closeBtn.disabled) {
                 const btnText = document.getElementById('close-btn-text');
-                if (btnText) btnText.innerText = 'Close now';
+                if (btnText) btnText.innerText = closeLabel;
             }
         });
     }
+});
+window.addEventListener('keydown', event => {
+    if (preview && event.key === 'Escape') ipcRenderer.send('dismiss-reminder-preview');
 });

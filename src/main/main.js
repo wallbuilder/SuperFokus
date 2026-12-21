@@ -1,9 +1,18 @@
-const { app, Notification, ipcMain } = require('electron');
+const { app, Notification, ipcMain, session } = require('electron');
 const path = require('path');
 const util = require('util');
 
-// Set user data path to a local directory to avoid permission issues on this system.
-app.setPath('userData', path.join(__dirname, '../../electron-data'));
+// Installed builds use the per-user Electron directory outside the read-only ASAR.
+const testProfile = process.argv.includes('--no-single-instance') && app.commandLine.getSwitchValue('test-profile');
+if (testProfile && path.isAbsolute(testProfile)) app.setPath('userData', testProfile);
+else if (!app.isPackaged) {
+    const profile = process.argv.includes('--no-single-instance')
+        ? '../../test-results/electron-data'
+        : '../../electron-data';
+    app.setPath('userData', path.join(__dirname, profile));
+}
+
+ipcMain.handle('app-version', () => app.isPackaged ? app.getVersion() : require('../../package.json').version);
 
 // Services
 const windowManager = require('./services/WindowManager');
@@ -23,6 +32,9 @@ if (!isTestMode) {
     } else {
         app.on('second-instance', () => {
             if (windowManager.mainWindow) {
+                if (!windowManager.mainWindow.isVisible()) {
+                    windowManager.mainWindow.show();
+                }
                 if (windowManager.mainWindow.isMinimized()) windowManager.mainWindow.restore();
                 windowManager.mainWindow.focus();
             }
@@ -30,8 +42,8 @@ if (!isTestMode) {
     }
 }
 
-// app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
-// app.commandLine.appendSwitch('disable-http-cache');
+app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
+app.commandLine.appendSwitch('disable-http-cache');
 
 app.name = 'SuperFokus';
 
@@ -40,8 +52,26 @@ app.whenReady().then(async () => {
     if (process.platform === 'win32') {
         app.setAppUserModelId('com.superfokus.app');
     }
+
+    // Enforce strict permission handling (only allow notifications from safe local origins)
+    if (session && session.defaultSession) {
+        const ALLOWED_PERMISSIONS = new Set(['notifications']);
+        session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+            const url = webContents ? webContents.getURL() : '';
+            const isLocalFile = url.startsWith('file://');
+            callback(isLocalFile && ALLOWED_PERMISSIONS.has(permission));
+        });
+        session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+            const isLocalFile = typeof requestingOrigin === 'string' && requestingOrigin.startsWith('file://');
+            return isLocalFile && ALLOWED_PERMISSIONS.has(permission);
+        });
+    }
     
-    ipcMain.on('show-os-notification', (event, { title, body }) => {
+    ipcMain.on('show-os-notification', (event, payload) => {
+        if (!windowManager.isOriginSafe(event)) return;
+        if (!payload || typeof payload !== 'object') return;
+        const title = typeof payload.title === 'string' ? payload.title.slice(0, 200) : 'SuperFokus';
+        const body = typeof payload.body === 'string' ? payload.body.slice(0, 1000) : '';
         if (Notification.isSupported()) {
             const options = { title, body };
             // Only apply icon and urgency to Windows; macOS can silently fail if the icon path is missing in Dev Mode.
@@ -56,23 +86,27 @@ app.whenReady().then(async () => {
 
     ipcMain.on('request-initial-timer-update', (event, type) => {
         if (!windowManager.isOriginSafe(event)) return;
+        if (typeof type !== 'string' || type.length > 32) return;
         windowManager.broadcastToWindows('request-initial-timer-update', type);
     });
 
-    // Initialize Services
-    windowManager.createWindow();
-    windowManager.createApplicationMenu();
-    
-    // Lazy load services
+    // Load and initialize core IPC and background services BEFORE creating the window
+    // so renderer startup requests never race against uninitialized handlers or stores.
     blockerService = require('./services/BlockerService');
     timerService = require('./services/TimerService');
     healthService = require('./services/HealthService');
     ipcMainHandlers = require('./services/IpcMainHandlers');
 
-    blockerService.init();
     timerService.init();
     healthService.init();
-    await ipcMainHandlers.init();
+    await Promise.all([
+        ipcMainHandlers.init(),
+        blockerService.init()
+    ]);
+
+    // Initialize Window & Menu after IPC handlers and stores are ready
+    windowManager.createWindow();
+    windowManager.createApplicationMenu();
 
     if (process.platform === 'darwin') {
         try { app.dock.setIcon(path.join(__dirname, '../../assets/fokusicon.png')); } catch (e) {}
@@ -130,7 +164,7 @@ app.on('will-quit', (e) => {
         blockerService.cleanup(() => {
             app.quit();
         });
-    } else if (blockerService) {
+    } else if (blockerService && !isClearingOnQuit) {
         blockerService.cleanup();
     }
 });
@@ -138,3 +172,5 @@ app.on('will-quit', (e) => {
 app.on('window-all-closed', () => {
     // Handled by tray/isQuitting
 });
+
+// Most of this code is generated by AI

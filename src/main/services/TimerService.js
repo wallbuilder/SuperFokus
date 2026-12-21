@@ -25,7 +25,7 @@ function startTimerService() {
                 timer.remainingSeconds = 0;
                 windowManager.broadcastToWindows('timer-event', { event: 'complete', type: id });
                 
-                if (id.includes('break') || id.includes('pomo')) {
+                if (windowManager.fullscreenOwner === id) {
                     windowManager.forceKillFullscreen();
                 }
                 delete timers[id];
@@ -44,6 +44,14 @@ function startTimerService() {
 }
 
 function init() {
+    ipcMain.handle('quick-look-get', event => {
+        if (!windowManager.isOriginSafe(event)) return null;
+        return {
+            timers,
+            health: require('./HealthService').getSession(),
+            blocker: require('./BlockerService').getStatus()
+        };
+    });
     windowManager.setFullscreenClosureCheck(() => {
         const breakOrPomoRunning = Object.entries(timers).some(([id, t]) => {
             if (!t.isRunning || (!id.includes('break') && !id.includes('pomo'))) return false;
@@ -58,18 +66,23 @@ function init() {
 
     ipcMain.on('start-timer', (event, data) => {
         if (!windowManager.isOriginSafe(event)) return;
+        if (!data || typeof data !== 'object') return;
         const { id, seconds } = data;
-        const durationMs = seconds * 1000;
+        if (typeof id !== 'string' || !id || id.length > 64) return;
+        const numSeconds = Number(seconds);
+        if (!Number.isFinite(numSeconds) || numSeconds <= 0) return;
+        const durationMs = numSeconds * 1000;
         const endTime = Date.now() + durationMs;
 
         timers[id] = {
-            totalSeconds: seconds,
-            remainingSeconds: seconds,
+            startedAt: Date.now(),
+            totalSeconds: numSeconds,
+            remainingSeconds: numSeconds,
             endTime: endTime,
             isRunning: true
         };
 
-        windowManager.broadcastToWindows('timer-event', { event: 'started', type: id, data: { id, endTime, seconds } });
+        windowManager.broadcastToWindows('timer-event', { event: 'started', type: id, data: { id, endTime, seconds: numSeconds } });
         startTimerService();
     });
 
@@ -81,7 +94,7 @@ function init() {
             delete timers[id];
         }
         windowManager.broadcastToWindows('timer-event', { event: 'stopped', type: id });
-        if (id && (id.includes('break') || id.includes('pomo'))) {
+        if (windowManager.fullscreenOwner === id) {
             windowManager.forceKillFullscreen();
         }
     });
@@ -90,7 +103,7 @@ function init() {
         if (!windowManager.isOriginSafe(event)) return;
         if (timers[id] && timers[id].isRunning) {
             timers[id].isRunning = false;
-            timers[id].remainingSeconds = Math.max(0, Math.round((timers[id].endTime - Date.now()) / 1000));
+            timers[id].remainingSeconds = Math.max(1, Math.round((timers[id].endTime - Date.now()) / 1000));
         }
         windowManager.broadcastToWindows('timer-event', { event: 'paused', type: id, data: timers[id] ? timers[id].remainingSeconds : 0 });
     });
@@ -110,14 +123,16 @@ function init() {
 
     ipcMain.on('show-break-popup', (event, data) => {
         if (!windowManager.isOriginSafe(event)) return;
+        if (!data || typeof data !== 'object') return;
         if (data.fullScreen) {
-            windowManager.createFullscreenWindow(data);
+            windowManager.createFullscreenWindow({ ...data, timerId: data.timerId || 'pomo' });
         } else {
-            windowManager.createPopupWindow(data.message || `Time for a ${data.type}!`, 10000, null, true);
+            windowManager.createPopupWindow(data.message || `Time for a ${data.type}!`, 10000, null, true, null, data.timerId || 'pomo');
         }
     });
 
-    ipcMain.on('close-fullscreen', (event) => {
+    ipcMain.on('close-fullscreen', (event, owner) => {
+        if (owner && owner !== windowManager.fullscreenOwner) return;
         if (!windowManager.isOriginSafe(event)) return;
         const breakOrPomoRunning = Object.entries(timers).some(([id, t]) => {
             if (!t.isRunning || (!id.includes('break') && !id.includes('pomo'))) return false;

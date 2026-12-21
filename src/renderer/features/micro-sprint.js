@@ -1,9 +1,11 @@
+import { presetActions } from '../utils/presets.js';
 import { ipcRenderer } from '../utils/ipc.js';
 import { playChime } from '../utils/audio.js';
 import { store } from '../utils/storage.js';
 import { sharedState } from '../utils/state.js';
-import { recordFocusSession } from '../utils/stats.js';
+import { stage, endStage, endSession } from '../utils/stats.js';
 import { formatTime, setInputsLocked, escapeHtml } from '../utils/ui-helpers.js';
+import { showOSNotification } from '../utils/notifications.js';
 
 const sprintDurationSelect = document.getElementById('sprint-duration');
 const sprintTasksInput = document.getElementById('sprint-tasks');
@@ -39,15 +41,79 @@ const customSprintDurationInput = document.getElementById('custom-sprint-duratio
 
 let sprintPresets = {};
 
+const showUpdate = presetActions(sprintPresetsSelect, saveSprintPresetBtn, sprintPresetNameInput, confirmSaveSprintPresetBtn, name => {
+    sprintPresets[name] = {
+        durationVal: sprintDurationSelect ? sprintDurationSelect.value : '5',
+        customMins: (sprintDurationSelect && sprintDurationSelect.value === 'custom' && customSprintDurationInput) ? (parseInt(customSprintDurationInput.value, 10) || 20) : null,
+        tasks: sprintTasksInput ? sprintTasksInput.value : '',
+        autostart: sprintAutostartCheckbox ? sprintAutostartCheckbox.checked : false
+    };
+    store.set('sprintPresets', sprintPresets);
+    checkSprintPresetDeviation();
+});
+
+export function checkSprintPresetDeviation() {
+    if (!sprintPresetsSelect || !saveSprintPresetBtn) return;
+    const val = sprintPresetsSelect.value;
+    if (val === 'custom') {
+        showUpdate(false);
+        return;
+    }
+    let pDurationVal = '5';
+    let pCustomMins = null;
+    let pTasks = '';
+    let pAutostart = false;
+    
+    if (val.startsWith('custom-preset-')) {
+        const key = val.replace('custom-preset-', '');
+        if (sprintPresets[key]) {
+            const data = sprintPresets[key];
+            pDurationVal = data.durationVal || '5';
+            pCustomMins = data.customMins || null;
+            pTasks = data.tasks || '';
+            pAutostart = !!data.autostart;
+        }
+    } else if (val === 'quick-chores') {
+        pDurationVal = '5';
+        pTasks = "Clean desk\nCheck email\nStretch";
+        pAutostart = true;
+    }
+    
+    const currentDurationVal = sprintDurationSelect ? sprintDurationSelect.value : '5';
+    const currentCustomMins = (sprintDurationSelect && sprintDurationSelect.value === 'custom' && customSprintDurationInput) ? (parseInt(customSprintDurationInput.value, 10) || 5) : null;
+    const currentTasks = sprintTasksInput ? sprintTasksInput.value : '';
+    const currentAutostart = sprintAutostartCheckbox ? sprintAutostartCheckbox.checked : false;
+    
+    const isDifferent = currentDurationVal !== pDurationVal ||
+                        (currentDurationVal === 'custom' && String(currentCustomMins) !== String(pCustomMins)) ||
+                        currentTasks !== pTasks ||
+                        currentAutostart !== pAutostart;
+    showUpdate(isDifferent);
+}
+
 export async function initSprint() {
     sprintPresets = await store.get('sprintPresets', {});
     if (sprintAutostartCheckbox) {
         sprintAutostartCheckbox.checked = await store.get('sprintAutostart', false);
     }
     updateSprintPresetOptions();
+
+    if (sprintDurationSelect) {
+        sprintDurationSelect.addEventListener('change', checkSprintPresetDeviation);
+    }
+    if (customSprintDurationInput) {
+        customSprintDurationInput.addEventListener('input', checkSprintPresetDeviation);
+        customSprintDurationInput.addEventListener('change', checkSprintPresetDeviation);
+    }
+    if (sprintTasksInput) {
+        sprintTasksInput.addEventListener('input', checkSprintPresetDeviation);
+        sprintTasksInput.addEventListener('change', checkSprintPresetDeviation);
+    }
+    if (sprintAutostartCheckbox) {
+        sprintAutostartCheckbox.addEventListener('change', checkSprintPresetDeviation);
+    }
 }
 
-// Load autostart preference listener
 if (sprintAutostartCheckbox) {
     sprintAutostartCheckbox.addEventListener('change', (e) => {
         store.set('sprintAutostart', e.target.checked);
@@ -64,7 +130,7 @@ function updateSprintPresetOptions() {
     Object.keys(sprintPresets).forEach(key => {
         const option = document.createElement('option');
         option.value = `custom-preset-${key}`;
-        option.textContent = `Custom: ${escapeHtml(key)}`;
+        option.textContent = `Custom: ${key}`;
         sprintPresetsSelect.appendChild(option);
     });
 }
@@ -110,6 +176,7 @@ if (sprintPresetsSelect) {
                 }
             }
         }
+        checkSprintPresetDeviation();
     });
 }
 
@@ -119,7 +186,7 @@ if (deleteSprintPresetBtn) {
         const val = sprintPresetsSelect.value;
         if (val.startsWith('custom-preset-')) {
             const key = val.replace('custom-preset-', '');
-            if (confirm(`Are you sure you want to delete preset "${escapeHtml(key)}"?`)) {
+            if (confirm(`Are you sure you want to delete preset "${key}"?`)) {
                 delete sprintPresets[key];
                 store.set('sprintPresets', sprintPresets);
                 updateSprintPresetOptions();
@@ -130,12 +197,11 @@ if (deleteSprintPresetBtn) {
     });
 }
 
-if (saveSprintPresetBtn) {
-    saveSprintPresetBtn.addEventListener('click', () => {
-        if (saveSprintPresetContainer) saveSprintPresetContainer.style.display = 'flex';
-        if (sprintPresetNameInput) sprintPresetNameInput.focus();
-    });
-}
+saveSprintPresetBtn.onclick = () => {
+
+    if (saveSprintPresetContainer) saveSprintPresetContainer.style.display = 'flex';
+    if (sprintPresetNameInput) sprintPresetNameInput.focus();
+};
 
 if (confirmSaveSprintPresetBtn) {
     confirmSaveSprintPresetBtn.addEventListener('click', () => {
@@ -150,7 +216,10 @@ if (confirmSaveSprintPresetBtn) {
             };
             store.set('sprintPresets', sprintPresets);
             updateSprintPresetOptions();
-            if (sprintPresetsSelect) sprintPresetsSelect.value = `custom-preset-${name.trim()}`;
+            if (sprintPresetsSelect) {
+                sprintPresetsSelect.value = `custom-preset-${name.trim()}`;
+                sprintPresetsSelect.dispatchEvent(new Event('change'));
+            }
             sprintPresetNameInput.value = '';
             if (saveSprintPresetContainer) saveSprintPresetContainer.style.display = 'none';
         }
@@ -173,6 +242,7 @@ function updateSprintDisplay() {
 
     // Update timer popup - pass only the count to avoid duplicate labeling in the timer window
     ipcRenderer.send('update-timer-window', {
+        type: 'sprint',
         task: taskName,
         timeLeft: formatTime(sprintState.sprintTimerSeconds),
         percent: (sprintState.sprintTimerSeconds / sprintState.sprintDurationSeconds) * 100,
@@ -202,17 +272,19 @@ ipcRenderer.on('timer-event', (payload) => {
             updateSprintDisplay();
             break;
         case 'complete':
+            endStage('sprint');
             playChime('session-complete');
             showOSNotification('end');
-            recordFocusSession(Math.round(sprintState.sprintDurationSeconds / 60), 'Micro-Task Sprint');
+
             
             if (sprintAutostartCheckbox && sprintAutostartCheckbox.checked) {
-                setTimeout(() => {
+                sprintAdvance = setTimeout(() => {
                     sprintState.currentSprintTaskIndex++;
                     if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length) {
+                        endSession('sprint', true);
                         stopSprintMode();
-                        if (sharedState.isWorkflowRunning) {
-                            setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+                        if (sharedState.workflowMode === 'sprint') {
+                            sharedState.triggerNextWorkflowBlock?.();
                         }
                     } else {
                         startNextSprintTask();
@@ -228,23 +300,28 @@ ipcRenderer.on('timer-event', (payload) => {
 
 export function startNextSprintTask() {
     if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length && sprintState.sprintTasks.length > 0) {
+        endSession('sprint', true);
         stopSprintMode();
-        if (sharedState.isWorkflowRunning) {
-            setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+        if (sharedState.workflowMode === 'sprint') {
+            sharedState.triggerNextWorkflowBlock?.();
         }
         return;
     }
     if (nextSprintBtn) nextSprintBtn.style.display = 'none';
     if (skipSprintBtn) skipSprintBtn.style.display = 'block'; // Allow skipping during the sprint
+    stage('sprint', 'Task · ' + sprintState.sprintTasks[sprintState.currentSprintTaskIndex], true, sprintState.sprintDurationSeconds);
     sprintState.sprintTimerSeconds = sprintState.sprintDurationSeconds;
     updateSprintDisplay();
     ipcRenderer.send('start-timer', { id: 'sprint', seconds: sprintState.sprintTimerSeconds });
 }
 
+let sprintAdvance;
 export function stopSprintMode() {
+    endSession('sprint');
+    clearTimeout(sprintAdvance);
     sprintState.isSprintRunning = false;
     ipcRenderer.send('stop-timer', 'sprint');
-    ipcRenderer.send('close-timer-window');
+    ipcRenderer.send('close-timer-window', 'sprint');
     if (startSprintBtn) startSprintBtn.style.display = 'block';
     if (stopSprintBtn) stopSprintBtn.style.display = 'none';
     setInputsLocked('config-micro-sprint', false);
@@ -256,7 +333,7 @@ export function stopSprintMode() {
 if (stopSprintBtn) {
     stopSprintBtn.addEventListener('click', () => {
         stopSprintMode();
-        if (sharedState.isWorkflowRunning) {
+        if (sharedState.workflowMode === 'sprint') {
             const stopWf = document.getElementById('stop-workflow-btn');
             if (stopWf) stopWf.click();
         }
@@ -302,7 +379,7 @@ if (startSprintBtn) {
             startSprintMode();
         } else {
             stopSprintMode();
-            if (sharedState.isWorkflowRunning) {
+            if (sharedState.workflowMode === 'sprint') {
                 const stopWf = document.getElementById('stop-workflow-btn');
                 if (stopWf) stopWf.click();
             }
@@ -314,9 +391,10 @@ if (nextSprintBtn) {
     nextSprintBtn.addEventListener('click', () => {
         sprintState.currentSprintTaskIndex++;
         if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length) {
+            endSession('sprint', true);
             stopSprintMode();
-            if (sharedState.isWorkflowRunning) {
-                setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+            if (sharedState.workflowMode === 'sprint') {
+                sharedState.triggerNextWorkflowBlock?.();
             }
         } else {
             startNextSprintTask();
@@ -326,12 +404,14 @@ if (nextSprintBtn) {
 
 if (skipSprintBtn) {
     skipSprintBtn.addEventListener('click', () => {
-        ipcRenderer.send('stop-timer', 'sprint'); // Stop current sprint without recording
+        endStage('sprint',false);
+        ipcRenderer.send('stop-timer', 'sprint');
         sprintState.currentSprintTaskIndex++;
         if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length) {
+            endSession('sprint', true);
             stopSprintMode();
-            if (sharedState.isWorkflowRunning) {
-                setTimeout(() => { if (typeof sharedState.triggerNextWorkflowBlock === 'function') sharedState.triggerNextWorkflowBlock(); }, 500);
+            if (sharedState.workflowMode === 'sprint') {
+                sharedState.triggerNextWorkflowBlock?.();
             }
         } else {
             startNextSprintTask();

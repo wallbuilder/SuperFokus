@@ -32,6 +32,3 @@ logs
 
 # Development/Manual Tests
 test-results/
-
-# Rust builds
-target/

@@ -27,7 +27,7 @@ function setThemeColor(type) {
         color2 = '#2ecc71';
         progressContainer.style.display = 'none';
         extraInfoDisplay.style.display = 'none';
-    } else if (type === 'break') {
+    } else if (type === 'break' || type === 'workflow-break') {
         color = '#f1c40f';
         color2 = '#f39c12';
         progressContainer.style.display = 'block';
@@ -53,7 +53,7 @@ function formatTime(seconds) {
 ipcRenderer.on('timer-tick', (batchedTicks) => {
     // Find the relevant tick for currentType or any active timer
     // In timer-window, we usually only care about the primary active timer
-    const data = batchedTicks.find(t => t.id === currentType) || batchedTicks[0];
+    const data = batchedTicks.find(t => t.id === currentType);
     if (data) {
         if (currentType === 'flow') {
             timerDisplay.innerText = formatTime(data.total - data.remaining);
@@ -73,17 +73,17 @@ let isPaused = false;
 function updateControlButtons() {
     if (!playPauseBtn) return;
     if (isPaused) {
-        playPauseBtn.innerText = '▶';
+        playPauseBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
         playPauseBtn.title = 'Resume';
     } else {
-        playPauseBtn.innerText = '▐▐';
+        playPauseBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
         playPauseBtn.title = 'Pause';
     }
 }
 
 function updateControlVisibility() {
     if (playPauseBtn) {
-        if (currentType === 'pomo') {
+        if (['pomo', 'flow', 'sprint', 'workflow-break'].includes(currentType)) {
             playPauseBtn.style.display = 'flex';
         } else {
             playPauseBtn.style.display = 'none';
@@ -103,6 +103,9 @@ if (playPauseBtn) {
 
 ipcRenderer.on('init-timer', (type) => {
     currentType = type;
+    isPaused = false;
+    timerDisplay.classList.remove('paused');
+    updateControlButtons();
     setThemeColor(type);
     updateControlVisibility();
     if (type === 'pomo') {
@@ -114,7 +117,7 @@ ipcRenderer.on('init-timer', (type) => {
     } else if (type === 'flow') {
         labelDisplay.innerText = 'Flow State';
         document.title = 'Flow State Timer';
-    } else if (type === 'break') {
+    } else if (type === 'break' || type === 'workflow-break') {
         labelDisplay.innerText = 'Break Time';
         document.title = 'Break Timer';
     }
@@ -155,19 +158,9 @@ ipcRenderer.on('timer-event', (payload) => {
     }
 });
 
-ipcRenderer.on('set-theme', (themeData) => {
-    // Reset any previous custom styles
-    document.body.classList.remove('dark-mode');
-    document.body.classList.remove('cyber-green-mode');
-    document.documentElement.style.cssText = '';
-
-    if (themeData.mode === 'dark') {
-        document.body.classList.add('dark-mode');
-    } else if (themeData.mode === 'cyber-green') {
-        document.body.classList.add('cyber-green-mode');
-    } else if (themeData.mode === 'custom' && themeData.colors) {
-        for (const [variable, value] of Object.entries(themeData.colors)) {
-            document.documentElement.style.setProperty(variable, value);
-        }
+ipcRenderer.on('set-theme', ({mode}) => {
+    document.body.dataset.theme = mode;
+    for (const theme of ['dark','cyber-green','cyber-blue','cyber-lightblue','cyber-white','ice','minimalist']) {
+        document.body.classList.toggle(theme+'-mode', theme === mode);
     }
 });

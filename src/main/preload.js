@@ -8,6 +8,9 @@ const ALLOWED_SEND_CHANNELS = [
     'pause-timer',
     'resume-timer',
     'show-popup',
+    'show-reminder-round',
+    'preview-reminder',
+    'dismiss-reminder-preview',
     'close-popup',
     'open-timer-window',
     'update-timer-window',
@@ -21,33 +24,72 @@ const ALLOWED_SEND_CHANNELS = [
     'blocker-stop',
     'update-blocker-rules',
     'clear-all-blocks',
+    'pause-health-mode',
+    'resume-health-mode',
     'start-health-mode',
     'stop-health-mode',
     'store-set',
     'store-set-multiple',
     'store-delete',
-    'request-initial-timer-update'
+    'request-initial-timer-update',
+    'show-os-notification'
 ];
 
 // Whitelist of channels the renderer can LISTEN to from the main process
 const ALLOWED_ON_CHANNELS = [
     'display-message',
+    'reminder-count',
+    'reminder-preview-dismissed',
     'set-theme',
     'init-timer',
     'update-timer-window',
     'pomo-popup-closed',
     'flow-popup-closed',
+    'popup-closed',
+    'timer-popup-closed',
+    'fullscreen-closed',
     'set-fullscreen-data',
     'timer-tick',
     'update-display',
     'start-next-phase',
     'blocker-status',
     'blocker-error',
+    'quick-look-changed',
     'timer-event',
     'start-flow-state-from-dock',
     'pause-timer-from-dock',
     'request-initial-timer-update'
 ];
+
+const DOMAIN_REGEX = /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9]$/;
+const IP_REGEX = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$|^((([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}:){6}:[0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}:){5}:([0-9A-Fa-f]{1,4}:)?)[0-9A-Fa-f]{1,4}|(([0-9A-Fa-f]{1,4}:){4}:([0-9A-Fa-f]{1,4}:){0,2})[0-9A-Fa-f]{1,4}|(([0-9A-Fa-f]{1,4}:){3}:([0-9A-Fa-f]{1,4}:){0,3})[0-9A-Fa-f]{1,4}|(([0-9A-Fa-f]{1,4}:){2}:([0-9A-Fa-f]{1,4}:){0,4})[0-9A-Fa-f]{1,4}|(([0-9A-Fa-f]{1,4}:){1}:([0-9A-Fa-f]{1,4}:){0,5})[0-9A-Fa-f]{1,4}|(::([0-9A-Fa-f]{1,4}:){0,6}[0-9A-Fa-f]{1,4})|(::[0-9A-Fa-f]{1,4})|([0-9A-Fa-f]{1,4}::)|(::))(\/([0-9]|[1-9][0-9]|1[0-1][0-9]|12[0-8]))?$/;
+
+function sandboxSafeNormalizeHost(value) {
+    if (!value || typeof value !== 'string') return null;
+    const cleaned = value.trim();
+    if (!cleaned || cleaned.length > 2048) return null;
+
+    let hostname = null;
+    try {
+        let url = cleaned;
+        if (!/^https?:\/\//i.test(url)) {
+            url = `http://${url}`;
+        }
+        hostname = new URL(url).hostname.toLowerCase();
+    } catch (e) {
+        hostname = cleaned.replace(/^https?:\/\//i, '').split(/[\/?#]/)[0].toLowerCase();
+    }
+
+    if (!hostname) return null;
+    hostname = hostname.split(':')[0];
+    if (hostname === 'localhost') return null;
+    if (hostname.endsWith('.')) hostname = hostname.slice(0, -1);
+
+    if (!DOMAIN_REGEX.test(hostname) && !IP_REGEX.test(hostname)) {
+        return null;
+    }
+    return hostname;
+}
 
 contextBridge.exposeInMainWorld('electronAPI', {
     send: (channel, data) => {
@@ -79,7 +121,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         }
     },
     invoke: (channel, ...args) => {
-        if (['store-get', 'save-audio-file', 'delete-audio-file'].includes(channel)) {
+        if (['app-version', 'quick-look-get', 'store-get', 'save-audio-file', 'delete-audio-file'].includes(channel)) {
             return ipcRenderer.invoke(channel, ...args);
         }
     },
@@ -89,8 +131,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
         setMultiple: (dataObj) => ipcRenderer.send('store-set-multiple', dataObj),
         delete: (key) => ipcRenderer.send('store-delete', key)
     },
-    normalizeHost: (val) => {
-       const { normalizeHost } = require('../utils/url-utils.js');
-       return normalizeHost(val);
-    },    platform: process.platform
+    normalizeHost: (val) => sandboxSafeNormalizeHost(val),
+    platform: process.platform
 });

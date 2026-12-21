@@ -1,7 +1,8 @@
 const ipcRenderer = window.electronAPI;
 
 let timerSeconds = 0;
-let timerInterval = null;
+let timerId;
+let standaloneTimer;
 let isAutoStart = true;
 
 const timerDisplay = document.getElementById('timer');
@@ -13,49 +14,46 @@ function formatTime(seconds) {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 }
 
-ipcRenderer.on('set-theme', (themeData) => {
-    // Reset any previous custom styles
-    document.body.classList.remove('dark-mode');
-    document.body.classList.remove('cyber-green-mode');
-    document.documentElement.style.cssText = '';
-
-    if (themeData.mode === 'dark') {
-        document.body.classList.add('dark-mode');
-    } else if (themeData.mode === 'cyber-green') {
-        document.body.classList.add('cyber-green-mode');
-    } else if (themeData.mode === 'custom' && themeData.colors) {
-        for (const [variable, value] of Object.entries(themeData.colors)) {
-            document.documentElement.style.setProperty(variable, value);
-        }
+ipcRenderer.on('set-theme', ({mode}) => {
+    document.body.dataset.theme = mode;
+    for (const theme of ['dark','cyber-green','cyber-blue','cyber-lightblue','cyber-white','ice','minimalist']) {
+        document.body.classList.toggle(theme+'-mode', theme === mode);
     }
 });
 
 ipcRenderer.on('set-fullscreen-data', (data) => {
     document.getElementById('title').innerText = `${data.type} Time`;
+    clearInterval(standaloneTimer);
+    timerId = data.timerId;
+    nextBtn.style.display = 'none';
     timerSeconds = data.duration;
     isAutoStart = data.autoStart;
     
     updateDisplay();
-    startTimer();
+    if (!timerId) {
+        const deadline = Date.now() + timerSeconds * 1000;
+        standaloneTimer = setInterval(() => {
+            timerSeconds = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+            updateDisplay();
+            if (!timerSeconds) {
+                clearInterval(standaloneTimer);
+                onTimerComplete();
+            }
+        }, 1000);
+    }
 });
 
 function updateDisplay() {
     timerDisplay.innerText = formatTime(timerSeconds);
 }
 
-function startTimer() {
-    const endTime = Date.now() + (timerSeconds * 1000);
-    timerInterval = setInterval(() => {
-        const remaining = Math.round((endTime - Date.now()) / 1000);
-        timerSeconds = Math.max(0, remaining);
-        if (timerSeconds <= 0) {
-            timerSeconds = 0;
-            clearInterval(timerInterval);
-            onTimerComplete();
-        }
-        updateDisplay();
-    }, 1000);
-}
+ipcRenderer.on('timer-tick', ticks => {
+    const tick = ticks.find(item => item.id === timerId);
+    if (!tick) return;
+    timerSeconds = tick.remaining;
+    updateDisplay();
+    if (timerSeconds === 0) onTimerComplete();
+});
 
 function onTimerComplete() {
     if (isAutoStart) {
