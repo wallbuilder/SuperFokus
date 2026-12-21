@@ -70,7 +70,7 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
 
 ## FOKUS STATS AND SESSION HISTORY
 
-- [ ] Fix session tracking before expanding Fokus Stats. A session runs from Start
+- [x] Fix session tracking before expanding Fokus Stats. A session runs from Start
   until manual stop or automatic completion. Store durations in seconds and
   round only for display. Exclude pauses and count overlapping focus time once.
   Show one expandable history entry per session with start and end times,
@@ -81,7 +81,7 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
   - Workflows — One session with expandable stages.
   - Health Mode — Separate health activity, excluded from focus totals.
 
-- [ ] Expand Fokus Stats. Lead with focus time today, sessions completed,
+- [x] Expand Fokus Stats. Lead with focus time today, sessions completed,
   current streak and daily goal progress.
   Below those, show weekly and monthly charts, an activity heatmap, average
   session duration, mode breakdown and most-used mode, personal records

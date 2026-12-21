@@ -1047,6 +1047,7 @@
     </style>
     <link rel="stylesheet" href="./src/renderer/ui/customization.css">
     <link rel="stylesheet" href="./src/renderer/ui/repeating.css">
+    <link rel="stylesheet" href="./src/renderer/ui/stats.css">
   </head>
   <body>
     <!-- Startup Screen -->
@@ -1082,20 +1083,22 @@
         <div class="modal-content">
             <span class="modal-close">✕</span>
             <h2>Fokus Stats</h2>
-            <div style="display: flex; gap: 15px; margin-bottom: 20px;">
-                <div style="flex: 1; background: var(--timer-bg); padding: 1rem; border-radius: 10px; text-align: center;">
-                    <div style="color: var(--timer-subtext); font-size: 0.8rem;">Total Focus Time</div>
-                    <div id="stat-total-time" style="font-size: 1.8rem; font-weight: bold; color: var(--timer-text);">0m</div>
-                </div>
-                <div style="flex: 1; background: var(--timer-bg); padding: 1rem; border-radius: 10px; text-align: center;">
-                    <div style="color: var(--timer-subtext); font-size: 0.8rem;">Completed Rounds</div>
-                    <div id="stat-rounds" style="font-size: 1.8rem; font-weight: bold; color: var(--timer-text);">0</div>
-                </div>
+            <p role="alert" id="stats-warning"></p>
+            <div id="stats-grid">
+              <div>Focus today<strong id="stat-today"></strong></div>
+              <div>Completed sessions<strong id="stat-rounds"></strong></div>
+              <div>Current streak<strong id="stat-streak"></strong></div>
+              <div>Daily progress<strong id="stat-goal"></strong></div>
             </div>
-            <h3>Activity (Last 7 Days)</h3>
-            <div style="height: 250px; position: relative;">
-                <canvas id="statsChart"></canvas>
-            </div>
+            <label>Daily goal (minutes) <input type="number" id="daily-goal" placeholder="Optional" min="1"></label>
+            <select aria-label="Chart range" id="stats-period"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+            <div style="height:180px;position:relative"><canvas id="statsChart"></canvas></div>
+            <h3>Activity · 12 weeks</h3>
+            <div id="focus-heat"></div>
+            <h3>Total focus · <span id="stat-total-time"></span></h3>
+            <div id="mode-breakdown"></div>
+            <button id="history-link" class="action-btn start-btn">Session History</button>
+            <details id="stats-archive" hidden><summary>Previous statistics · Archive</summary></details>
         </div>
     </div>
 
@@ -1608,7 +1611,8 @@
         <button class="action-btn" id="tour-next">Next</button>
         <button class="action-btn" id="tour-exit">Exit tour</button>
       </section>
-      <div id="dashboard-layout">
+      <button id="focus-today"></button>
+        <div id="dashboard-layout">
       <div id="home-menu" class="home-menu">
         <button class="home-btn" data-mode="repeating-reminders">
           <span class="icon">⟳</span> Repeating Reminders

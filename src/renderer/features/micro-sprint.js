@@ -3,7 +3,7 @@ import { ipcRenderer } from '../utils/ipc.js';
 import { playChime } from '../utils/audio.js';
 import { store } from '../utils/storage.js';
 import { sharedState } from '../utils/state.js';
-import { recordFocusSession } from '../utils/stats.js';
+import { stage, endStage, endSession } from '../utils/stats.js';
 import { formatTime, setInputsLocked, escapeHtml } from '../utils/ui-helpers.js';
 import { showOSNotification } from '../utils/notifications.js';
 
@@ -272,14 +272,16 @@ ipcRenderer.on('timer-event', (payload) => {
             updateSprintDisplay();
             break;
         case 'complete':
+            endStage('sprint');
             playChime('session-complete');
             showOSNotification('end');
-            recordFocusSession(Math.round(sprintState.sprintDurationSeconds / 60), 'Micro-Task Sprint');
+
             
             if (sprintAutostartCheckbox && sprintAutostartCheckbox.checked) {
                 sprintAdvance = setTimeout(() => {
                     sprintState.currentSprintTaskIndex++;
                     if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length) {
+                        endSession('sprint', true);
                         stopSprintMode();
                         if (sharedState.workflowMode === 'sprint') {
                             sharedState.triggerNextWorkflowBlock?.();
@@ -298,6 +300,7 @@ ipcRenderer.on('timer-event', (payload) => {
 
 export function startNextSprintTask() {
     if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length && sprintState.sprintTasks.length > 0) {
+        endSession('sprint', true);
         stopSprintMode();
         if (sharedState.workflowMode === 'sprint') {
             sharedState.triggerNextWorkflowBlock?.();
@@ -306,6 +309,7 @@ export function startNextSprintTask() {
     }
     if (nextSprintBtn) nextSprintBtn.style.display = 'none';
     if (skipSprintBtn) skipSprintBtn.style.display = 'block'; // Allow skipping during the sprint
+    stage('sprint', 'Task · ' + sprintState.sprintTasks[sprintState.currentSprintTaskIndex], true, sprintState.sprintDurationSeconds);
     sprintState.sprintTimerSeconds = sprintState.sprintDurationSeconds;
     updateSprintDisplay();
     ipcRenderer.send('start-timer', { id: 'sprint', seconds: sprintState.sprintTimerSeconds });
@@ -313,6 +317,7 @@ export function startNextSprintTask() {
 
 let sprintAdvance;
 export function stopSprintMode() {
+    endSession('sprint');
     clearTimeout(sprintAdvance);
     sprintState.isSprintRunning = false;
     ipcRenderer.send('stop-timer', 'sprint');
@@ -386,6 +391,7 @@ if (nextSprintBtn) {
     nextSprintBtn.addEventListener('click', () => {
         sprintState.currentSprintTaskIndex++;
         if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length) {
+            endSession('sprint', true);
             stopSprintMode();
             if (sharedState.workflowMode === 'sprint') {
                 sharedState.triggerNextWorkflowBlock?.();
@@ -398,9 +404,11 @@ if (nextSprintBtn) {
 
 if (skipSprintBtn) {
     skipSprintBtn.addEventListener('click', () => {
-        ipcRenderer.send('stop-timer', 'sprint'); // Stop current sprint without recording
+        endStage('sprint',false);
+        ipcRenderer.send('stop-timer', 'sprint');
         sprintState.currentSprintTaskIndex++;
         if (sprintState.currentSprintTaskIndex >= sprintState.sprintTasks.length) {
+            endSession('sprint', true);
             stopSprintMode();
             if (sharedState.workflowMode === 'sprint') {
                 sharedState.triggerNextWorkflowBlock?.();

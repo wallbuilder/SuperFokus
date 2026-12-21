@@ -6,7 +6,7 @@ import { customAlert } from '../ui/modals.js';
 import { playChime } from '../utils/audio.js';
 import { showOSNotification } from '../utils/notifications.js';
 import { setInputsLocked, toggleStartStopButton } from '../utils/ui-helpers.js';
-import { recordFocusSession } from '../utils/stats.js';
+import { stage, endStage, endSession } from '../utils/stats.js';
 
 // --- Pomo State ---
 export const pomoState = {
@@ -468,6 +468,7 @@ function startPomoPhase() {
     
     if (continuePomoBtn) continuePomoBtn.style.display = 'none';
     const currentPhase = pomoState.activePomoSequence[pomoState.currentPhaseIndex];
+    stage('pomo', currentPhase.type === 'work' ? 'Pomo Work' : 'Pomo Break', currentPhase.type === 'work', currentPhase.totalSeconds);
     pomoState.pomoTimer = currentPhase.totalSeconds;
     updatePomoDisplay();
 
@@ -487,12 +488,11 @@ function startPomoPhase() {
 }
 
 function handlePhaseEnd() {
+    endStage('pomo');
     const finishedPhase = pomoState.activePomoSequence[pomoState.currentPhaseIndex];
     
     if (pomoState.currentPhaseIndex >= pomoState.activePomoSequence.length - 1 && (!pomoInfiniteCheckbox || !pomoInfiniteCheckbox.checked) && pomoState.currentRepeatCount + 1 >= pomoState.totalRepeatsPlanned) {
-        if (finishedPhase && finishedPhase.type === 'work') {
-            recordFocusSession(Math.round(finishedPhase.totalSeconds / 60), 'Pomo Work');
-        }
+        endSession('pomo', true);
         playChime('session-complete');
         showOSNotification('end');
         stopPomoStyle();
@@ -504,7 +504,7 @@ function handlePhaseEnd() {
         if (finishedPhase.type === 'work') {
             playChime('break-start');
             showOSNotification('end');
-            recordFocusSession(Math.round(finishedPhase.totalSeconds / 60), 'Pomo Work');
+
         } else {
             playChime('session-start');
             showOSNotification('start');
@@ -527,6 +527,7 @@ function handlePhaseEnd() {
 
 export function stopPomoStyle() {
     if (!pomoState.isPomoRunning) return;
+    endSession('pomo');
     pomoState.isPomoRunning = false;
     pomoState.isPomoPaused = false;
     ipcRenderer.send('stop-timer', 'pomo');

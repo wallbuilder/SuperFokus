@@ -5,7 +5,7 @@ import { store } from '../utils/storage.js';
 import { sharedState } from '../utils/state.js';
 import { showOSNotification } from '../utils/notifications.js';
 import { customAlert } from '../ui/modals.js';
-import { recordFocusSession } from '../utils/stats.js';
+import { stage, endStage, endSession } from '../utils/stats.js';
 import { formatTime, toggleStartStopButton } from '../utils/ui-helpers.js';
 
 // --- Repeating State ---
@@ -191,15 +191,18 @@ ipcRenderer.on('timer-event', (payload) => {
         case 'complete':
             playChime();
             showOSNotification('end');
+            endStage('repeating');
             showPopups();
-            recordFocusSession(Math.round(repeatingState.currentRepeatingTotalSeconds / 60), 'Repeating Reminder');
+
             if (--repeatingState.currentRounds === 0) {
+                endSession('repeating', true);
                 stopRepeatingReminders();
                 if (sharedState.workflowMode === 'repeating') sharedState.triggerNextWorkflowBlock?.();
             } else {
                 reminderNumber++;
                 repeatingState.repeatingTimer = repeatingState.currentRepeatingTotalSeconds;
                 updateRepeatingDisplay();
+                stage('repeating','Reminder',true,repeatingState.repeatingTimer);
                 ipcRenderer.send('start-timer', { id: 'repeating', seconds: repeatingState.repeatingTimer });
             }
             break;
@@ -229,6 +232,7 @@ export function startRepeatingReminders() {
     byId('repeating-frequency').textContent = 'Every ' + duration(total);
     byId('repeating-quote').textContent = s.message ? '“' + s.message + '”' : '';
     startRepeatingBtn.disabled = false;
+    stage('repeating','Reminder',true,total);
     setRunning(true);
     updateRepeatingDisplay();
     ipcRenderer.send('start-timer', { id: 'repeating', seconds: total });
@@ -236,6 +240,7 @@ export function startRepeatingReminders() {
 
 export function stopRepeatingReminders() {
     if (!repeatingState.isRepeatingRunning) return;
+    endSession('repeating');
     setRunning(false);
     ipcRenderer.send('stop-timer', 'repeating');
     ipcRenderer.send('close-popup', 'repeating');

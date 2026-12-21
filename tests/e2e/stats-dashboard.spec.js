@@ -95,3 +95,71 @@ test('Fokus Stats Dashboard rendering and metrics update after focus session com
     }
   }
 });
+
+test('archive is isolated and accurate sessions survive two restarts', async ({}, info) => {
+  const fs = require('node:fs');
+  const profile = info.outputPath('archive');
+  fs.mkdirSync(profile, {recursive:true});
+  fs.writeFileSync(profile + '/config.json', JSON.stringify({
+    migratedToElectronStore:true, startupSplashSeconds:0, completedRounds:123,
+    totalFocusTime:91, sessionHistory:[{mode:'Old', duration:2,time:new Date().toISOString()}]
+  }));
+  for (let i=0; i<3; i++) {
+    const app = await electron.launch({args:['src/main/main.js','--no-single-instance','--test-profile='+profile]});
+    try {
+      const page = await app.firstWindow();
+      await expect(page.locator('#stats-archive')).toContainText('91 minutes');
+      await expect(page.locator('#stat-rounds')).toHaveText(i ? '1' : '0');
+      if (i) {
+        await expect(page.locator('#stat-total-time')).toHaveText('2s');
+        await expect(page.locator('#session-history-log details')).toHaveCount(1);
+        continue;
+      }
+      await page.click('[data-mode="repeating-reminders"]');
+      await page.fill('#reminder-interval','0');
+      await page.fill('#reminder-interval-seconds','1');
+      await page.fill('#reminder-rounds','2');
+      await page.click('#start-repeating-btn');
+      await expect(page.locator('#stat-rounds')).toHaveText('1',{timeout:8000});
+      await expect(page.locator('#session-history-log')).toContainText('Reminders delivered · 2');
+    } finally { await app.close(); }
+  }
+});
+
+test('goal, interrupted workflow and history beyond fifty records', async ({}, info) => {
+  const app = await electron.launch({args:['src/main/main.js','--no-single-instance','--test-profile='+info.outputPath('profile')]});
+  try {
+    const page = await app.firstWindow();
+    await page.click('#focus-today');
+    await page.fill('#daily-goal','1');
+    await page.press('#daily-goal','Tab');
+    await page.evaluate(async () => {
+      const {stage,endSession,endStage} = await import('./src/renderer/utils/stats.js');
+      const {sharedState} = await import('./src/renderer/utils/state.js');
+      const original = Date.now;
+      let clock = new Date().setHours(12,0,0,0);
+      Date.now = () => clock;
+      for (let i=0;i<51;i++) {
+        stage('flow','Flow');
+        clock += 1000;
+        endSession('flow',true);
+      }
+      sharedState.isWorkflowRunning = true;
+      sharedState.workflowMode = 'pomo';
+      stage('pomo','Pomo Work');
+      clock += 5000;
+      endStage('pomo');
+      sharedState.workflowMode = 'sprint';
+      stage('sprint','Task · Read');
+      clock += 4000;
+      endSession('workflow',false);
+      sharedState.isWorkflowRunning = false;
+      Date.now = original;
+    });
+    await expect(page.locator('#stat-goal')).toHaveText('100%');
+    await expect(page.locator('#stat-rounds')).toHaveText('51');
+    await expect(page.locator('#session-history-log details')).toHaveCount(52);
+    await expect(page.locator('#session-history-log details').first()).toContainText('Interrupted');
+    await expect(page.locator('#session-history-log details').first()).toContainText('Task · Read');
+  } finally { await app.close(); }
+});
