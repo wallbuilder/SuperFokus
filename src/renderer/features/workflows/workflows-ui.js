@@ -13,6 +13,7 @@ import {
  * Renders the entire workflow stack by creating and appending block elements.
  */
 export async function renderWorkflowStack() {
+    document.dispatchEvent(new Event('workflow-stack-changed'));
     try {
         if (!window.workflowStack) {
             console.error('[Startup] workflowStack element not found!');
@@ -222,12 +223,9 @@ export async function updateTotalDuration() {
         totalDuration += await calculateBlockDuration(block);
     }
     
-    let durationText = `${totalDuration}m`;
-    if (totalDuration >= 60) {
-        const hours = Math.floor(totalDuration / 60);
-        const mins = totalDuration % 60;
-        durationText = mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-    }
+    const seconds = Math.round(totalDuration * 60);
+    const durationText = [Math.floor(seconds/3600)+'h', Math.floor(seconds/60)%60+'m', seconds%60+'s']
+        .filter(part => !part.startsWith('0')).join(' ') || '0m';
     if (window.workflowTotalDurationEl) window.workflowTotalDurationEl.innerText = durationText;
 }
 
@@ -380,11 +378,6 @@ export function setupWorkflowEventListeners() {
                 workflowBlocks.splice(targetIndex, 0, block);
                 await renderWorkflowStack();
 
-                // If modifying a preset, switch back to custom
-                if (workflowPresetsSelect && workflowPresetsSelect.value !== 'custom') {
-                    workflowPresetsSelect.value = 'custom';
-                    updateWorkflowCurrentPresetDisplay();
-                }
             }
             window._draggedWorkflowItem = { type: null, index: null };
         });

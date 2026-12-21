@@ -1,0 +1,83 @@
+#config-repeating-reminders {
+  [hidden] { display: none !important; }
+  fieldset { margin: 0; padding: 0; border: none; min-width: 0; }
+  .rr-timing {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    column-gap: 1.5rem;
+  }
+  .rr-group, .form-group { margin-bottom: 1rem; }
+  .form-group > div { flex-wrap: wrap; }
+  #repeating-presets, #repeating-preset-name-input { flex-basis: 9rem !important; min-width: 0; }
+  .rr-row, .rr-delay {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .55rem;
+  }
+  .rr-row > * { flex: 1; min-width: 0; margin: 0; }
+  .rr-row label, .rr-choice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+  }
+  .rr-row input[type=number] { min-width: 0; text-align: center; padding: .6rem; }
+  #rounds-container { justify-content: center; }
+  #rounds-container button { flex: 0 0 2.6rem; font-size: 1.15rem; }
+  #rounds-container label { flex: 0 1 11rem; }
+  .rr-delay { flex-wrap: wrap; }
+  .rr-delay input { width: 5rem; padding: .55rem; }
+  button:not(.action-btn), .rr-choice {
+    position: relative;
+    font: inherit;
+    font-size: .93rem;
+    cursor: pointer;
+    border-radius: 10px;
+    border: 1px solid var(--input-border);
+    background: var(--input-bg);
+    color: var(--text-color);
+    padding: .6rem .2rem;
+    text-align: center;
+  }
+  .rr-choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: inherit; }
+  .rr-choice:has(:checked), button[aria-pressed=true] {
+    background: color-mix(in srgb, var(--accent-color) 13%, var(--input-bg));
+    border-color: var(--accent-color);
+    font-weight: bold;
+  }
+  .rr-choice:has(:checked)::before, [aria-pressed=true]::before { content: "✓ "; }
+  :focus-visible, .rr-choice:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
+  button:disabled, fieldset:disabled .rr-choice { cursor: default; }
+  button:disabled { opacity: .65; }
+  button:enabled:not(.action-btn):hover, fieldset:enabled .rr-choice:hover { border-color: currentColor; }
+  textarea { font-family: inherit; min-height: 4.5rem; line-height: 1.35; }
+  details { margin: .6rem 0; }
+  summary { cursor: pointer; padding: .6rem 0; font-weight: 500; }
+  #repeating-popup-summary { float: right; font-size: .9rem; font-weight: 400; }
+  #preview-round, #repeating-view { width: 100%; margin-top: .55rem; }
+  #reminder-summary {
+    background: var(--timer-bg);
+    color: var(--timer-text);
+    border-inline-start: 3px solid var(--accent-color);
+    border-radius: 10px;
+    padding: .8rem 1rem;
+    line-height: 1.5;
+  }
+  #rr-description { font-size: .9rem; }
+  #repeating-time-left { font-size: 3rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--timer-text); }
+  progress {
+    appearance: none;
+    display: block;
+    width: min(100%, 30rem);
+    height: .5rem;
+    margin: .75rem auto 1rem;
+    border-radius: 1rem;
+    overflow: hidden;
+  }
+  progress::-webkit-progress-bar { background: color-mix(in srgb, var(--accent-color) 20%, var(--timer-bg)); }
+  progress::-webkit-progress-value { background: var(--accent-color); }
+  #repeating-quote { margin-top: 1rem; font-style: italic; overflow-wrap: anywhere; white-space: pre-wrap; }
+  #pause-repeating-btn { background: var(--header-grad-1); }
+}
+body.hide-timer-active #config-repeating-reminders :is(#repeating-progress, #repeating-caption) { display: none; }

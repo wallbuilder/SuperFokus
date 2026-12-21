@@ -1,5 +1,5 @@
 import { setInputsLocked } from '../utils/ui-helpers.js';
-import { recordFocusSession } from '../utils/stats.js';
+import { stage, endSession } from '../utils/stats.js';
 import { playChime } from '../utils/audio.js';
 import { ipcRenderer } from '../utils/ipc.js';
 
@@ -57,6 +57,7 @@ function updateFlowDisplay(elapsedSeconds) {
 }
 
 function startFlowState() {
+    stage('flow','Flow State');
     flowState.isFlowRunning = true;
     if (startFlowBtn) startFlowBtn.style.display = 'none';
     if (stopFlowBtn) stopFlowBtn.style.display = 'block';
@@ -87,10 +88,7 @@ function stopFlowState() {
     ipcRenderer.send('stop-timer', 'flow');
     ipcRenderer.send('close-timer-window', 'flow');
     
-    const elapsedMinutes = Math.round(flowState.currentFlowElapsed / 60);
-    if (elapsedMinutes > 0) {
-        recordFocusSession(elapsedMinutes, 'Flow State');
-    }
+    endSession('flow', true);
 }
 
 export async function initFlow() {

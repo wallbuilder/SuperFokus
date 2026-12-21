@@ -8,8 +8,8 @@ async function start(mode, button) {
   await page.click(button);
   await home();
 }
-test.beforeEach(async () => {
-  app = await electron.launch({ args: ['src/main/main.js', '--no-single-instance'] });
+test.beforeEach(async ({}, info) => {
+  app = await electron.launch({ args: ['src/main/main.js', '--no-single-instance','--test-profile=' + info.outputPath('profile')] });
   page = await app.firstWindow();
   await expect(tile('blocker-state')).toHaveText('Off');
 });
@@ -102,7 +102,9 @@ test('blocker row follows confirmed changes and reports a failed apply', async (
   await app.evaluate(() => { process.env.SUPERFOKUS_MOCK_ELEVATION_FAILURE = 'apply-file'; });
   await page.fill('#domain-list', 'example.net');
   await page.click('#save-blocker-btn');
-  await expect(tile('blocker-state')).toHaveText('Failed');
+  await expect(tile('blocker-state')).toHaveText('Couldn’t apply changes');
+  await expect(page.locator('#blocker-confirmed')).toContainText('Active');
+  await app.evaluate(() => { delete process.env.SUPERFOKUS_MOCK_ELEVATION_FAILURE; });
   await page.click('label.toggle-switch:has(#site-blocker-enabled) .slider');
   await page.click('#save-blocker-btn');
   await expect(tile('blocker-state')).toHaveText('Off');

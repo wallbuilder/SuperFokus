@@ -1,3 +1,4 @@
+import { presetActions } from '../../utils/presets.js';
 import { store } from '../../utils/storage.js';
 import { customAlert } from '../../ui/modals.js';
 import { 
@@ -17,6 +18,19 @@ export function setupWorkflowPresetsEventListeners() {
         const saveWorkflowPresetContainer = document.getElementById('save-workflow-preset-container');
         const workflowPresetNameInput = document.getElementById('workflow-preset-name-input');
         
+        const showUpdate = presetActions(workflowPresetsSelect, saveWorkflowPresetBtn,
+            workflowPresetNameInput, confirmSaveWorkflowPresetBtn, name => {
+                if (!workflowBlocks.length) return customAlert('Add a block first.');
+                workflowPresets[name] = structuredClone(workflowBlocks);
+                store.set('workflowPresets', workflowPresets);
+                showUpdate(false);
+            });
+        function checkChanges() {
+            const name = workflowPresetsSelect.value.slice('custom-preset-'.length);
+            showUpdate(JSON.stringify(workflowBlocks) !== JSON.stringify(workflowPresets[name]));
+        }
+        document.addEventListener('workflow-stack-changed', checkChanges);
+        workflowPresetsSelect.addEventListener('change', checkChanges);
         if (workflowPresetsSelect) {
             workflowPresetsSelect.addEventListener('change', async (e) => {
                 const val = e.target.value;
@@ -72,6 +86,8 @@ export function setupWorkflowPresetsEventListeners() {
                     store.set('workflowPresets', workflowPresets);
                     updateWorkflowPresetOptions();
                     workflowPresetsSelect.value = `custom-preset-${name.trim()}`;
+                    showUpdate(false);
+                    deleteWorkflowPresetBtn.style.display = 'block';
                     workflowPresetNameInput.value = '';
                     if (saveWorkflowPresetContainer) saveWorkflowPresetContainer.style.display = 'none';
                     updateWorkflowCurrentPresetDisplay();

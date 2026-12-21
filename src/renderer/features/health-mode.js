@@ -1,3 +1,4 @@
+import { stage, endSession } from '../utils/stats.js';
 import { ipcRenderer } from '../utils/ipc.js';
 import { setInputsLocked } from '../utils/ui-helpers.js';
 
@@ -13,6 +14,7 @@ let isHealthRunning = false;
 if (startHealthBtn) {
     startHealthBtn.addEventListener('click', () => {
         if (!healthEyeSaver?.checked && !healthPostureCheck?.checked) return;
+        stage('health', [healthEyeSaver.checked && 'Eye Saver', healthPostureCheck.checked && 'Posture Check'].filter(Boolean).join(' · '), false);
         isHealthRunning = true;
         if (startHealthBtn) startHealthBtn.style.display = 'none';
         if (stopHealthBtn) stopHealthBtn.style.display = 'block';
@@ -29,6 +31,7 @@ if (startHealthBtn) {
 
 if (stopHealthBtn) {
     stopHealthBtn.addEventListener('click', () => {
+        endSession('health',true);
         isHealthRunning = false;
         if (startHealthBtn) startHealthBtn.style.display = 'block';
         if (stopHealthBtn) stopHealthBtn.style.display = 'none';

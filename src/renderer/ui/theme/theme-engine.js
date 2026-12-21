@@ -38,7 +38,7 @@ export function applyTheme() {
     document.documentElement.style.removeProperty('--drawer-bg');
     document.documentElement.style.removeProperty('--heading-color');
     document.documentElement.style.removeProperty('--modal-bg');
-    document.body.classList.remove('dark-mode');
+    document.body.classList.remove('dark-mode','ice-mode','minimalist-mode');
     document.body.classList.remove('cyber-green-mode');
     document.body.classList.remove('cyber-white-mode');
     document.body.classList.remove('cyber-lightblue-mode');
@@ -52,7 +52,7 @@ export function applyTheme() {
 
     if (currentThemeMode === 'dark') {
         document.body.classList.add('dark-mode');
-    } else if (currentThemeMode.startsWith('cyber-')) {
+    } else if (currentThemeMode !== 'light') {
         document.body.classList.add(currentThemeMode + '-mode');
     }
 
@@ -65,27 +65,6 @@ export function applyHeaderToggleVisibility() {
     if (themeToggleBtn) {
         themeToggleBtn.style.display = showHeaderDarkModeToggle ? 'block' : 'none';
     }
-}
-
-export function setThemeMode(mode) {
-    currentThemeMode = mode;
-    store.set('themeMode', currentThemeMode);
-    
-    const themeRadioLight = document.getElementById('theme-radio-light');
-    const themeRadioDark = document.getElementById('theme-radio-dark');
-    const themeRadioCyberGreen = document.getElementById('theme-radio-cyber-green');
-    const themeRadioCyberWhite = document.getElementById('theme-radio-cyber-white');
-    const themeRadioCyberLightblue = document.getElementById('theme-radio-cyber-lightblue');
-    const themeRadioCyberBlue = document.getElementById('theme-radio-cyber-blue');
-
-    if (themeRadioLight) themeRadioLight.checked = (mode === 'light');
-    if (themeRadioDark) themeRadioDark.checked = (mode === 'dark');
-    if (themeRadioCyberGreen) themeRadioCyberGreen.checked = (mode === 'cyber-green');
-    if (themeRadioCyberWhite) themeRadioCyberWhite.checked = (mode === 'cyber-white');
-    if (themeRadioCyberLightblue) themeRadioCyberLightblue.checked = (mode === 'cyber-lightblue');
-    if (themeRadioCyberBlue) themeRadioCyberBlue.checked = (mode === 'cyber-blue');
-
-    applyTheme();
 }
 
 export let customToggleState1 = 'light';

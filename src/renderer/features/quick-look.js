@@ -85,7 +85,7 @@ function render() {
     const seconds = selected?.seconds;
     field('clock').textContent = seconds == null ? '' : Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0');
     field('detail').textContent = selected?.detail || '';
-    field('blocker-state').textContent = snapshot.blocker;
+    if (!document.getElementById('site-card').dataset.state) field('blocker-state').textContent = snapshot.blocker;
     stop.disabled = !selected;
     pause.disabled = !selected || selected.waiting;
     pause.classList.toggle('resume', Boolean(selected?.paused));
@@ -115,6 +115,8 @@ field('blocker').addEventListener('click', () => document.querySelector('[data-m
 window.addEventListener('workflow-session-changed', render);
 ipcRenderer.on('timer-event', refresh);
 ipcRenderer.on('quick-look-changed', refresh);
+ipcRenderer.on('blocker-status', refresh);
+ipcRenderer.on('blocker-error', refresh);
 ipcRenderer.on('timer-tick', render);
 setInterval(() => { if (snapshot.health && !document.hidden) render(); }, 1000);
 refresh();

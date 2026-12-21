@@ -2,13 +2,17 @@ const { app, Notification, ipcMain, session } = require('electron');
 const path = require('path');
 const util = require('util');
 
-// Preserve existing development profiles and let packaged builds use Electron's per-user directory.
-if (!app.isPackaged) {
+// Installed builds use the per-user Electron directory outside the read-only ASAR.
+const testProfile = process.argv.includes('--no-single-instance') && app.commandLine.getSwitchValue('test-profile');
+if (testProfile && path.isAbsolute(testProfile)) app.setPath('userData', testProfile);
+else if (!app.isPackaged) {
     const profile = process.argv.includes('--no-single-instance')
         ? '../../test-results/electron-data'
         : '../../electron-data';
     app.setPath('userData', path.join(__dirname, profile));
 }
+
+ipcMain.handle('app-version', () => app.isPackaged ? app.getVersion() : require('../../package.json').version);
 
 // Services
 const windowManager = require('./services/WindowManager');
@@ -160,7 +164,7 @@ app.on('will-quit', (e) => {
         blockerService.cleanup(() => {
             app.quit();
         });
-    } else if (blockerService) {
+    } else if (blockerService && !isClearingOnQuit) {
         blockerService.cleanup();
     }
 });

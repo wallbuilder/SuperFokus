@@ -85,7 +85,7 @@ reminders, SuperFokus provides a comprehensive environment for deep work and min
     3. Run the application in development mode
     `npm start`
     
-    (Note: To build the Windows installer, use the command: `npm run dist`)
+    Use `npm run build` for an unpacked app or `npm run dist` for the Windows installer.
 
 
 

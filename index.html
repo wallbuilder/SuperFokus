@@ -417,6 +417,18 @@
         background-color: var(--input-bg); color: var(--text-color);
         transition: border-color 0.2s, box-shadow 0.2s;
       }
+      /* The shared modal style forces the transparent dark container color on selects. */
+      body.dark-mode select {
+        color-scheme: dark;
+        background-color: var(--input-bg) !important;
+      }
+      body.dark-mode select :is(option, optgroup) {
+        background-color: var(--input-bg);
+        color: var(--text-color);
+      }
+      body.dark-mode select :is(option, optgroup):disabled {
+        color: var(--timer-subtext);
+      }
       select:focus, input:focus, textarea:focus {
         outline: none; border-color: var(--header-grad-1);
         box-shadow: 0 0 0 3px rgba(106, 17, 203, 0.1);
@@ -991,6 +1003,15 @@
       body.cyber-blue-mode ::placeholder {
         color: #0044cc !important;
       }
+      #quick-start-tile { display:flex; flex-direction:column; min-width:0; border:1px solid var(--input-border); border-radius:15px; background:var(--timer-bg); color:var(--timer-text); overflow-wrap:anywhere; }
+      #quick-start { flex:1; background:transparent; color:inherit; box-shadow:none; padding:1rem .8rem .5rem; }
+      #quick-start .icon { font-size:1.65rem; margin-bottom:.25rem; }
+      #quick-start:disabled { opacity:.7; cursor:default; transform:none; }
+      #change-quick-start { background:transparent; color:inherit; border:0; font:inherit; text-decoration:underline; text-underline-offset:.2em; cursor:pointer; }
+      #change-quick-start { align-self:center; padding:.4rem .75rem .65rem; font-size:.85rem; }
+      #quick-start, #change-quick-start { border:none !important; box-shadow:none !important; background:transparent !important; color:inherit !important; }
+      #quick-start-name { font-size: .85rem; font-weight: normal; }
+      .guide-card { margin:1rem 0; padding:1rem; border:1px solid var(--input-border); border-radius:12px; text-align:left; color:var(--text-color); background:var(--bg-grad-2); }
       #dashboard-layout { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(190px,1fr); gap:15px; margin-top:10px; }
       #dashboard-layout .home-menu { grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; }
       #quick-look { align-self:start; min-width:0; display:flex; flex-direction:column; gap:.65rem; padding:1.4rem; border:1px solid var(--input-border); border-radius:15px; background:color-mix(in srgb,var(--timer-bg) 94%,var(--accent-color)); color:var(--timer-text); box-shadow:0 4px 10px #0001; overflow-wrap:anywhere; }
@@ -1014,8 +1035,29 @@
         #github-link, #version { position:static; display:inline-block; margin:0 3% 1rem; }
         #version { float:right; }
       }
+      #tour-invitation { grid-column:1 / -1; }
+      .guide-card [hidden], .guide-card[hidden] { display:none; }
+      .guide-card h2, .guide-card p:first-child { margin-top:0; }
+      .guide-card .action-btn { width:auto; margin:.4rem .3rem 0 0; }
+      .guide-card label { display:block; margin:.5rem 0; }
+      .tour-target { outline:3px solid var(--accent-color); outline-offset:3px; }
+      @media (prefers-reduced-motion: reduce) {
+        .guide-card *, .tour-target { animation:none !important; transition:none !important; }
+      }
     </style>
-  </head>
+    <link rel="stylesheet" href="./src/renderer/ui/customization.css">
+    <link rel="stylesheet" href="./src/renderer/ui/repeating.css">
+    <link rel="stylesheet" href="./src/renderer/ui/stats.css">
+    <link rel="stylesheet" href="./src/renderer/ui/mode-guides.css">
+    <link rel="stylesheet" href="./src/renderer/ui/blocker.css">
+  <link rel="stylesheet" href="./src/renderer/ui/theme/themes.css">
+  <style>
+    #modal-about summary { cursor:pointer; padding:.7rem 0; font-weight:500; border-top:1px solid var(--border-color) }
+    #modal-about a { color:var(--accent-color) }
+    #replay-confirm { max-width:min(26rem,80vw); color:var(--text-color); background:var(--drawer-bg); border:1px solid var(--border-color); border-radius:16px; padding:1.5rem }
+    #replay-confirm::backdrop { background:#0009 }
+    #replay-confirm form { display:flex; gap:12px }
+    </style></head>
   <body>
     <!-- Startup Screen -->
     <div id="startup-screen">
@@ -1032,38 +1074,50 @@
         <div class="modal-content">
             <span class="modal-close">✕</span>
             <h2>About SuperFokus</h2>
-            <p><strong>Introduction:</strong> SuperFokus is a versatile productivity tool designed to help you stay concentrated, manage your time, and minimize distractions. Built on core principles of focused work sessions, it provides several distinct "Fokus Modes" that you can configure to perfectly match your workflow and personal habits.</p>
-            <p><strong>Repeating Reminders:</strong> The classic mode of Fokus. It involves a popup that continuously appears on your screen after a set interval. You can configure custom messages and define the exact number of reminder rounds.</p>
-            <p><strong>Pomo Style:</strong> A structured time-management mode that balances work sessions with scheduled breaks. You can configure dynamic work/break sequences and choose to either receive a gentle reminder or have the application completely block your screen to enforce downtime.</p>
-            <p><strong>Micro-Task Sprint:</strong> Designed for high-velocity work. Break down large projects into rapid, timed intervals to maintain momentum and beat procrastination.</p>
-            <p><strong>Flow State:</strong> A simple stopwatch mode for open-ended work sessions. It can be configured to play a gentle chime at regular intervals to help you stay mindful of time passing without interrupting your flow.</p>
-            <p><strong>Multi-Mode Workflows:</strong> The ultimate builder for complex sessions. Use the drag-and-drop interface to stack different Fokus modes and breaks into a single, automated sequence.</p>
-            <p><strong>Site Blocker:</strong> A powerful tool to keep you away from digital distractions. You can create lists of specific domains or URLs to either block completely or exclusively allow, ensuring your browser remains a tool for work.</p>
-            <p><strong>Health Mode:</strong> Your personal "Body Guard." Enforce the 20-20-20 eye-saver rule and receive regular posture check reminders to stay healthy while you work.</p>
-            <p><strong>Sidebar Features:</strong> The robust sidebar gives you access to real-time productivity statistics, a visual heatmap of your activity, comprehensive session history logs, and deep customization options.</p>
-            <p><strong>Conclusion:</strong> Together, these features make SuperFokus not just a simple selection of timers, but a comprehensive environment for mastering your attention. Whether you are studying, coding, or just trying to get through the day's tasks, SuperFokus is here to keep you on track.</p>
+            <p>Plan focus sessions, set reminders and take regular breaks.</p>
+            <p><span id="about-version"></span> · <a href="https://github.com/wallbuilder/superfokus" target="_blank" rel="noopener">SuperFokus on GitHub</a></p>
+            <h3>Mode guides</h3>
+            <details><summary>Repeating Reminders</summary><ol><li>Choose a preset or set your own interval.</li><li>Enter a message and choose a round count or Until stopped.</li><li>Open Popup settings and preview one round before starting.</li></ol></details>
+            <details><summary>Pomo Style</summary><ol><li>Choose a work and break sequence.</li><li>Check the order and length of each interval.</li><li>Choose how breaks appear and start the timer.</li></ol></details>
+            <details><summary>Micro-Task Sprint</summary><ol><li>Pick one small task to finish.</li><li>Set a short sprint and review the time available.</li><li>Start the timer and work until the sprint ends.</li></ol></details>
+            <details><summary>Flow State Stopwatch</summary><ol><li>Start when you are ready to focus without a fixed end time.</li><li>Pause during interruptions.</li><li>Stop when you finish the task.</li></ol></details>
+            <details><summary>Health Mode</summary><ol><li>Choose the reminders you need.</li><li>Check the intervals.</li><li>Start the session and follow the movement prompts at your own pace.</li></ol></details>
+            <details><summary>Workflows</summary><ol><li>Add a mode and select its preset.</li><li>Add another step and arrange the sequence.</li><li>Review the total duration before starting.</li></ol></details>
+            <h3>Questions and troubleshooting</h3>
+            <details><summary>How do I change Quick Start?</summary><p>On the dashboard, select Change preset and choose the mode and preset you want to pin.</p></details>
+            <details><summary>Where are my older totals?</summary><p>Open Fokus Stats and expand the archive. Older estimates are separate from measured sessions.</p></details>
+            <details><summary>Why can I still open a blocked page?</summary><p>Check Site Blocker status and setup instructions. Page rules require the local proxy and plain HTTP. For HTTPS, add the whole website.</p></details>
+            <details><summary>Where is the timer?</summary><p>Check the timer visibility setting under Customization → Advanced.</p></details>
+            <details><summary>Changelog</summary><p>This version adds session history, editable blocking rules, Ice and Minimalist themes and a replayable tutorial.</p></details>
         </div>
     </div>
+    <dialog id="replay-confirm" aria-labelledby="replay-heading">
+        <h2 id="replay-heading">Replay live tutorial?</h2>
+        <p>Walk through SuperFokus again with an interactive demonstration of its features. Your saved settings and presets will be preserved.</p>
+        <form method="dialog"><button value="cancel" autofocus>Cancel</button> <button class="action-btn" value="start">Start Tutorial</button></form>
+    </dialog>
 
     <!-- Modal Overlays for Sidebar Dialogs -->
     <div id="modal-focus-stats" class="modal-overlay">
         <div class="modal-content">
             <span class="modal-close">✕</span>
             <h2>Fokus Stats</h2>
-            <div style="display: flex; gap: 15px; margin-bottom: 20px;">
-                <div style="flex: 1; background: var(--timer-bg); padding: 1rem; border-radius: 10px; text-align: center;">
-                    <div style="color: var(--timer-subtext); font-size: 0.8rem;">Total Focus Time</div>
-                    <div id="stat-total-time" style="font-size: 1.8rem; font-weight: bold; color: var(--timer-text);">0m</div>
-                </div>
-                <div style="flex: 1; background: var(--timer-bg); padding: 1rem; border-radius: 10px; text-align: center;">
-                    <div style="color: var(--timer-subtext); font-size: 0.8rem;">Completed Rounds</div>
-                    <div id="stat-rounds" style="font-size: 1.8rem; font-weight: bold; color: var(--timer-text);">0</div>
-                </div>
+            <p role="alert" id="stats-warning"></p>
+            <div id="stats-grid">
+              <div>Focus today<strong id="stat-today"></strong></div>
+              <div>Completed sessions<strong id="stat-rounds"></strong></div>
+              <div>Current streak<strong id="stat-streak"></strong></div>
+              <div>Daily progress<strong id="stat-goal"></strong></div>
             </div>
-            <h3>Activity (Last 7 Days)</h3>
-            <div style="height: 250px; position: relative;">
-                <canvas id="statsChart"></canvas>
-            </div>
+            <label>Daily goal (minutes) <input type="number" id="daily-goal" placeholder="Optional" min="1"></label>
+            <select aria-label="Chart range" id="stats-period"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+            <div style="height:180px;position:relative"><canvas id="statsChart"></canvas></div>
+            <h3>Activity · 12 weeks</h3>
+            <div id="focus-heat"></div>
+            <h3>Total focus · <span id="stat-total-time"></span></h3>
+            <div id="mode-breakdown"></div>
+            <button id="history-link" class="action-btn start-btn">Session History</button>
+            <details id="stats-archive" hidden><summary>Previous statistics · Archive</summary></details>
         </div>
     </div>
 
@@ -1078,25 +1132,25 @@
     </div>
 
     <div id="modal-customization" class="modal-overlay">
-        <div class="modal-content">
-            <span class="modal-close">✕</span>
-            <h2>Customization</h2>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="customization-title">
+            <button type="button" class="modal-close" aria-label="Close customization">&times;</button>
+            <h2 id="customization-title">Customization</h2>
             
-            <div class="tabs" style="display: flex; gap: 10px; margin-bottom: 15px; border-bottom: 2px solid var(--border-color); padding-bottom: 10px; overflow-x: auto;">
-                <button class="tab-btn active" data-tab="tab-themes" style="background: none; border: none; color: var(--text-color); padding: 5px 10px; cursor: pointer; font-size: 1rem; font-weight: 500; border-radius: 5px; transition: 0.3s;">Themes</button>
-                <button class="tab-btn" data-tab="tab-sounds" style="background: none; border: none; color: var(--text-color); padding: 5px 10px; cursor: pointer; font-size: 1rem; font-weight: 500; border-radius: 5px; transition: 0.3s;">Sounds</button>
-                <button class="tab-btn" data-tab="tab-integration" style="background: none; border: none; color: var(--text-color); padding: 5px 10px; cursor: pointer; font-size: 1rem; font-weight: 500; border-radius: 5px; transition: 0.3s;">Integration</button>
-                <button class="tab-btn" data-tab="tab-advanced" style="background: none; border: none; color: var(--text-color); padding: 5px 10px; cursor: pointer; font-size: 1rem; font-weight: 500; border-radius: 5px; transition: 0.3s;">Advanced</button>
+            <div class="tabs" role="tablist" aria-label="Customization">
+                <button class="tab-btn active" id="settings-tab-themes" role="tab" aria-controls="tab-themes" aria-selected="true" tabindex="0" data-tab="tab-themes">Themes</button>
+                <button class="tab-btn" id="settings-tab-dashboard" role="tab" aria-controls="tab-dashboard" aria-selected="false" tabindex="-1" data-tab="tab-dashboard">Dashboard</button>
+                <button class="tab-btn" id="settings-tab-sounds" role="tab" aria-controls="tab-sounds" aria-selected="false" tabindex="-1" data-tab="tab-sounds">Sounds</button>
+                <button class="tab-btn" id="settings-tab-integration" role="tab" aria-controls="tab-integration" aria-selected="false" tabindex="-1" data-tab="tab-integration">Integration</button>
+                <button class="tab-btn" id="settings-tab-advanced" role="tab" aria-controls="tab-advanced" aria-selected="false" tabindex="-1" data-tab="tab-advanced">Advanced</button>
             </div>
 
             <!-- Themes Tab -->
-            <div id="tab-themes" class="tab-content active" style="display: block;">
-                <div style="font-size: 1.1rem; margin-bottom: 15px; font-weight: 500;">Select current Theme:</div>
-                
-                <div style="display: flex; gap: 20px;">
+            <div id="tab-themes" role="tabpanel" aria-labelledby="settings-tab-themes" tabindex="0" class="tab-content active" style="display: block;">
+
+                <div class="settings-section theme-options">
                     <!-- Left Column -->
                     <div style="flex: 1; border-right: 1px solid var(--border-color); padding-right: 20px;">
-                        <h3 style="margin-top: 0; font-size: 1rem; color: var(--timer-subtext); margin-bottom: 15px;">Standard Themes</h3>
+                        <h3>Standard Themes</h3>
                         
                         <div style="display: flex; flex-direction: column; gap: 12px;">
                             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
@@ -1106,7 +1160,9 @@
                             
                             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
                                 <input type="radio" name="theme-selection" value="dark" id="theme-radio-dark" style="width: auto; margin: 0;">
-                                <span>Dark Mode</span>
+                                <span>Dark Mode</span></label>
+                            <label><input type="radio" name="theme-selection" id="theme-radio-ice" value="ice" style="width:auto"> Ice</label>
+                            <label><input type="radio" name="theme-selection" id="theme-radio-minimalist" value="minimalist" style="width:auto"> Minimalist
                             </label>
                             
                                                         <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
@@ -1133,16 +1189,16 @@
                     
                     <!-- Right Column -->
                     <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0.6;">
-                        <h3 style="margin-top: 0; font-size: 1rem; color: var(--timer-subtext); width: 100%; text-align: center; margin-bottom: 20px;">Premium Themes</h3>
+                        <h3>Premium Themes</h3>
                         <div style="font-size: 4rem; margin: 10px 0; color: var(--timer-subtext);">🔒</div>
                         <div style="font-weight: 500; font-size: 1.1rem; letter-spacing: 1px; color: var(--timer-subtext);">Coming soon</div>
                     </div>
                 </div>
 
 
-                <div style="margin-top: 25px; border-top: 2px solid var(--border-color); padding-top: 15px;">
+                <div class="settings-section">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                        <div style="font-weight: 500; font-size: 1.1rem;">Header Settings</div>
+                        <h3>Header Settings</h3>
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <label class="toggle-switch" style="transform: scale(0.8);">
                                 <input type="checkbox" id="toggle-header-dark-mode-switch" checked>
@@ -1152,13 +1208,13 @@
                         </div>
                     </div>
                     <div style="margin-bottom: 15px; border-top: 1px solid var(--border-color); padding-top: 15px;">
-                        <div style="font-weight: 500; font-size: 1rem; margin-bottom: 10px;">Custom Toggle Editor</div>
+                        <h3>Custom Toggle Editor</h3>
                         <div style="display: flex; align-items: center; justify-content: space-between; gap: 15px;">
                             <div style="flex: 1;">
                                 <label style="display: block; font-size: 0.85rem; color: var(--timer-subtext); margin-bottom: 5px;">Toggle 1</label>
                                 <select id="custom-toggle-state-1" style="width: 100%; padding: 5px; font-size: 0.9rem; background: var(--input-bg, #fff); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px;">
                                     <option value="light">Light Mode</option>
-                                    <option value="dark">Dark Mode</option>
+                                    <option value="ice">Ice</option><option value="minimalist">Minimalist</option><option value="dark">Dark Mode</option>
                                     <option value="cyber-green">Cyber - Green</option>
                                     <option value="cyber-white">Cyber - White</option>
                                     <option value="cyber-lightblue">Cyber - Light Blue</option>
@@ -1169,7 +1225,7 @@
                                 <label style="display: block; font-size: 0.85rem; color: var(--timer-subtext); margin-bottom: 5px;">Toggle 2</label>
                                 <select id="custom-toggle-state-2" style="width: 100%; padding: 5px; font-size: 0.9rem; background: var(--input-bg, #fff); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px;">
                                     <option value="light">Light Mode</option>
-                                    <option value="dark">Dark Mode</option>
+                                    <option value="ice">Ice</option><option value="minimalist">Minimalist</option><option value="dark">Dark Mode</option>
                                     <option value="cyber-green">Cyber - Green</option>
                                     <option value="cyber-white">Cyber - White</option>
                                     <option value="cyber-lightblue">Cyber - Light Blue</option>
@@ -1178,16 +1234,28 @@
                             </div>
                         </div>
                     </div>
-                    <div style="display: flex; justify-content: flex-end;">
-                        <button id="save-theme-settings-btn" class="action-btn" style="margin-top: 0; padding: 0.6rem 1.5rem; background: #27ae60; color: white; border-radius: 20px; border: none; width: 100%;">Save Theme Settings</button>
+                    <label>Theme transition
+                        <select id="theme-transition"><option value="left">Slide from left</option><option value="right">Slide from right</option><option value="fade">Fade</option><option value="none">No transition</option></select>
+                    </label>
+                    <output id="theme-saved"></output>
+                    <div class="theme-actions">
+                        <button id="save-theme-settings-btn" class="action-btn">Save</button>
+                        <button id="theme-close" class="action-btn">Save and Close</button>
                     </div>
                 </div>
             </div>
 
             <!-- Sounds Tab -->
-            <div id="tab-sounds" class="tab-content" style="display: none;">
-                
-                <div style="font-size: 1.1rem; margin-bottom: 15px; font-weight: 500;">Sound Settings</div>
+            <div id="tab-dashboard" role="tabpanel" aria-labelledby="settings-tab-dashboard" tabindex="0" class="tab-content" style="display:none;">
+              <label><input id="show-clock" type="checkbox"> Show date and time in the header</label>
+                <div class="form-group">
+                    <label for="quick-start-preset">Quick Start preset</label>
+                    <select id="quick-start-preset"></select>
+                </div>
+            </div>
+
+            <div id="tab-sounds" role="tabpanel" aria-labelledby="settings-tab-sounds" tabindex="0" class="tab-content" style="display: none;">
+
                 
                 <div class="form-group" style="margin-bottom: 25px;">
                     <label>Sound Library Pack:</label>
@@ -1199,8 +1267,8 @@
                     <small style="display: block; color: var(--timer-subtext);">The selected pack determines the available ambient and notification sounds below.</small>
                 </div>
 
-                <div style="background: var(--timer-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color);">
-                    <h3 style="margin-top: 0; font-size: 1rem; color: var(--timer-subtext); margin-bottom: 20px;">Pack Specific Sounds</h3>
+                <div class="settings-section">
+                    <h3>Pack Specific Sounds</h3>
                     
                     <div class="form-group" style="margin-bottom: 25px;">
                         <label>Notification Sound:</label>
@@ -1212,11 +1280,11 @@
                         <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 10px;">
                             <label style="margin: 0;">Volume:</label>
                             <input type="range" id="chime-volume" min="0" max="1" step="0.1" value="1" style="flex: 1;">
-                            <button class="action-btn" id="test-chime-btn" style="margin-top: 0; width: auto; padding: 0.5rem 1rem; background: var(--header-grad-1);">Test</button>
+                            <button class="action-btn" id="test-chime-btn">Test</button>
                         </div>
                         <div>
                             <input type="file" id="chime-file-input" accept="audio/*" style="display: none;">
-                            <button class="action-btn" id="upload-chime-btn" style="margin-top: 0; width: 100%; background: var(--input-bg); color: var(--text-color); border: 1px solid var(--border-color);">Upload Custom Notification</button>
+                            <button class="action-btn" id="upload-chime-btn">Upload Custom Notification</button>
                         </div>
                         <div id="custom-notifs-container" style="display: flex; flex-direction: column; gap: 5px; margin-top: 10px;"></div>
                     </div>
@@ -1247,17 +1315,17 @@
                         </div>
                         <div>
                             <input type="file" id="ambient-file-input" accept="audio/*" style="display: none;">
-                            <button class="action-btn" id="upload-ambient-btn" style="margin-top: 0; width: 100%; background: var(--input-bg); color: var(--text-color); border: 1px solid var(--border-color);">Upload Custom Background Noise</button>
+                            <button class="action-btn" id="upload-ambient-btn">Upload Custom Background Noise</button>
                         </div>
                         <div id="custom-ambient-container" style="display:none; align-items: center; gap: 10px; margin-top: 10px; padding: 10px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 8px;">
                             <span style="flex: 1; font-size: 0.9rem;" id="custom-ambient-label">Custom BG Active</span>
-                            <button class="action-btn" id="delete-custom-ambient-btn" style="margin-top: 0; background: #e74c3c; width: auto; padding: 5px 10px;">Delete</button>
+                            <button class="action-btn" id="delete-custom-ambient-btn">Delete</button>
                         </div>
                     </div>
                 </div>
 
-                <div style="margin-top: 25px; padding-top: 20px; border-top: 2px solid var(--border-color);">
-                    <h3 style="margin-top: 0; font-size: 1.1rem; color: var(--timer-subtext); margin-bottom: 15px;">Custom Soundpack Creator</h3>
+                <div class="settings-section">
+                    <h3>Custom Soundpack Creator</h3>
                     
                     <div class="form-group">
                         <label for="custom-pack-name">Soundpack Name:</label>
@@ -1267,18 +1335,18 @@
                     <div class="form-group">
                         <label for="custom-notif-upload">Upload Custom Notifications:</label>
                         <input type="file" id="custom-notif-upload" accept="audio/*" multiple style="display: none;">
-                        <button class="action-btn" id="custom-notif-upload-btn" style="margin-top: 0; width: 100%; background: var(--header-grad-1);">Add Notification Sound(s)</button>
+                        <button class="action-btn" id="custom-notif-upload-btn">Add Notification Sound(s)</button>
                         <div id="custom-notif-preview" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px;"></div>
                     </div>
 
                     <div class="form-group">
                         <label for="custom-ambient-upload">Upload Custom Ambient Sounds:</label>
                         <input type="file" id="custom-ambient-upload" accept="audio/*" multiple style="display: none;">
-                        <button class="action-btn" id="custom-ambient-upload-btn" style="margin-top: 0; width: 100%; background: var(--header-grad-1);">Add Ambient Sound(s)</button>
+                        <button class="action-btn" id="custom-ambient-upload-btn">Add Ambient Sound(s)</button>
                         <div id="custom-ambient-preview" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px;"></div>
                     </div>
                     
-                    <button class="action-btn" id="save-custom-pack-btn" style="background: #27ae60;">Save Custom Soundpack</button>
+                    <button class="action-btn" id="save-custom-pack-btn">Save Custom Soundpack</button>
 
                     <div class="form-group" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border-color);">
                         <label for="custom-packs-selector">My Custom Soundpacks:</label>
@@ -1286,55 +1354,60 @@
                             <select id="custom-packs-selector" style="flex: 1;">
                                 <option value="none">No Custom Packs</option>
                             </select>
-                            <button class="action-btn" id="delete-custom-pack-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c;">Delete Selected</button>
+                            <button class="action-btn" id="delete-custom-pack-btn">Delete Selected</button>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Integration Tab -->
-            <div id="tab-integration" class="tab-content" style="display: none;">
-                <h3 style="margin-top: 0; font-size: 1.1rem; color: var(--timer-subtext); margin-bottom: 15px;">System Notifications</h3>
+            <div id="tab-integration" role="tabpanel" aria-labelledby="settings-tab-integration" tabindex="0" class="tab-content" style="display: none;">
+                <h3>System Notifications</h3>
                 
                 <div class="form-group" style="margin-bottom: 15px;">
-                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: normal;">
-                        <label class="toggle-switch">
-                          <input type="checkbox" id="notif-start-toggle">
-                          <span class="slider"></span>
-                        </label> 
-                        Enable Round Start Notifications
-                    </label>
+                    <label class="settings-switch"><span class="toggle-switch"><input type="checkbox" id="notif-start-toggle"><span class="slider"></span></span>Enable Round Start Notifications</label>
                     
                     <div id="notif-start-settings" style="display: none; margin-top: 10px; padding-left: 15px; border-left: 2px solid var(--border-color);">
-                        <label style="font-size: 0.9rem;">Notification Title:</label>
+                        <label for="notif-start-title">Notification Title:</label>
                         <input type="text" id="notif-start-title" placeholder="Round Started" style="margin-bottom: 10px;">
-                        <label style="font-size: 0.9rem;">Notification Body:</label>
+                        <label for="notif-start-body">Notification Body:</label>
                         <input type="text" id="notif-start-body" placeholder="Time to focus!">
                     </div>
                 </div>
 
                 <div class="form-group" style="margin-bottom: 25px;">
-                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: normal;">
-                        <label class="toggle-switch">
-                          <input type="checkbox" id="notif-end-toggle">
-                          <span class="slider"></span>
-                        </label> 
-                        Enable Round End Notifications
-                    </label>
+                    <label class="settings-switch"><span class="toggle-switch"><input type="checkbox" id="notif-end-toggle"><span class="slider"></span></span>Enable Round End Notifications</label>
                     
                     <div id="notif-end-settings" style="display: none; margin-top: 10px; padding-left: 15px; border-left: 2px solid var(--border-color);">
-                        <label style="font-size: 0.9rem;">Notification Title:</label>
+                        <label for="notif-end-title">Notification Title:</label>
                         <input type="text" id="notif-end-title" placeholder="Round Ended" style="margin-bottom: 10px;">
-                        <label style="font-size: 0.9rem;">Notification Body:</label>
+                        <label for="notif-end-body">Notification Body:</label>
                         <input type="text" id="notif-end-body" placeholder="Great job! Take a break.">
                     </div>
                 </div>
                 
-                <button class="action-btn" id="save-integration-settings-btn" style="background: #27ae60;">Save Settings</button>
+                <button class="action-btn" id="save-integration-settings-btn">Save Settings</button>
             </div>
 
             <!-- Advanced Tab -->
-            <div id="tab-advanced" class="tab-content" style="display: none;">
+            <div id="tab-advanced" role="tabpanel" aria-labelledby="settings-tab-advanced" tabindex="0" class="tab-content" style="display: none;">
+                <section class="settings-section">
+                    <h3>Getting started</h3>
+                    <button type="button" class="action-btn" id="replay-tour">Replay the getting-started tour</button>
+                    <p id="tour-busy" role="status" hidden>Finish your active reminder or workflow to replay the tour.</p>
+                    <p>Open About in the sidebar for step-by-step guides to each mode.</p>
+                </section>
+                <div class="form-group">
+                    <label for="startup-splash-seconds">Minimum startup splash duration</label>
+                    <select id="startup-splash-seconds">
+                        <option value="0">Instant</option>
+                        <option value="1">1 second</option>
+                        <option value="2" selected>2 seconds</option>
+                        <option value="3">3 seconds</option>
+                        <option value="4">4 seconds</option>
+                        <option value="5">5 seconds</option>
+                    </select>
+                </div>
                 <div class="form-group">
                     <label class="toggle-switch">
                       <input type="checkbox" id="github-browser-toggle" checked>
@@ -1349,7 +1422,7 @@
                 </div>
                 <div class="form-group" style="margin-top: 1.5rem;">
                     <label>Failsafe:</label>
-                    <button class="action-btn" id="clear-blocker-modal-btn" style="margin-top: 0; width: 100%; background: #e74c3c;">Clear All Site Blocks</button>
+                    <button class="action-btn" id="clear-blocker-modal-btn">Clear All Site Blocks</button>
                 </div>
             </div>
         </div>
@@ -1362,65 +1435,43 @@
             <span class="modal-close">✕</span>
             <h2>Site Blocker</h2>
             
-            <style>
-                .site-blocker-island .form-group { margin-bottom: 0 !important; }
-            </style>
-            <div class="site-blocker-island" style="display: flex; flex-direction: column; gap: 15px; background: var(--bg-grad-1); padding: 25px; border-radius: 15px; border: 1px solid var(--border-color); box-shadow: inset 0 2px 10px rgba(0,0,0,0.05);">
-            
-            <div class="form-group">
-                <label for="site-blocker-enabled">Site Blocker Switch:</label>
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <label class="toggle-switch">
-                      <input type="checkbox" id="site-blocker-enabled">
-                      <span class="slider"></span>
-                    </label> <span>Active</span>
+            <div class="site-blocker-island">
+              <div class="sb-row">
+                <label class="toggle-switch"><input type="checkbox" id="site-blocker-enabled" aria-label="Website blocking"><span class="slider"></span></label>
+                <strong>Website blocking</strong>
+                <span id="blocker-confirmed"></span>
+              </div>
+              <div id="blocker-status-display" role="status"></div>
+              <fieldset id="blocker-editor">
+                <legend>What would you like to do?</legend>
+                <div class="sb-choices">
+                  <label><input type="radio" name="site-mode" value="block" checked> Block sites
+                    <small>Keep other websites available for everyday work.</small></label>
+                  <label><input type="radio" name="site-mode" value="allow"> Allow only
+                    <small>Restrict browsing to selected sites for strict focus.</small></label>
                 </div>
-                <small class="warning-text" style="display: block; margin-top: 5px;">System-wide blocking requires Administrator privileges. You will be prompted to grant permissions when activating this feature.</small>
-                <div id="blocker-status-display" style="font-size: 0.85rem; margin-top: 8px; font-weight: 600;"></div>
-                </div>
-            <div class="form-group">
-                <label class="toggle-switch">
-                  <input type="checkbox" id="site-blocker-always-run">
-                  <span class="slider"></span>
-                </label> Continue running even if other Fokus Modes are active
-            </div>
-
-            <div class="form-group">
-              <label for="site-blocker-mode">Blocker Mode:</label>
-              <select id="site-blocker-mode">
-                <option value="block">Block only entered websites</option>
-                <option value="allow">Allow only entered websites</option>
-              </select>
-            </div>
-
-            <div id="proxy-message" style="display:none; margin-top:10px; padding:10px; background:#fff3cd; border:1px solid #ffeaa7; border-radius:4px; color: #856404;">
-              <strong>⚠️ Allow-only Mode Setup Required:</strong> <br/>
-              1. Set browser proxy to <code>localhost:8080</code> (System Settings → Network → Proxy)<br/>
-              2. Only listed domains will be accessible<br/>
-              3. All other sites will return "Site Blocked"
-            </div>
-<div id="block-message" style="display:none; margin-top:10px; padding:10px; background:#d4edda; border:1px solid #c3e6cb; border-radius:4px; color: #155724;">
-  <strong>✓ Block Mode Info:</strong> <br/>
-  1. Listed sites are blocked via system hosts file<br/>
-  2. <strong>IMPORTANT:</strong> Disable "DNS over HTTPS" in browser settings (or blocking won't work)<br/>
-  3. Clear browser cache and fully restart the browser after enabling
-</div>
-
-            <div class="form-group">
-              <label for="domain-list">Domain List (one per line):</label>
-              <textarea id="domain-list" placeholder="e.g. youtube.com&#10;reddit.com"></textarea>
-              <small style="color: var(--timer-subtext);">Blocks all webpages connected to the domain.</small>
-            </div>
-
-            <div class="form-group">
-              <label for="url-list">Specific URLs List (one per line):</label>
-              <textarea id="url-list" placeholder="e.g. https://youtube.com/shorts&#10;https://twitter.com/home"></textarea>
-              <small style="color: var(--timer-subtext);">Blocks only the specific URLs provided. For example, block youtube.com/shorts but allow youtube.com/watch</small>
-            </div>
-            
-            <button class="action-btn" id="save-blocker-btn" style="background: #3498db;">Save & Apply Blocker</button>
-            <button class="action-btn" id="clear-blocker-btn" style="background: #e74c3c; margin-top: 10px;">Clear All Blocks (Failsafe)</button>
-            
+                <section id="domain-editor"></section>
+                <details id="collections"><summary>Website collections</summary>
+                  <div class="sb-row"><select aria-label="Collection" id="collection-list"></select><button id="collection-add">Add collection</button></div>
+                  <p id="collection-preview"></p>
+                  <div class="sb-row"><input type="text" id="collection-name" placeholder="Name this list" aria-label="New collection name"><button id="collection-save">Save collection</button></div>
+                </details>
+                <details><summary>Specific pages</summary>
+                  <p>Page paths work for HTTP requests through the proxy. For HTTPS, the proxy can only see the website. In Allow only mode, add the website to allow HTTPS connections.</p>
+                  <section id="url-editor"></section>
+                </details>
+                <details><summary>Advanced settings</summary>
+                  <label><input type="checkbox" id="site-blocker-always-run"> Resume blocking when SuperFokus starts</label>
+                </details>
+                <details><summary id="setup-count">Setup requirements</summary>
+                  <p id="setup-auto"></p>
+                  <label id="setup-manual"><input type="checkbox" id="browser-confirmed"> I checked my browser’s proxy settings</label>
+                  <details><summary>View setup instructions</summary><p id="setup-text"></p></details>
+                </details>
+              </fieldset>
+              <div id="blocker-summary" class="mode-summary" aria-live="polite"></div>
+              <button class="action-btn start-btn" id="save-blocker-btn">Save and Apply</button>
+              <div class="sb-row"><button id="blocker-off">Turn off blocking</button><button id="clear-blocker-btn">Clear all blocks</button></div>
             </div>
         </div>
     </div>
@@ -1532,7 +1583,7 @@
         <h2>Side Bar</h2>
         <div class="menu-item" data-modal="modal-session-history">📜 Session History</div>
         <div class="menu-item" data-modal="modal-focus-stats">📊 Fokus Stats</div>
-        <div class="menu-item" data-modal="modal-site-blocker">🔒 Site Blocker</div>
+        <button id="site-card" class="menu-item" data-modal="modal-site-blocker"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z"/></svg>Site Blocker<span id="site-card-state">Loading…</span></button>
 
         <div class="menu-item" data-modal="modal-customization">⚙️ Customization</div>
         <div class="menu-item" data-modal="modal-about">ℹ️ About</div>
@@ -1548,6 +1599,7 @@
           <h1 id="header-title" style="cursor: pointer; transition: opacity 0.2s; color: var(--header-title-color);">SuperFokus</h1>
       </div>
       <div class="header-right">
+          <time hidden id="header-clock"><span id="clock-date"></span><span id="clock-time"></span></time>
           <button class="dark-mode-toggle" id="theme-toggle">🌙 Dark Mode</button>
       </div>
     </header>
@@ -1556,28 +1608,52 @@
       <h1 id="dashboard-title">Dashboard</h1>
         <h2 id="dashboard-subtitle" style="margin-top: 0; margin-bottom: 1.5rem; color: var(--timer-subtext);">Select a Fokus Mode to get started</h2>
       
-      <div id="dashboard-layout">
+      <section id="tour-invitation" class="guide-card" aria-labelledby="tour-name" hidden>
+        <h2 id="tour-name">Getting started with SuperFokus</h2>
+        <p>Try a sample reminder, preview it, and learn how to launch a preset from the dashboard.</p>
+        <button class="action-btn" id="take-tour">Take the tour</button>
+        <button class="action-btn" id="skip-tour">Explore on my own</button>
+      </section>
+      <section id="tour-guide" class="guide-card" aria-labelledby="tour-step" hidden>
+        <h2 id="tour-step" tabindex="-1" aria-describedby="tour-instruction"></h2>
+        <p id="tour-instruction"></p>
+        <button class="action-btn" id="tour-back">Back</button>
+        <button class="action-btn" id="tour-next">Next</button>
+        <button class="action-btn" id="tour-exit">Exit tour</button>
+      </section>
+      <button id="focus-today"></button>
+        <div id="dashboard-layout">
       <div id="home-menu" class="home-menu">
-        <button class="home-btn" data-mode="repeating-reminders">
+        <button class="home-btn" data-mode="repeating-reminders" data-title="Repeating Reminders">
           <span class="icon">⟳</span> Repeating Reminders
+          <span class="mode-description">Get regular nudges to stay on track.</span>
         </button>
-        <button class="home-btn" data-mode="pomo-style">
+        <button class="home-btn" data-mode="pomo-style" data-title="Pomo Style">
           <span class="icon pomo-icon">✓</span> Pomo Style
+          <span class="mode-description">Build a rhythm of focused work and breaks.</span>
         </button>
-        <button class="home-btn" data-mode="micro-sprint">
+        <button class="home-btn" data-mode="micro-sprint" data-title="Micro-Task Sprint">
           <span class="icon mask-icon" style="-webkit-mask-image: url('assets/micro-sprint.png'); mask-image: url('assets/micro-sprint.png'); height: 1em; width: 1em;"></span> Micro-Task Sprint
+          <span class="mode-description">Give each task its own countdown.</span>
         </button>
-        <button class="home-btn" data-mode="flow-state">
+        <button class="home-btn" data-mode="flow-state" data-title="Flow State Stopwatch">
           <span class="icon mask-icon" style="-webkit-mask-image: url('assets/flow-state.png'); mask-image: url('assets/flow-state.png'); height: 1em; width: 1em;"></span> Flow State Stopwatch
+          <span class="mode-description">Work at your own pace and track your focus time.</span>
         </button>
-        <button class="home-btn" data-mode="health-mode">
+        <button class="home-btn" data-mode="health-mode" data-title="Health Mode">
           <span class="icon">♡</span> Health Mode
+          <span class="mode-description">Get reminders to rest your eyes and check your posture.</span>
         </button>
-        <button class="home-btn" style="background: var(--timer-bg); color: var(--timer-subtext); cursor: not-allowed; opacity: 0.8; border: 1px solid var(--border-color); box-shadow: none;">
-          <span class="icon">❓</span> Coming Soon
-        </button>
-        <button class="home-btn workflow-btn" data-mode="workflows" style="grid-column: span 2;">
+        <div id="quick-start-tile">
+          <button id="quick-start" class="home-btn" disabled>
+            <span class="icon" aria-hidden="true">▶</span>Quick Start
+            <span id="quick-start-name" class="pinned-name"></span>
+          </button>
+          <button id="change-quick-start">Change preset</button>
+        </div>
+        <button class="home-btn workflow-btn" data-mode="workflows" style="grid-column: span 2;" data-title="Workflows">
           <span class="icon" style="font-size: 1.5rem; margin-bottom: 5px;">⚙</span> Workflows
+          <span class="mode-description">Combine multiple focus modes into one automated session.</span>
         </button>
       </div>
 
@@ -1620,22 +1696,24 @@
         </div>
       </div>
 
-      <!-- Health Mode Config -->
+      <!-- Health reminders -->
       <div id="config-health-mode" class="config-section">
         <h3>Health Mode Config</h3>
             <div class="form-group">
-                <label class="toggle-switch">
+                <svg class="health-picture" viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5" aria-hidden="true"><rect x="7" y="31" width="30" height="23" rx="2"/><path d="M22 54v8m-9 0h18M83 40l14-23 17 23zM99 40v16"/><path d="M37 22Q56 2 75 22Q56 42 37 22Z"/><circle class="gaze" cx="56" cy="22" r="6" fill="currentColor"/></svg>
+                <div><label class="toggle-switch">
                   <input type="checkbox" id="health-eye-saver" checked>
                   <span class="slider"></span>
-                </label> Enable Eye Saver (20-20-20 Rule)
-                <small style="color: var(--timer-subtext); display: block; margin-top: 5px;">Every 20 minutes, you will be reminded to look 20 feet away for 20 seconds.</small>
+                </label> Eye Saver</div>
+                <small style="color: var(--timer-subtext); display: block; margin-top: 5px;">Every 20 minutes, look at something 20 feet away for 20 seconds.</small>
             </div>
             <div class="form-group">
-                <label class="toggle-switch">
+                <svg class="health-picture" viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5" aria-hidden="true"><path d="M32 27v34h30m-25 0v14m21-14v14M81 49h31m-5 0v25M86 43h20V22H86zm10 0v6M55 56h19l5 18h9"/><g class="torso"><circle cx="55" cy="16" r="8"/><path d="M55 24v32m0-24 10 16h18"/></g></svg>
+                <div><label class="toggle-switch">
                   <input type="checkbox" id="health-posture-check" checked>
                   <span class="slider"></span>
-                </label> Enable Posture Check
-                <small style="color: var(--timer-subtext); display: block; margin-top: 5px;">Every 45 minutes, you will be reminded to stretch and adjust your posture.</small>
+                </label> Posture Check</div>
+                <small style="color: var(--timer-subtext); display: block; margin-top: 5px;">Every 45 minutes, pause to stretch and sit upright.</small>
             </div>
             <div style="display: flex; gap: 10px;">
               <button class="action-btn start-btn" id="start-health-btn" style="flex: 2;">Start Health Mode ➤</button>
@@ -1646,78 +1724,99 @@
 
       <!-- Repeating Reminders Config -->
       <div id="config-repeating-reminders" class="config-section">
-        <h3>Repeating Reminders Config</h3>
-        <div class="form-group">
-          <label for="repeating-presets">Repeating Presets:</label>
-          <div style="display: flex; gap: 10px;">
-            <select id="repeating-presets" style="flex: 1;">
-               <option value="custom">Custom</option>
-               <option value="concentration">Concentration - 30s</option>
-               <option value="high-intensity">High-Intensity - 20s</option>
-               <option value="quick-work">Quick Work - 1m</option>
-            </select>
-            <button class="action-btn" id="delete-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c; display: none;">Delete</button>
-            <button class="action-btn" id="save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: var(--header-grad-1);">Save Preset</button>
-          </div>
-          <div id="save-repeating-preset-container" style="display: none; gap: 10px; margin-top: 10px;">
-             <input type="text" id="repeating-preset-name-input" placeholder="Preset name..." style="flex: 1;">
-             <button class="action-btn" id="confirm-save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #27ae60;">Save</button>
-             <button class="action-btn" id="cancel-save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c;">Cancel</button>
-          </div>
-        </div>
-        <div class="form-group" style="display: flex; gap: 10px;">
-          <div style="flex: 1;">
-            <label for="reminder-interval">Reminder Interval (minutes):</label>
-            <input type="number" id="reminder-interval" placeholder="e.g. 15" min="0">
-          </div>
-          <div style="flex: 1;">
-            <label for="reminder-interval-seconds">Reminder Interval (seconds):</label>
-            <input type="number" id="reminder-interval-seconds" placeholder="e.g. 0" min="0" max="59">
-          </div>
-        </div>
-        <div class="form-group" id="rounds-container">
-          <label for="reminder-rounds">Number of Rounds:</label>
-          <input type="number" id="reminder-rounds" placeholder="e.g. 5" min="1">
-        </div>
-        <div class="form-group" id="popups-count-container">
-          <label for="reminder-popups-count">Popups per Cycle:</label>
-          <select id="reminder-popups-count">
-            <option value="1" selected>1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="toggle-switch">
-            <input type="checkbox" id="infinite-rounds">
-            <span class="slider"></span>
-          </label> Infinite Rounds
-          <div id="infinite-status" style="display: none; color: #27ae60; font-weight: bold; margin-top: 0.5rem;">
-            Infinite rounds selected
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="reminder-message">Custom Popup Message:</label>
-          <input type="text" id="reminder-message" value="Hello! If any distractions are open, please close them and get back to work.">
-        </div>
-        <div class="form-group">
-          <label for="reminder-autoclose">Autoclose Popup after (seconds):</label>
-          <input type="number" id="reminder-autoclose" placeholder="e.g. 10" min="1" value="10">
-        </div>
-        
+        <h3>Repeating Reminders</h3>
         <div id="repeating-timer-display" class="hidden timer-display">
-          <div id="repeating-time-left" style="font-size: 3rem; font-weight: 700; color: var(--timer-text);">00:00</div>
-          <div id="repeating-rounds-left" style="font-size: 1rem; color: var(--timer-subtext); margin-top: 0.5rem;">Rounds remaining: 0</div>
+          <div id="repeating-caption">Next reminder in</div>
+          <div id="repeating-time-left">00:00</div>
+          <progress id="repeating-progress" aria-label="Time elapsed until next reminder"></progress>
+          <strong id="repeating-rounds-left"></strong>
+          <div id="repeating-frequency"></div>
+          <div id="repeating-quote"></div>
         </div>
+        <fieldset id="repeating-setup">
+          <div class="form-group">
+            <label for="repeating-presets">Preset</label>
+            <div style="display: flex; gap: 10px;">
+              <select id="repeating-presets" style="flex: 1; min-width: 0;">
+                 <option value="custom">Custom</option>
+                 <option value="concentration">Concentration - 30s</option>
+                 <option value="high-intensity">High-Intensity - 20s</option>
+                 <option value="quick-work">Quick Work - 1m</option>
+              </select>
+              <button class="action-btn" id="delete-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c; display: none;">Delete</button>
+              <button class="action-btn" id="save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: var(--header-grad-1);">Save Preset</button>
+            </div>
+            <div id="save-repeating-preset-container" style="display: none; gap: 10px; margin-top: 10px;">
+               <input type="text" id="repeating-preset-name-input" placeholder="Preset name..." style="flex: 1;">
+               <button class="action-btn" id="confirm-save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #27ae60;">Save</button>
+               <button class="action-btn" id="cancel-save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c;">Cancel</button>
+            </div>
+          </div>
 
-        <div style="display: flex; gap: 10px;">
-          <button class="action-btn start-btn" id="start-repeating-btn" style="flex: 2;">Start ▶</button>
-          <button class="action-btn" id="pause-repeating-btn" style="flex: 1; background: #f39c12; display: none;" title="Pause">
-            Pause <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-          </button>
+          <div class="rr-timing">
+            <div class="rr-group">
+              <strong>Remind me every</strong>
+              <div class="rr-row" id="repeating-shortcuts">
+                <button type="button" data-seconds="20">20s</button>
+                <button type="button" data-seconds="30">30s</button>
+                <button type="button" data-seconds="60">1m</button>
+                <button type="button" data-seconds="300">5m</button>
+                <button type="button" data-seconds="900">15m</button>
+              </div>
+              <div class="rr-row">
+                <label><input type="number" id="reminder-interval" value="15" min="0" placeholder="0"> min</label>
+                <label><input type="number" id="reminder-interval-seconds" value="0" min="0" max="59" placeholder="0"> sec</label>
+              </div>
+            </div>
+
+            <div class="rr-group">
+              <strong id="repeating-limit">Keep reminding me</strong>
+              <div class="rr-row" role="radiogroup" aria-labelledby="repeating-limit">
+                <label class="rr-choice"><input type="radio" name="rr-limit" id="infinite-rounds">Until I stop</label>
+                <label class="rr-choice"><input type="radio" name="rr-limit" id="finite-rounds" checked>A set number</label>
+              </div>
+              <div class="rr-row" id="rounds-container">
+                <button data-step="-1" aria-label="One fewer reminder">−</button>
+                <label><input type="number" id="reminder-rounds" min="1" value="5"><span id="rr-unit">reminders</span></label>
+                <button data-step="1" aria-label="One more reminder">+</button>
+              </div>
+            </div>
+          </div>
+
+          <label for="reminder-message">What should the reminder say?</label>
+          <textarea id="reminder-message" rows="2">Hello! If any distractions are open, please close them and get back to work.</textarea>
+          <details id="repeating-options">
+            <summary>Popup settings <span id="repeating-popup-summary"></span></summary>
+            <div class="rr-group" id="popups-count-container">
+              <strong id="rr-count-label">Popups per reminder</strong>
+              <div class="rr-row" id="reminder-popups-count" role="radiogroup" aria-labelledby="rr-count-label">
+                <label class="rr-choice"><input type="radio" name="rr-popups" value="1" checked>1</label>
+                <label class="rr-choice"><input type="radio" name="rr-popups" value="2">2</label>
+                <label class="rr-choice"><input type="radio" name="rr-popups" value="3">3</label>
+                <label class="rr-choice"><input type="radio" name="rr-popups" value="4">4</label>
+                <label class="rr-choice"><input type="radio" name="rr-popups" value="5">5</label>
+              </div>
+            </div>
+            <label class="rr-delay">Close automatically after <input type="number" id="reminder-autoclose" min="1" required value="3"> seconds</label>
+            <label><input type="checkbox" id="close-all-reminders" data-editable-while-running> Close all reminder popups together</label>
+            <small>Close all dismisses open repeating reminders together. Other popups stay open.</small>
+        <section id="reminder-preview" class="guide-card" aria-label="Reminder preview">
+          <label for="preview-position">Preview placement</label>
+          <select id="preview-position"><option value="random">Random positions</option><option value="fixed">Fixed position</option></select>
+          <label><input id="preview-sound" type="checkbox"> Play preview sound</label>
+          <button id="preview-round" class="action-btn">Preview one round</button>
+        </section>
+          </details>
+          <div id="reminder-summary" role="status">
+            <strong id="rr-schedule"></strong>
+            <div id="rr-description"></div>
+          </div>
+        </fieldset>
+        <div class="rr-row">
+          <button class="action-btn" id="pause-repeating-btn" hidden>Pause</button>
+          <button class="action-btn start-btn" id="start-repeating-btn">▶ Start Reminders</button>
         </div>
+        <button id="repeating-view" aria-expanded="false" aria-controls="repeating-setup" hidden>View settings</button>
       </div>
 
       <!-- Pomo Style Config -->
@@ -1924,7 +2023,7 @@
               <div id="workflow-stack-placeholder" class="workflow-stack-placeholder">Drag presets here to build a workflow</div>
             </div>
             <div class="workflow-duration-bar">
-              <span>Total Estimated Duration:</span>
+              <span>Estimated duration</span>
               <span id="workflow-total-duration" style="font-weight: 600; color: var(--accent-color);">0m</span>
             </div>
           </div>

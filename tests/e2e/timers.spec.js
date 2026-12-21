@@ -6,7 +6,7 @@ let window;
 
 test.beforeEach(async () => {
   // Launch the electron app
-  electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance'] });
+  electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + test.info().outputPath('profile')] });
 
   // Get the first window that the app opens
   window = await electronApp.firstWindow();

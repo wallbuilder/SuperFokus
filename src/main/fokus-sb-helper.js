@@ -48,14 +48,9 @@ function flushDnsCache() {
 
 async function backupHostsFile() {
     try {
-        const backupPath = HOSTS_FILE + '.fokus.bak';
-        // Only create backup if it doesn't exist to preserve the original state
-        if (!fsSync.existsSync(backupPath)) {
-            const content = await fs.readFile(HOSTS_FILE, 'utf-8');
-            await fs.writeFile(backupPath, content, 'utf-8');
-        }
-    } catch (e) {
-        console.error('Failed to create hosts backup:', e.message);
+        await fs.copyFile(HOSTS_FILE, HOSTS_FILE + '.fokus.bak', fsSync.constants.COPYFILE_EXCL);
+    } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
     }
 }
 
@@ -72,39 +67,24 @@ async function setMacProxyAsync(enable, service = 'Wi-Fi') {
     });
 }
 
-async function ensureHostsWritable() {
-    try {
-        await fs.chmod(HOSTS_FILE, 0o666);
-    } catch (e) {}
-    if (process.platform === 'win32') {
-        await new Promise((resolve) => {
-            execFile('attrib', ['-R', HOSTS_FILE], () => resolve());
-        });
+// Preserve unrelated lines, including comments, blank lines and line endings.
+function updateHosts(original, domains) {
+    const lines = original.split(/(?<=\n)/);
+    let inside = false;
+    let content = '';
+    for (const line of lines) {
+        const text = line.trim();
+        if (text === START_MARKER && !inside) inside = true;
+        else if (text === END_MARKER && inside) inside = false;
+        else if (text === START_MARKER || text === END_MARKER) throw Error('Invalid SuperFokus markers');
+        else if (!inside) content += line;
     }
-}
-
-async function clearBlocksAsync(retries = 3) {
-    let attempts = 0;
-    while (attempts < retries) {
-        try {
-            if (!fsSync.existsSync(HOSTS_FILE)) throw new Error('Hosts file not found');
-            await backupHostsFile();
-            let content = await fs.readFile(HOSTS_FILE, 'utf-8');
-            const startIndex = content.indexOf(START_MARKER);
-            const endIndex = content.indexOf(END_MARKER);
-            if (startIndex !== -1 && endIndex !== -1 && endIndex >= startIndex) {
-                await ensureHostsWritable();
-                content = content.substring(0, startIndex).trimEnd() + "\n" + content.substring(endIndex + END_MARKER.length).trimStart();
-                await fs.writeFile(HOSTS_FILE, content.trim() + "\n", 'utf-8');
-            }
-            await flushDnsCache();
-            return { success: true };
-        } catch (e) {
-            attempts++;
-            if (attempts >= retries) throw e;
-            await new Promise(r => setTimeout(r, 100 * attempts));
-        }
-    }
+    if (inside) throw Error('Missing SuperFokus end marker');
+    if (!domains.length) return content;
+    const nl = content.includes('\r\n') ? '\r\n' : '\n';
+    if (content && !content.endsWith('\n')) content += nl;
+    const entries = domains.flatMap(d => ['127.0.0.1 ' + d, '0.0.0.0 ' + d, '::1 ' + d]);
+    return content + [START_MARKER, ...entries, END_MARKER, ''].join(nl);
 }
 
 async function applyBlocksAsync(domains, retries = 3) {
@@ -126,23 +106,14 @@ async function applyBlocksAsync(domains, retries = 3) {
     while (attempts < retries) {
         try {
             if (!fsSync.existsSync(HOSTS_FILE)) throw new Error('Hosts file not found');
-            await backupHostsFile();
-            await ensureHostsWritable();
-            let content = await fs.readFile(HOSTS_FILE, 'utf-8');
-            const startIndex = content.indexOf(START_MARKER);
-            const endIndex = content.indexOf(END_MARKER);
-            if (startIndex !== -1 && endIndex !== -1 && endIndex >= startIndex) {
-                content = content.substring(0, startIndex).trimEnd() + "\n" + content.substring(endIndex + END_MARKER.length).trimStart();
+            // Latin-1 is a byte-preserving mapping. Generated rules are ASCII.
+            const original = await fs.readFile(HOSTS_FILE, 'latin1');
+            const content = updateHosts(original, validatedDomains);
+            if (content !== original) {
+                await backupHostsFile();
+                if (await fs.readFile(HOSTS_FILE, 'latin1') !== original) throw Error('Hosts file changed');
+                await fs.writeFile(HOSTS_FILE, content, 'latin1');
             }
-            content = content.trimEnd();
-            if (validatedDomains.length > 0) {
-                content += "\n\n" + START_MARKER + "\n";
-                validatedDomains.forEach(d => {
-                    content += "127.0.0.1 " + d + "\n0.0.0.0 " + d + "\n::1 " + d + "\n";
-                });
-                content += END_MARKER + "\n";
-            }
-            await fs.writeFile(HOSTS_FILE, content.trim() + "\n", 'utf-8');
             await flushDnsCache();
             return { success: true, count: validatedDomains.length };
         } catch (e) {
@@ -153,7 +124,8 @@ async function applyBlocksAsync(domains, retries = 3) {
     }
 }
 
-(async () => {
+module.exports = { updateHosts };
+if (require.main === module) (async () => {
     // Immediately write to stdout so @vscode/sudo-prompt on Windows detects an active stdout file on cold start
     process.stdout.write('SuperFokus Helper Ready\n');
     const action = process.argv[2];
@@ -167,7 +139,7 @@ async function applyBlocksAsync(domains, retries = 3) {
         } catch (e) { commandArgs = [base64Data]; }
     }
     try {
-        if (action === 'clear') { await clearBlocksAsync(); }
+        if (action === 'clear') { await applyBlocksAsync([]); }
         else if (action === 'apply') { await applyBlocksAsync(commandArgs[0]?.split(',').filter(Boolean) || []); }
         else if (action === 'apply-file') {
             const filePath = path.resolve(String(commandArgs[0] || ''));

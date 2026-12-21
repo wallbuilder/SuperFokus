@@ -8,7 +8,7 @@ test.describe('Sound Settings E2E Tests', () => {
 
   test.beforeEach(async () => {
     // Launch the Electron app using Playwright
-    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance'] });
+    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + test.info().outputPath('profile')] });
     window = await electronApp.firstWindow();
   });
 

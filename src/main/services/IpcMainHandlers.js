@@ -26,7 +26,7 @@ async function initStore() {
 }
 
 const MAX_STORE_VALUE_SIZE = 1024 * 1024; // 1MB limit
-const FORBIDDEN_STORE_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
+const FORBIDDEN_STORE_KEYS = new Set(['superFokusProxyBackup', '__proto__', 'prototype', 'constructor']);
 const ALLOWED_AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.webm']);
 const MAX_AUDIO_FILE_SIZE = 15 * 1024 * 1024; // 15MB limit
 
@@ -34,7 +34,7 @@ function validateStoreKey(key) {
     if (!key || typeof key !== 'string' || key.length > 128) {
         throw new Error('Store key must be a non-empty string (<= 128 chars)');
     }
-    if (FORBIDDEN_STORE_KEYS.has(key)) {
+    if (key.split(".").some(part => FORBIDDEN_STORE_KEYS.has(part))) {
         throw new Error('Forbidden store key');
     }
     return true;
@@ -69,6 +69,7 @@ async function init() {
             validateStoreValue(key, value);
             const activeStore = store || await initStore();
             if (activeStore) activeStore.set(key, value);
+            if (key === 'closeAllRepeatingReminders') windowManager.updateReminderLabels();
         } catch (err) {
             console.error('[IpcMainHandlers] Store validation error:', err.message);
         }
@@ -117,6 +118,26 @@ async function init() {
         windowManager.setTheme(themeData);
     });
 
+    ipcMain.on('preview-reminder', (event, preview) => {
+        if (!windowManager.isOriginSafe(event) || event.sender !== windowManager.mainWindow?.webContents) return;
+        if (!Number.isInteger(preview?.count) || preview.count < 1 || preview.count > 5 ||
+            !['fixed', 'random'].includes(preview.placement) || typeof preview.message !== 'string') return;
+        windowManager.showReminderPreview(preview);
+    });
+    ipcMain.on('dismiss-reminder-preview', event => {
+        if (!windowManager.isOriginSafe(event)) return;
+        if (event.sender === windowManager.mainWindow?.webContents) windowManager.dismissReminderPreview();
+        else if (windowManager.previewWindows.has(BrowserWindow.fromWebContents(event.sender))) windowManager.dismissReminderPreview(true);
+    });
+
+    ipcMain.on('show-reminder-round', (event, payload) => {
+        const { message, duration, count } = payload || {};
+        if (!windowManager.isOriginSafe(event) || event.sender !== windowManager.mainWindow?.webContents) return;
+        if (typeof message !== 'string' || !Number.isFinite(duration) || duration <= 0 ||
+            !Number.isInteger(count) || count < 1 || count > 5) return;
+        windowManager.showReminderRound(message, duration, count);
+    });
+
     ipcMain.on('show-popup', (event, payload) => {
         if (!windowManager.isOriginSafe(event)) return;
         if (typeof payload === 'object' && payload !== null) {
@@ -135,13 +156,15 @@ async function init() {
         }
     });
 
-    ipcMain.on('close-popup', (event, owner) => {
+    ipcMain.on('close-popup', (event, reason) => {
         if (!windowManager.isOriginSafe(event)) return;
         if (windowManager.mainWindow && event.sender === windowManager.mainWindow.webContents) {
-            windowManager.closeAllPopups(owner);
+            windowManager.closeAllPopups(reason);
         } else {
             const win = BrowserWindow.fromWebContents(event.sender);
-            if (win && !win.isDestroyed()) {
+            if (win?.isRepeatingReminder && reason === 'manual' && store?.get('closeAllRepeatingReminders', true) !== false) {
+                windowManager.closeRepeatingReminders();
+            } else if (win && !win.isDestroyed()) {
                 win.close();
             }
         }

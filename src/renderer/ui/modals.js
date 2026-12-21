@@ -43,7 +43,7 @@ function toggleSidebar() {
         return; // Sidebar lockout
     }
     const isOpen = sideMenu.classList.toggle('open');
-    menuIcon.innerText = isOpen ? '✕' : '☰';
+    menuIcon.innerText = isOpen ? 'âœ•' : 'â˜°';
     menuIcon.style.transform = isOpen ? 'rotate(90deg)' : 'rotate(0deg)';
 }
 
@@ -94,14 +94,27 @@ const tabBtns = document.querySelectorAll('.tab-btn');
 const tabContents = document.querySelectorAll('.tab-content');
 
 tabBtns.forEach(btn => {
+    btn.addEventListener('keydown', event => {
+        const i = Array.from(tabBtns).indexOf(btn);
+        const positions = { ArrowLeft: (i + tabBtns.length - 1) % tabBtns.length,
+            ArrowRight: (i + 1) % tabBtns.length, Home: 0, End: tabBtns.length - 1 };
+        if (!(event.key in positions)) return;
+        event.preventDefault();
+        const next = tabBtns[positions[event.key]];
+        next.click();
+        next.focus();
+    });
     btn.addEventListener('click', () => {
-        tabBtns.forEach(b => b.classList.remove('active'));
+        tabBtns.forEach(b => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', String(b === btn));
+            b.tabIndex = b === btn ? 0 : -1;
+        });
         tabContents.forEach(c => {
             c.classList.remove('active');
             c.style.display = 'none';
         });
         
-        btn.classList.add('active');
         const targetId = btn.getAttribute('data-tab');
         const targetContent = document.getElementById(targetId);
         if (targetContent) {

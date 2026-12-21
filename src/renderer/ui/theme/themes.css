@@ -1,0 +1,45 @@
+body.dark-mode {
+    --bg-grad-1:#0d111b; --bg-grad-2:#0d111b; --container-bg:#141a28; --input-bg:#1c2538;
+    --border-color:#303b50; --text-color:#f1f5f9; --timer-subtext:#a8b3c7;
+}
+body.ice-mode {
+    --bg-grad-1:#eaf6fc; --bg-grad-2:#f8fdff; --container-bg:white; --input-bg:#f8fdff;
+    --text-color:#173b52; --border-color:#badceb; --timer-subtext:#446679;
+    --header-grad-1:#07587a; --header-grad-2:#087da8; --accent-color:#087da8;
+}
+body.minimalist-mode {
+    --bg-grad-1:#f7f7f7; --bg-grad-2:#f7f7f7; --container-bg:white; --input-bg:white;
+    --text-color:#242424; --border-color:#e2e2e2; --timer-subtext:#595959;
+    --header-grad-1:#404040; --header-grad-2:#404040; --accent-color:#404040;
+    background:#f7f7f7;
+}
+body.minimalist-mode :is(header,.action-btn,.home-btn) { background-image:none; box-shadow:none }
+body.minimalist-mode :is(header,.action-btn,.home-btn) { background:#404040; color:white }
+body:is(.dark-mode,.ice-mode,.minimalist-mode) {
+    --timer-bg:var(--input-bg); --input-border:var(--border-color); --drawer-bg:var(--container-bg);
+    --heading-color:var(--text-color); --h1-color:var(--text-color); --h2-color:var(--text-color);
+    --h3-color:var(--text-color); --timer-text:var(--text-color); color:var(--text-color);
+}
+body :is(.modal-content,.bubble,.white-bubble,.modal-bubble) { background-color:var(--container-bg)!important; color:var(--text-color) }
+body select, body select option { background-color:var(--input-bg); color:var(--text-color) }
+body select option:disabled { color:var(--timer-subtext) }
+#modal-customization :is(.modal-content,.settings-section,.theme-options>div:not(.theme-actions)) {
+    border:1px solid var(--border-color); border-radius:14px; padding:16px; box-sizing:border-box;
+}
+body[class*="cyber-"] #modal-customization :is(.modal-content,.settings-section) { border:2px solid currentColor }
+#modal-customization .tab-btn { opacity:1; color:var(--text-color); }
+#modal-customization .tab-btn:hover { background:color-mix(in srgb,var(--accent-color) 14%,var(--container-bg)); color:var(--text-color) }
+#modal-customization .tab-btn.active { background:var(--timer-bg); color:var(--text-color); box-shadow:inset 0 -3px var(--accent-color); font-weight:700 }
+#modal-customization :focus-visible { outline:2px solid var(--accent-color); outline-offset:2px }
+.theme-actions { display:grid; grid-template-columns:35fr 65fr; gap:10px; margin-top:12px }
+.theme-actions button { width:100%; margin:0; padding-inline:4px }
+#save-theme-settings-btn { background:var(--input-bg); color:var(--text-color); border:1px solid currentColor }
+#modal-customization .theme-options div { min-width:0; flex-wrap:wrap }
+.applying-theme * { transition:none!important }
+::view-transition-group(root),::view-transition-old(root),::view-transition-new(root) { animation-duration:400ms }
+html:is([data-motion=left],[data-motion=right])::view-transition-old(root) { animation:none }
+html[data-motion=left]::view-transition-new(root) { animation:from-left 400ms ease-out }
+html[data-motion=right]::view-transition-new(root) { animation:from-right 400ms ease-out }
+@keyframes from-left { from { transform:translateX(-100%) } }
+@keyframes from-right { from { transform:translateX(100%) } }
+@media(prefers-reduced-motion:reduce) { body,body * { transition:none!important; animation:none!important } }

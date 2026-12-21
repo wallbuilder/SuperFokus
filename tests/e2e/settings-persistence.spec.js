@@ -1,13 +1,13 @@
 const { _electron: electron } = require('@playwright/test');
 const { test, expect } = require('@playwright/test');
 
-test('Settings Persistence Across Application Restarts', async () => {
+test('Settings Persistence Across Application Restarts', async ({}, info) => {
   let electronApp = null;
   let electronApp2 = null;
   
   try {
     // 1. Launch the Electron app using Playwright
-    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance'] });
+    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + info.outputPath('profile')] });
     const window = await electronApp.firstWindow();
     
     // 2. Open the customization modal
@@ -43,7 +43,10 @@ test('Settings Persistence Across Application Restarts', async () => {
     // 9. Add a custom repeating reminder preset
     await window.fill('#reminder-interval', '10');
     await window.fill('#reminder-rounds', '7');
-    await window.selectOption('#reminder-popups-count', '5');
+    await window.click('label:has(#infinite-rounds)');
+    await window.click('#repeating-options summary');
+    await window.fill('#reminder-autoclose', '7');
+    await window.click('#reminder-popups-count label:last-child');
     
     await window.click('#save-repeating-preset-btn');
     await window.fill('#repeating-preset-name-input', 'E2ETestPreset');
@@ -54,7 +57,7 @@ test('Settings Persistence Across Application Restarts', async () => {
     electronApp = null; // Reset to indicate it closed successfully
     
     // 11. Launch the Electron app again
-    electronApp2 = await electron.launch({ args: ['src/main/main.js', '--no-single-instance'] });
+    electronApp2 = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + info.outputPath('profile')] });
     const window2 = await electronApp2.firstWindow();
     
     // Handle the confirm dialog when deleting the preset during cleanup
@@ -89,8 +92,10 @@ test('Settings Persistence Across Application Restarts', async () => {
     const selectPreset = window2.locator('#repeating-presets');
     await selectPreset.selectOption('custom-preset-E2ETestPreset');
     await expect(window2.locator('#reminder-interval')).toHaveValue('10');
+    await expect(window2.locator('#infinite-rounds')).toBeChecked();
+    await expect(window2.locator('#reminder-autoclose')).toHaveValue('7');
     await expect(window2.locator('#reminder-rounds')).toHaveValue('7');
-    await expect(window2.locator('#reminder-popups-count')).toHaveValue('5');
+    await expect(window2.locator('#reminder-popups-count input[value="5"]')).toBeChecked();
     
     // 13. Clean up the settings
     // - Delete custom preset (the dialog event handler registered above will auto-confirm)

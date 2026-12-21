@@ -1,211 +1,248 @@
 import { ipcRenderer } from '../utils/ipc.js';
 import { store } from '../utils/storage.js';
+import { validPresetName } from '../utils/presets.js';
 
-export const blockerState = {
-    isBlockerActive: false,
-    blockerMode: 'block',
-    alwaysRun: false,
-    domains: [],
-    urls: []
-};
+const el = id => document.getElementById(id);
+const enabled = el('site-blocker-enabled');
+const always = el('site-blocker-always-run');
+const apply = el('save-blocker-btn');
+const mode = () => document.querySelector('[name=site-mode]:checked').value;
+const sets = { __proto__: null, 'Social media':['instagram.com','facebook.com','x.com'], Entertainment:['youtube.com','netflix.com'],
+    Gaming:['twitch.tv','store.steampowered.com'], Shopping:['amazon.com','ebay.com'] };
+let collections = {};
+let confirmed, pending, dirty = false;
+const editors = [];
 
-let elements = {};
-let hasUnsavedBlockerChanges = false;
+function status(text, state) {
+    el('blocker-status-display').textContent = text;
+    el('blocker-status-display').dataset.state = state;
+    el('site-card').dataset.state = state;
+    el('site-card-state').textContent = state === 'pending' ? 'Applying changes…' :
+        state === 'error' ? 'Couldn’t apply changes' : state === 'setup' ? 'Setup required' :
+        state === 'dirty' ? 'Changes pending' : el('blocker-confirmed').textContent;
+    el('quick-blocker-state').textContent = ['dirty','pending','setup','error'].includes(state)
+        ? el('site-card-state').textContent : confirmed?.active ? 'On' : 'Off';
+}
 
-function markBlockerUnsaved() {
-    hasUnsavedBlockerChanges = true;
-    window.hasUnsavedChanges = true; 
-    window.dispatchEvent(new CustomEvent('blocker-unsaved-change'));
+function normalize(input, page) {
+    if (!input || input.length > 2048 || /\s/.test(input)) throw Error('Enter a valid website.');
+    const url = new URL(/^https?:\/\//i.test(input) ? input : 'https://' + input);
+    if (url.hostname.length > 253 || url.hostname.split('.').some(label => label.length > 63) ||
+        url.hostname.split('.').at(-1).length < 2 && !/^\d+$/.test(url.hostname.split('.').at(-1)) ||
+        !url.hostname.includes('.') || url.username || url.password || !/^https?:$/.test(url.protocol) ||
+        !url.hostname.split('.').every(label => /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label))) {
+        throw Error('Check the address and remove any credentials.');
+    }
+    url.hash = '';
+    return page ? url.href : url.hostname.replace(/^www\./,'');
+}
+
+function makeEditor(type) {
+    const page = type === 'url';
+    const root = el(type+'-editor');
+    root.innerHTML = `<h3></h3>
+      <div class="sb-row"><textarea rows="1" id="${type}-list" aria-label="Add ${page?'pages':'websites'}" placeholder="${page?'http://example.com/news':'example.com'}"></textarea>
+      <button class="sb-add" aria-label="Add entry">+</button></div>
+      <button class="sb-bulk">Add multiple ${page?'pages':'websites'}</button>
+      <input type="search" placeholder="Search list" aria-label="Search ${type} list">
+      <ul></ul>`;
+    const input = el(type+'-list'), search = root.querySelector('input');
+    let items = [], editing = -1;
+    function render() {
+        const list = root.querySelector('ul');
+        list.replaceChildren();
+        root.querySelector('h3').textContent = (mode()==='allow'?'Allowed ':'Blocked ')+(page?'pages':'websites')+' · '+items.length;
+        items.forEach((item,index) => {
+            if (!item.toLowerCase().includes(search.value.toLowerCase())) return;
+            const row = document.createElement('li');
+            row.className = 'sb-row';
+            const label = document.createElement('span');
+            label.textContent = item;
+            row.append(label);
+            for (const action of ['Edit','Remove']) {
+                const button = document.createElement('button');
+                button.textContent = action;
+                button.onclick = () => {
+                    if (action === 'Edit') {
+                        if (input.value && !add()) return;
+                        editing = index;
+                        input.value = item;
+                        input.focus();
+                        input.select();
+                    } else {
+                        items.splice(index,1);
+                        if (editing === index) { editing = -1; input.value = ''; }
+                        if (editing > index) editing--;
+                        changed();
+                    }
+                };
+                row.append(button);
+            }
+            list.append(row);
+        });
+    }
+    function add() {
+        if (!input.value.trim()) return true;
+        try {
+            const next = items.filter((_,i)=>i!==editing);
+            for (const line of input.value.trim().split(/[\n,]+/).filter(l=>l.trim())) {
+                const value = normalize(line.trim(),page);
+                if (next.includes(value)) throw Error('Already listed: ' + value);
+                next.push(value);
+            }
+            if (next.length > 1000) throw Error('Use up to 1,000 entries.');
+            items = next;
+            editing = -1;
+            input.value = search.value = '';
+            changed();
+            return true;
+        } catch (error) {
+            input.closest('details')?.setAttribute('open','');
+            input.setCustomValidity(error.message);
+            input.reportValidity();
+            status(error.message,'setup');
+            return false;
+        }
+    }
+    input.oninput = () => { input.setCustomValidity(''); changed(); };
+    input.onkeydown = e => {
+        if (e.key==='Enter' && !e.shiftKey && input.rows===1) { e.preventDefault(); add(); }
+    };
+    root.querySelector('.sb-add').onclick = add;
+    root.querySelector('.sb-bulk').onclick = () => {
+        input.rows = input.rows===1 ? 4 : 1;
+        input.placeholder = 'One address per line';
+        input.focus();
+    };
+    search.oninput = render;
+    const editor = {render,add,get items(){return items;},set(values) {
+        items = [...new Set(values)]; editing = -1;
+        input.value = search.value = '';
+        input.setCustomValidity('');
+        render();
+    }};
+    editors.push(editor);
+    return editor;
+}
+
+const domains = makeEditor('domain'), pages = makeEditor('url');
+function changed() {
+    dirty = window.hasUnsavedChanges = true;
+    status('Changes pending','dirty');
+    refresh();
+}
+function refresh() {
+    editors.forEach(editor=>editor.render());
+    const n = domains.items.length, m = pages.items.length;
+    const allow = mode()==='allow', proxy = allow || m>0;
+    const count = n+' website'+(n===1?'':'s')+(m?' and '+m+' page rules':'');
+    el('blocker-summary').textContent = !enabled.checked ? 'Blocking off. Keep '+count+'.' :
+        !n && !m ? 'Add a website or page to start blocking.' :
+        (allow?'Allow only '+count+'. Other websites will be blocked.':'Block '+count+'. Other sites stay available.') +
+        (proxy?' Requires a browser using the local proxy. Page rules apply only to HTTP. For HTTPS, list the entire website.':'');
+    el('setup-manual').hidden = !proxy;
+    const listed = Boolean(n+m);
+    el('setup-auto').textContent = (listed?'✓ List ready':'Add at least one entry')+
+        (proxy?' · Local proxy needed':' · Your system may request administrator permission');
+    el('setup-count').textContent = 'Setup requirements · '+(Number(listed)+Number(proxy && el('browser-confirmed').checked))+'/'+(proxy?2:1);
+    el('setup-text').textContent = proxy ? 'Check that your browser uses the system proxy at 127.0.0.1:8080. Test a website after applying. HTTPS filtering works by website only.' :
+        'Approve the system permission prompt to update the hosts file. If a blocked page still loads, restart the browser and review its DNS and cache settings.';
+}
+
+function load(rules) {
+    enabled.checked = Boolean(rules.active);
+    always.checked = Boolean(rules.alwaysRun);
+    document.querySelector('[name=site-mode][value="'+(rules.mode==='allow'?'allow':'block')+'"]').checked = true;
+    domains.set(rules.rawDomains || rules.domains || []);
+    pages.set(rules.rawUrls || rules.urls || []);
+    refresh();
+}
+function lock(value) {
+    for (const id of ['blocker-editor','save-blocker-btn','site-blocker-enabled','blocker-off','clear-blocker-btn']) el(id).disabled = value;
+    apply.textContent = value?'Applying changes…':'Save and Apply';
+}
+function showConfirmed() {
+    el('site-card-state').classList.toggle('active-blocking',Boolean(confirmed.active));
+    const n = (confirmed.rawDomains?.length || 0)+(confirmed.rawUrls?.length || 0);
+    el('blocker-confirmed').textContent = confirmed.active?'Active · '+n+(confirmed.mode==='allow'?' allowed':' blocked'):'Inactive';
+}
+function submit(rules,clear=false) {
+    pending = rules;
+    lock(true);
+    status('Applying changes…','pending');
+    if (clear) ipcRenderer.send('clear-all-blocks');
+    else ipcRenderer.send('update-blocker-rules', rules);
 }
 
 export async function initSiteBlocker() {
-    elements = {
-        saveBtn: document.getElementById('save-blocker-btn'),
-        clearBtn: document.getElementById('clear-blocker-btn'),
-        modeSelect: document.getElementById('site-blocker-mode'),
-        domainInput: document.getElementById('domain-list'),
-        urlInput: document.getElementById('url-list'),
-        enabledCheck: document.getElementById('site-blocker-enabled'),
-        alwaysRunCheck: document.getElementById('site-blocker-always-run'),
-        statusDisplay: document.getElementById('blocker-status-display'),
-        proxyMsg: document.getElementById('proxy-message'),
-        blockMsg: document.getElementById('block-message')
+    ipcRenderer.on('blocker-status', async msg => {
+        confirmed = pending || await store.get('blocker-rules',{});
+        pending = null;
+        lock(false);
+        dirty = window.hasUnsavedChanges = false;
+        showConfirmed();
+        load(confirmed);
+        status(msg,'ok');
+    });
+    ipcRenderer.on('blocker-error', msg => {
+        pending = null; lock(false); dirty = window.hasUnsavedChanges = true;
+        status(msg,'error');
+    });
+    enabled.onchange = always.onchange = changed;
+    document.querySelectorAll('[name=site-mode]').forEach(r=>r.onchange=changed);
+    el('browser-confirmed').onchange = refresh;
+    apply.onclick = () => {
+        if (!editors.every(e=>e.add())) return;
+        const urls = pages.items, hosts = domains.items;
+        if (enabled.checked && !urls.length && !hosts.length) {
+            status('Add at least one entry.','setup'); return;
+        }
+        if (enabled.checked && mode()==='allow' && !confirm('Allow only listed sites? Other sites will be unavailable through the proxy.')) return;
+        submit({active:enabled.checked,mode:mode(),alwaysRun:always.checked,domains:hosts,urls,rawDomains:hosts,rawUrls:urls});
     };
-
-    if (!elements.saveBtn) return;
-
-    // Register IPC status/error listeners and DOM event handlers synchronously BEFORE awaiting store.get
-    // so turning on the Site Blocker immediately after app startup never races with initialization.
-    ipcRenderer.on('blocker-status', (msg) => updateStatus(msg, '#2ecc71'));
-    ipcRenderer.on('blocker-error', (err) => updateStatus(err, '#e74c3c'));
-
-    elements.modeSelect.addEventListener('change', () => {
-        updateUIVisibility();
-        markBlockerUnsaved();
-    });
-    
-    elements.saveBtn.addEventListener('click', saveAndApply);
-    elements.clearBtn.addEventListener('click', clearAll);
-    
-    if (elements.enabledCheck) elements.enabledCheck.addEventListener('change', markBlockerUnsaved);
-    if (elements.alwaysRunCheck) elements.alwaysRunCheck.addEventListener('change', markBlockerUnsaved);
-    if (elements.domainInput) elements.domainInput.addEventListener('input', markBlockerUnsaved);
-    if (elements.urlInput) elements.urlInput.addEventListener('input', markBlockerUnsaved);
-
-    updateUIVisibility();
-
-    // Load saved state (without overwriting any fields the user already modified during startup)
-    const saved = await store.get('blocker-rules');
-    if (saved && !hasUnsavedBlockerChanges) {
-        blockerState.isBlockerActive = Boolean(saved.active && saved.alwaysRun);
-        blockerState.blockerMode = saved.mode || 'block';
-        blockerState.alwaysRun = saved.alwaysRun || false;
-        blockerState.domains = saved.domains || [];
-        blockerState.urls = saved.urls || [];
-
-        if (elements.enabledCheck) elements.enabledCheck.checked = blockerState.isBlockerActive;
-        if (elements.modeSelect) elements.modeSelect.value = blockerState.blockerMode;
-        if (elements.alwaysRunCheck) elements.alwaysRunCheck.checked = blockerState.alwaysRun;
-        if (elements.domainInput && !elements.domainInput.value) {
-            elements.domainInput.value = (saved.rawDomains || []).join('\n');
-        }
-        if (elements.urlInput && !elements.urlInput.value) {
-            elements.urlInput.value = (saved.rawUrls || []).join('\n');
-        }
-        updateUIVisibility();
+    el('blocker-off').onclick = () => submit({...confirmed,active:false});
+    el('clear-blocker-btn').onclick = () => {
+        if (confirm('Remove all SuperFokus website and page rules?')) submit({active:false,mode:'block',rawDomains:[],rawUrls:[]},true);
+    };
+    const modal = el('modal-site-blocker');
+    modal.addEventListener('click',e=>{
+        if (!dirty || (e.target!==modal && !e.target.matches('.modal-close'))) return;
+        if (!confirm('Discard your unsaved changes?')) {e.stopPropagation();return;}
+        dirty = window.hasUnsavedChanges = false;
+        load(confirmed);
+        status('','ok');
+    },true);
+    const list = el('collection-list'), name = el('collection-name');
+    function showCollections() {
+        list.replaceChildren(...Object.keys({...sets,...collections}).map(key=>new Option(key,key)));
+        list.onchange();
     }
-
-    // Global interception for exiting with unsaved changes
-    document.addEventListener('click', (e) => {
-        if (!hasUnsavedBlockerChanges) return;
-        
-        const isExitButton = e.target.closest('.close-btn') || 
-                             e.target.closest('.sidebar-item') || 
-                             e.target.closest('.back-btn') || 
-                             e.target.closest('[onclick*="close"]') ||
-                             e.target.closest('[data-dismiss]');
-        
-        const isInsideBlocker = e.target.closest('#site-blocker-container') || 
-                                e.target.closest('.site-blocker-content');
-
-        if (isExitButton && !isInsideBlocker) {
-            if (typeof window.showUnsavedModal === 'function') {
-                e.preventDefault();
-                e.stopPropagation();
-                window.showUnsavedModal(() => {
-                    hasUnsavedBlockerChanges = false;
-                    window.hasUnsavedChanges = false;
-                    e.target.click();
-                });
-            } else {
-                if (!confirm('You have unsaved changes in the Site Blocker. Are you sure you want to leave without saving?')) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                } else {
-                    hasUnsavedBlockerChanges = false;
-                    window.hasUnsavedChanges = false;
-                }
-            }
-        }
-    }, true);
-}
-
-function updateUIVisibility() {
-    if (!elements.modeSelect) return;
-    const isAllow = elements.modeSelect.value === 'allow';
-    if (elements.proxyMsg) elements.proxyMsg.style.display = isAllow ? 'block' : 'none';
-    if (elements.blockMsg) elements.blockMsg.style.display = isAllow ? 'none' : 'block';
-}
-
-function updateStatus(msg, color) {
-    if (elements.statusDisplay) {
-        elements.statusDisplay.innerText = msg;
-        elements.statusDisplay.style.color = color;
-    }
-}
-
-function safeNormalizeHost(urlStr) {
-    if (!urlStr) return '';
-    const cleaned = urlStr.trim();
-    if (!cleaned) return '';
-
-    let hostname = null;
-    try {
-        let url = cleaned;
-        if (!/^https?:\/\//i.test(url)) url = `http://${url}`;
-        hostname = new URL(url).hostname.toLowerCase();
-    } catch (e) {
-        hostname = cleaned.replace(/^https?:\/\//i, '').split(/[\/?#]/)[0].toLowerCase();
-    }
-
-    if (!hostname) return cleaned;
-    hostname = hostname.split(':')[0];
-    if (hostname === 'localhost') return '';
-    if (hostname.endsWith('.')) hostname = hostname.slice(0, -1);
-
-    return hostname || cleaned;
-}
-
-async function saveAndApply() {
-    const rawDomains = elements.domainInput.value.split('\n').map(s => s.trim()).filter(Boolean);
-    const rawUrls = elements.urlInput ? elements.urlInput.value.split('\n').map(s => s.trim()).filter(Boolean) : [];
-    
-    blockerState.isBlockerActive = elements.enabledCheck.checked;
-    blockerState.blockerMode = elements.modeSelect.value;
-    blockerState.alwaysRun = elements.alwaysRunCheck ? elements.alwaysRunCheck.checked : false;
-
-    const domainSet = new Set();
-    rawDomains.forEach(d => {
-        const host = safeNormalizeHost(d);
-        if (host) {
-            domainSet.add(host);
-            if (!host.startsWith('www.')) domainSet.add('www.' + host);
-            else domainSet.add(host.replace(/^www\./, ''));
-        }
-    });
-
-    blockerState.domains = Array.from(domainSet).sort();
-    
-    blockerState.urls = [];
-    rawUrls.forEach(u => {
-        let val = u.trim();
-        if (!val) return;
-        if (!/^https?:\/\//i.test(val)) val = 'https://' + val;
-        blockerState.urls.push(val);
-    });
-
-    if (blockerState.isBlockerActive && blockerState.domains.length === 0 && blockerState.urls.length === 0) {
-        alert('⚠️ No domains or URLs entered! Please add items to block before enabling.');
-        elements.enabledCheck.checked = false;
-        blockerState.isBlockerActive = false;
+    list.onchange = () => el('collection-preview').textContent = (sets[list.value] || collections[list.value]).join(', ');
+    el('collection-add').onclick = () => {
+        if (!domains.add()) return;
+        domains.set([...domains.items,...(sets[list.value] || collections[list.value])]);
+        changed();
+    };
+    el('collection-save').onclick = () => {
+        if (!domains.add() || !validPresetName(name,list)) return;
+        if (!domains.items.length) return status('Add a website before saving a collection.','setup');
+        collections[name.value.trim()] = [...domains.items];
+        store.set('siteCollections',collections);
+        showCollections();
+        list.value = name.value.trim();
+        list.onchange();
+        name.value = '';
+    };
+    collections = await store.get('siteCollections',{});
+    showCollections();
+    confirmed = await store.get('blocker-rules',{});
+    const snapshot = await ipcRenderer.invoke('quick-look-get');
+    if (snapshot?.blocker === 'Pending') {
+        lock(true);
+        status('Applying changes…','pending');
         return;
     }
-
-    const rules = {
-        active: blockerState.isBlockerActive,
-        mode: blockerState.blockerMode,
-        alwaysRun: blockerState.alwaysRun,
-        domains: blockerState.domains,
-        urls: blockerState.urls,
-        rawDomains,
-        rawUrls
-    };
-
-    ipcRenderer.send('update-blocker-rules', rules);
-    
-    hasUnsavedBlockerChanges = false;
-    window.hasUnsavedChanges = false;
-
-    elements.saveBtn.innerText = 'Saved & Applied';
-    elements.saveBtn.style.background = '#e74c3c';
-    setTimeout(() => { 
-        elements.saveBtn.innerText = 'Save & Apply Blocker'; 
-        elements.saveBtn.style.background = '#3498db';
-    }, 2000);
-}
-
-function clearAll() {
-    if (confirm('Are you sure you want to clear all SuperFokus block entries from your system?')) {
-        ipcRenderer.send('clear-all-blocks');
-    }
+    confirmed.active = snapshot?.blocker === 'On';
+    showConfirmed();
+    if (!dirty) { load(confirmed); status(snapshot?.blocker==='Failed'?'Couldn’t apply changes':'',snapshot?.blocker==='Failed'?'error':'ok'); }
 }

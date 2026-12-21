@@ -1,3 +1,5 @@
+import { initGettingStarted } from './features/getting-started.js';
+import { initDashboard } from './features/dashboard.js';
 import { store, migrateStore } from './utils/storage.js';
 import { initializeDomElements, initializeButtonListeners, initializeCustomSoundpackListeners } from './dom-init.js';
 
@@ -51,7 +53,7 @@ export function switchMode(mode) {
     configSections[mode].classList.add('active');
     const btn = document.querySelector(`.home-btn[data-mode="${mode}"]`);
     if (btn) {
-      const titleText = btn.innerText.replace(/[\n\r]+|[\s]{2,}/g, ' ').trim();
+      const titleText = btn.dataset.title || btn.innerText.replace(/[\n\r]+|[\s]{2,}/g, ' ').trim();
       if (dashboardTitle) dashboardTitle.innerText = titleText.replace(/^[⟳✓☑⏱⚙❤️♡]\s*/, '');
     }
   }
@@ -69,7 +71,7 @@ export function switchMode(mode) {
   }
 }
 
-document.querySelectorAll('.home-btn').forEach(btn => {
+document.querySelectorAll('.home-btn[data-mode]').forEach(btn => {
   btn.addEventListener('click', () => {
     const mode = btn.getAttribute('data-mode');
     switchMode(mode);
@@ -95,7 +97,6 @@ if (headerTitle) {
     try {
         console.log('[Startup] Starting migration...');
         await migrateStore();
-        await import('./features/quick-look.js');
         console.log('[Startup] Migration complete. Loading modules...');
 
         const [
@@ -132,40 +133,37 @@ if (headerTitle) {
           
           if (!startupScreen) {
             await runInitializationSteps(theme, stats, audio, workflows, pomo, repeating, sprint, flow, integration, siteBlocker);
+            await initGettingStarted(returnToHome, switchMode);
             return;
           }
           
-          const steps = [
-            { progress: 20, text: 'Core modules loaded.' },
-            { progress: 50, text: 'Initializing UI & Features...' },
-            { progress: 80, text: 'Finalizing setup...' },
-            { progress: 100, text: 'Starting SuperFokus...' }
-          ];
+          const splashSelect = document.getElementById('startup-splash-seconds');
+          const savedSeconds = await store.get('startupSplashSeconds', 2);
+          const seconds = Number.isInteger(savedSeconds) && savedSeconds >= 0 && savedSeconds <= 5 ? savedSeconds : 2;
+          splashSelect.value = String(seconds);
+          splashSelect.addEventListener('change', () => store.set('startupSplashSeconds', Number(splashSelect.value)));
+          if (loadingBar) loadingBar.style.width = '100%';
+          if (loadingText) loadingText.innerText = 'Starting SuperFokus...';
 
-          let currentStep = 0;
-          const executeStepsSequentially = async () => {
-              if (loadingBar) loadingBar.style.width = '100%';
-              if (loadingText) loadingText.innerText = 'Starting SuperFokus...';
-
-              initializeDomElements(workflows.setupWorkflowEventListeners, workflows.setupWorkflowPresetsEventListeners);
-              await Promise.all([
-                  theme.initTheme(), stats.initStats(), audio.initAudio(), workflows.initWorkflows(),
-                  pomo.initPomo(), repeating.initRepeating(), sprint.initSprint(), flow.initFlow(),
-                  integration.setupIntegrationUI(), siteBlocker.initSiteBlocker()
-              ]);
-
-              initializeButtonListeners(repeating.initializeRepeatingButtonListeners); 
-              initializeCustomSoundpackListeners(
-                  audio.updateCustomNotifsUI, audio.updateCustomAmbientUI, audio.updateCustomPackUI,
-                  audio.updateSoundSelectors, audio.loadFileAsDataURL, audio.saveCustomSoundPack, audio.deleteCustomSoundPack
-              );
-              await stats.updateStatsUI();
-              stats.renderChart();
-
+          await runInitializationSteps(theme, stats, audio, workflows, pomo, repeating, sprint, flow, integration, siteBlocker);
+          if (seconds > 0) {
+              const splashStart = await new Promise(resolve => {
+                  const observer = new PerformanceObserver(list => {
+                      const paint = list.getEntriesByName('first-contentful-paint')[0];
+                      if (paint) {
+                          observer.disconnect();
+                          resolve(paint.startTime);
+                      }
+                  });
+                  observer.observe({ type: 'paint', buffered: true });
+              });
+              const remaining = splashStart + seconds * 1000 - performance.now();
+              if (remaining > 0) await new Promise(resolve => setTimeout(resolve, Math.ceil(remaining)));
               startupScreen.style.opacity = '0';
-              setTimeout(() => { startupScreen.style.display = 'none'; }, 400);
-          };
-          executeStepsSequentially();
+              await new Promise(resolve => setTimeout(resolve, 400));
+          }
+          startupScreen.style.display = 'none';
+          await initGettingStarted(returnToHome, switchMode);
         };
 
         const runInitializationSteps = async (theme, stats, audio, workflows, pomo, repeating, sprint, flow, integration, siteBlocker) => {
@@ -175,6 +173,10 @@ if (headerTitle) {
                 pomo.initPomo(), repeating.initRepeating(), sprint.initSprint(), flow.initFlow(),
                 integration.setupIntegrationUI(), siteBlocker.initSiteBlocker()
             ]);
+            await import('./features/quick-look.js');
+            await initDashboard();
+            const {initModeGuides} = await import('./features/mode-guides.js');
+            await initModeGuides();
             initializeButtonListeners(repeating.initializeRepeatingButtonListeners);
             initializeCustomSoundpackListeners(
                 audio.updateCustomNotifsUI, audio.updateCustomAmbientUI, audio.updateCustomPackUI, 

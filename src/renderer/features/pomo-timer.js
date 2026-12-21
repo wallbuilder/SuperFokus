@@ -1,3 +1,4 @@
+import { presetActions } from '../utils/presets.js';
 import { ipcRenderer } from '../utils/ipc.js';
 import { store } from '../utils/storage.js';
 import { sharedState } from '../utils/state.js';
@@ -5,7 +6,7 @@ import { customAlert } from '../ui/modals.js';
 import { playChime } from '../utils/audio.js';
 import { showOSNotification } from '../utils/notifications.js';
 import { setInputsLocked, toggleStartStopButton } from '../utils/ui-helpers.js';
-import { recordFocusSession } from '../utils/stats.js';
+import { stage, endStage, endSession } from '../utils/stats.js';
 
 // --- Pomo State ---
 export const pomoState = {
@@ -38,18 +39,15 @@ const pomoInfiniteCheckbox = document.getElementById('pomo-infinite');
 
 let customPresets = {};
 
-function showUpdateBtn(btnElement, show) {
-    if (!btnElement) return;
-    if (show) {
-        btnElement.style.background = '#27ae60';
-        btnElement.textContent = 'Update';
-        btnElement.classList.add('update-mode');
-    } else {
-        btnElement.style.background = 'var(--header-grad-1)';
-        btnElement.textContent = 'Save Preset';
-        btnElement.classList.remove('update-mode');
-    }
-}
+const showUpdate = presetActions(pomoPresetsSelect, savePomoPresetBtn, presetNameInput, confirmSavePresetBtn, name => {
+    const repeatsVal = pomoRepeatsInput.value;
+    customPresets[name] = {
+        sequence: JSON.parse(JSON.stringify(pomoState.pomoSequence)),
+        repeats: repeatsVal
+    };
+    store.set('customPomoPresets', customPresets);
+    checkPomoPresetDeviation();
+});
 
 function sequencesEqual(seq1, seq2) {
     if (!seq1 || !seq2) return false;
@@ -68,7 +66,7 @@ export function checkPomoPresetDeviation() {
     if (!pomoPresetsSelect || !savePomoPresetBtn) return;
     const val = pomoPresetsSelect.value;
     if (val === 'custom') {
-        showUpdateBtn(savePomoPresetBtn, false);
+        showUpdate(false);
         return;
     }
     let presetSeq = [];
@@ -99,7 +97,7 @@ export function checkPomoPresetDeviation() {
     const currentSeq = pomoState.pomoSequence;
     const currentRepeats = pomoRepeatsInput ? pomoRepeatsInput.value : 1;
     const isDifferent = !sequencesEqual(currentSeq, presetSeq) || String(currentRepeats) !== String(presetRepeats);
-    showUpdateBtn(savePomoPresetBtn, isDifferent);
+    showUpdate(isDifferent);
 }
 
 export async function initPomo() {
@@ -200,41 +198,15 @@ if (deletePomoPresetBtn) {
     });
 }
 
-if (savePomoPresetBtn) {
-    savePomoPresetBtn.addEventListener('click', () => {
-        if (savePomoPresetBtn.classList.contains('update-mode')) {
-            const val = pomoPresetsSelect.value;
-            const repeatsVal = pomoRepeatsInput ? pomoRepeatsInput.value : 1;
-            let name = '';
-            if (val.startsWith('custom-preset-')) {
-                name = val.replace('custom-preset-', '');
-            } else {
-                name = pomoPresetsSelect.options[pomoPresetsSelect.selectedIndex].textContent.trim();
-            }
-            
-            customPresets[name] = {
-                sequence: JSON.parse(JSON.stringify(pomoState.pomoSequence)),
-                repeats: repeatsVal
-            };
-            store.set('customPomoPresets', customPresets);
-            
-            if (!val.startsWith('custom-preset-')) {
-                updatePresetOptions();
-                pomoPresetsSelect.value = `custom-preset-${name}`;
-                pomoPresetsSelect.dispatchEvent(new Event('change'));
-            } else {
-                checkPomoPresetDeviation();
-            }
-        } else {
-            if (pomoState.pomoSequence.length === 0) {
-                customAlert('Add phases to sequence before saving as preset.');
-                return;
-            }
-            savePresetContainer.style.display = 'flex';
-            presetNameInput.focus();
-        }
-    });
-}
+savePomoPresetBtn.onclick = () => {
+
+    if (pomoState.pomoSequence.length === 0) {
+        customAlert('Add phases to sequence before saving as preset.');
+        return;
+    }
+    savePresetContainer.style.display = 'flex';
+    presetNameInput.focus();
+};
 
 if (confirmSavePresetBtn) {
     confirmSavePresetBtn.addEventListener('click', () => {
@@ -268,6 +240,14 @@ ipcRenderer.on('pomo-popup-closed', () => {
     }
 });
 
+function movePhase(from, to) {
+    const phases = pomoState.pomoSequence;
+    if (pomoState.isPomoRunning || !Number.isInteger(from) || from < 0 || from >= phases.length || to < 0 || to >= phases.length || from === to) return;
+    phases.splice(to, 0, phases.splice(from, 1)[0]);
+    renderSequence();
+    sequenceListEl.children[to].querySelector('.phase-grip').focus();
+}
+
 function renderSequence() {
     if (!sequenceListEl) return;
     sequenceListEl.innerHTML = '';
@@ -286,6 +266,31 @@ function renderSequence() {
                 <button class="remove-btn" data-index="${index}" style="margin-left: 10px;">X</button>
             </div>
         `;
+        div.dataset.kind = item.type;
+        const grip = document.createElement('button');
+        grip.className = 'phase-grip';
+        grip.textContent = '⠿';
+        grip.title = 'Drag to reorder or use the up and down arrows';
+        grip.setAttribute('aria-label', 'Move phase ' + (index+1));
+        grip.draggable = true;
+        grip.onkeydown = e => {
+            if (!['ArrowUp','ArrowDown'].includes(e.key)) return;
+            e.preventDefault();
+            movePhase(index, index + (e.key === 'ArrowUp' ? -1 : 1));
+        };
+        grip.ondragstart = e => e.dataTransfer.setData('application/x-fokus-phase', String(index));
+        div.ondragover = e => {
+            if (!e.dataTransfer.types.includes('application/x-fokus-phase')) return;
+            e.preventDefault();
+            div.classList.add('drag-target');
+        };
+        div.ondragleave = () => div.classList.remove('drag-target');
+        div.ondrop = e => {
+            e.preventDefault();
+            div.classList.remove('drag-target');
+            movePhase(parseInt(e.dataTransfer.getData('application/x-fokus-phase'),10),index);
+        };
+        div.prepend(grip);
         if (sequenceListEl) sequenceListEl.appendChild(div);
     });
     checkPomoPresetDeviation();
@@ -496,6 +501,7 @@ function startPomoPhase() {
     
     if (continuePomoBtn) continuePomoBtn.style.display = 'none';
     const currentPhase = pomoState.activePomoSequence[pomoState.currentPhaseIndex];
+    stage('pomo', currentPhase.type === 'work' ? 'Pomo Work' : 'Pomo Break', currentPhase.type === 'work', currentPhase.totalSeconds);
     pomoState.pomoTimer = currentPhase.totalSeconds;
     updatePomoDisplay();
 
@@ -515,12 +521,11 @@ function startPomoPhase() {
 }
 
 function handlePhaseEnd() {
+    endStage('pomo');
     const finishedPhase = pomoState.activePomoSequence[pomoState.currentPhaseIndex];
     
     if (pomoState.currentPhaseIndex >= pomoState.activePomoSequence.length - 1 && (!pomoInfiniteCheckbox || !pomoInfiniteCheckbox.checked) && pomoState.currentRepeatCount + 1 >= pomoState.totalRepeatsPlanned) {
-        if (finishedPhase && finishedPhase.type === 'work') {
-            recordFocusSession(Math.round(finishedPhase.totalSeconds / 60), 'Pomo Work');
-        }
+        endSession('pomo', true);
         playChime('session-complete');
         showOSNotification('end');
         stopPomoStyle();
@@ -532,7 +537,7 @@ function handlePhaseEnd() {
         if (finishedPhase.type === 'work') {
             playChime('break-start');
             showOSNotification('end');
-            recordFocusSession(Math.round(finishedPhase.totalSeconds / 60), 'Pomo Work');
+
         } else {
             playChime('session-start');
             showOSNotification('start');
@@ -555,6 +560,7 @@ function handlePhaseEnd() {
 
 export function stopPomoStyle() {
     if (!pomoState.isPomoRunning) return;
+    endSession('pomo');
     pomoState.isPomoRunning = false;
     pomoState.isPomoPaused = false;
     ipcRenderer.send('stop-timer', 'pomo');

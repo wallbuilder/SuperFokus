@@ -1,3 +1,4 @@
+import { stage, endStage, endSession } from '../../utils/stats.js';
 import { ipcRenderer } from '../../utils/ipc.js';
 import { sharedState } from '../../utils/state.js';
 import { customAlert } from '../../ui/modals.js';
@@ -16,7 +17,8 @@ const stopWorkflowBtn = document.getElementById('stop-workflow-btn');
 
 let nextStepTimeout;
 
-export function resetWorkflowState() {
+export function resetWorkflowState(completed = false) {
+    endSession('workflow',completed);
     clearTimeout(nextStepTimeout);
     sharedState.triggerNextWorkflowBlock = null;
     sharedState.workflowMode = null;
@@ -48,7 +50,7 @@ export function startNextWorkflowBlock() {
 
     if (workflowState.currentBlockIndex >= workflowBlocks.length) {
         customAlert('Workflow Complete!');
-        resetWorkflowState();
+        resetWorkflowState(true);
         if (document.getElementById('dashboard-layout').style.display === 'none') switchMode('workflows');
         return;
     }
@@ -67,6 +69,7 @@ export function startNextWorkflowBlock() {
 
     // Execute Break Block if it is next in the Workflow
     if (currentBlock.type === 'break') {
+        stage('workflow-break','Workflow break',false);
         const durationSecs = (currentBlock.duration || 5) * 60;
 
         // Ensure timer is registered in main BEFORE showing the popup
@@ -127,6 +130,7 @@ export function setupEngineListeners() {
             workflowState.isWorkflowRunning = true;
             sharedState.isWorkflowRunning = true;
             sharedState.triggerNextWorkflowBlock = () => {
+                endStage('workflow');
                 clearTimeout(nextStepTimeout);
                 nextStepTimeout = setTimeout(startNextWorkflowBlock, 500);
             };
