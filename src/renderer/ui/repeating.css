@@ -3,7 +3,7 @@
   fieldset { margin: 0; padding: 0; border: none; min-width: 0; }
   .rr-timing {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    grid-template-columns: minmax(0,1fr);
     column-gap: 1.5rem;
   }
   .rr-group, .form-group { margin-bottom: 1rem; }

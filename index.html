@@ -1048,6 +1048,7 @@
     <link rel="stylesheet" href="./src/renderer/ui/customization.css">
     <link rel="stylesheet" href="./src/renderer/ui/repeating.css">
     <link rel="stylesheet" href="./src/renderer/ui/stats.css">
+    <link rel="stylesheet" href="./src/renderer/ui/mode-guides.css">
   </head>
   <body>
     <!-- Startup Screen -->
@@ -1221,6 +1222,7 @@
 
             <!-- Sounds Tab -->
             <div id="tab-dashboard" role="tabpanel" aria-labelledby="settings-tab-dashboard" tabindex="0" class="tab-content" style="display:none;">
+              <label><input id="show-clock" type="checkbox"> Show date and time in the header</label>
                 <div class="form-group">
                     <label for="quick-start-preset">Quick Start preset</label>
                     <select id="quick-start-preset"></select>
@@ -1590,6 +1592,7 @@
           <h1 id="header-title" style="cursor: pointer; transition: opacity 0.2s; color: var(--header-title-color);">SuperFokus</h1>
       </div>
       <div class="header-right">
+          <time hidden id="header-clock"><span id="clock-date"></span><span id="clock-time"></span></time>
           <button class="dark-mode-toggle" id="theme-toggle">🌙 Dark Mode</button>
       </div>
     </header>
@@ -1614,20 +1617,25 @@
       <button id="focus-today"></button>
         <div id="dashboard-layout">
       <div id="home-menu" class="home-menu">
-        <button class="home-btn" data-mode="repeating-reminders">
+        <button class="home-btn" data-mode="repeating-reminders" data-title="Repeating Reminders">
           <span class="icon">⟳</span> Repeating Reminders
+          <span class="mode-description">Get regular nudges to stay on track.</span>
         </button>
-        <button class="home-btn" data-mode="pomo-style">
+        <button class="home-btn" data-mode="pomo-style" data-title="Pomo Style">
           <span class="icon pomo-icon">✓</span> Pomo Style
+          <span class="mode-description">Build a rhythm of focused work and breaks.</span>
         </button>
-        <button class="home-btn" data-mode="micro-sprint">
+        <button class="home-btn" data-mode="micro-sprint" data-title="Micro-Task Sprint">
           <span class="icon mask-icon" style="-webkit-mask-image: url('assets/micro-sprint.png'); mask-image: url('assets/micro-sprint.png'); height: 1em; width: 1em;"></span> Micro-Task Sprint
+          <span class="mode-description">Give each task its own countdown.</span>
         </button>
-        <button class="home-btn" data-mode="flow-state">
+        <button class="home-btn" data-mode="flow-state" data-title="Flow State Stopwatch">
           <span class="icon mask-icon" style="-webkit-mask-image: url('assets/flow-state.png'); mask-image: url('assets/flow-state.png'); height: 1em; width: 1em;"></span> Flow State Stopwatch
+          <span class="mode-description">Work at your own pace and track your focus time.</span>
         </button>
-        <button class="home-btn" data-mode="health-mode">
+        <button class="home-btn" data-mode="health-mode" data-title="Health Mode">
           <span class="icon">♡</span> Health Mode
+          <span class="mode-description">Get reminders to rest your eyes and check your posture.</span>
         </button>
         <div id="quick-start-tile">
           <button id="quick-start" class="home-btn" disabled>
@@ -1636,8 +1644,9 @@
           </button>
           <button id="change-quick-start">Change preset</button>
         </div>
-        <button class="home-btn workflow-btn" data-mode="workflows" style="grid-column: span 2;">
+        <button class="home-btn workflow-btn" data-mode="workflows" style="grid-column: span 2;" data-title="Workflows">
           <span class="icon" style="font-size: 1.5rem; margin-bottom: 5px;">⚙</span> Workflows
+          <span class="mode-description">Combine multiple focus modes into one automated session.</span>
         </button>
       </div>
 
@@ -1680,22 +1689,24 @@
         </div>
       </div>
 
-      <!-- Health Mode Config -->
+      <!-- Health reminders -->
       <div id="config-health-mode" class="config-section">
         <h3>Health Mode Config</h3>
             <div class="form-group">
-                <label class="toggle-switch">
+                <svg class="health-picture" viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5" aria-hidden="true"><rect x="7" y="31" width="30" height="23" rx="2"/><path d="M22 54v8m-9 0h18M83 40l14-23 17 23zM99 40v16"/><path d="M37 22Q56 2 75 22Q56 42 37 22Z"/><circle class="gaze" cx="56" cy="22" r="6" fill="currentColor"/></svg>
+                <div><label class="toggle-switch">
                   <input type="checkbox" id="health-eye-saver" checked>
                   <span class="slider"></span>
-                </label> Enable Eye Saver (20-20-20 Rule)
-                <small style="color: var(--timer-subtext); display: block; margin-top: 5px;">Every 20 minutes, you will be reminded to look 20 feet away for 20 seconds.</small>
+                </label> Eye Saver</div>
+                <small style="color: var(--timer-subtext); display: block; margin-top: 5px;">Every 20 minutes, look at something 20 feet away for 20 seconds.</small>
             </div>
             <div class="form-group">
-                <label class="toggle-switch">
+                <svg class="health-picture" viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5" aria-hidden="true"><path d="M32 27v34h30m-25 0v14m21-14v14M81 49h31m-5 0v25M86 43h20V22H86zm10 0v6M55 56h19l5 18h9"/><g class="torso"><circle cx="55" cy="16" r="8"/><path d="M55 24v32m0-24 10 16h18"/></g></svg>
+                <div><label class="toggle-switch">
                   <input type="checkbox" id="health-posture-check" checked>
                   <span class="slider"></span>
-                </label> Enable Posture Check
-                <small style="color: var(--timer-subtext); display: block; margin-top: 5px;">Every 45 minutes, you will be reminded to stretch and adjust your posture.</small>
+                </label> Posture Check</div>
+                <small style="color: var(--timer-subtext); display: block; margin-top: 5px;">Every 45 minutes, pause to stretch and sit upright.</small>
             </div>
             <div style="display: flex; gap: 10px;">
               <button class="action-btn start-btn" id="start-health-btn" style="flex: 2;">Start Health Mode ➤</button>
@@ -1779,8 +1790,9 @@
                 <label class="rr-choice"><input type="radio" name="rr-popups" value="5">5</label>
               </div>
             </div>
-            <label class="rr-delay">Close automatically after <input type="number" id="reminder-autoclose" min="1" required value="10"> seconds</label>
-            <label><input type="checkbox" id="close-all-reminders" data-editable-while-running> Close all popups together</label>
+            <label class="rr-delay">Close automatically after <input type="number" id="reminder-autoclose" min="1" required value="3"> seconds</label>
+            <label><input type="checkbox" id="close-all-reminders" data-editable-while-running> Close all reminder popups together</label>
+            <small>Close all dismisses open repeating reminders together. Other popups stay open.</small>
         <section id="reminder-preview" class="guide-card" aria-label="Reminder preview">
           <label for="preview-position">Preview placement</label>
           <select id="preview-position"><option value="random">Random positions</option><option value="fixed">Fixed position</option></select>
@@ -2004,7 +2016,7 @@
               <div id="workflow-stack-placeholder" class="workflow-stack-placeholder">Drag presets here to build a workflow</div>
             </div>
             <div class="workflow-duration-bar">
-              <span>Total Estimated Duration:</span>
+              <span>Estimated duration</span>
               <span id="workflow-total-duration" style="font-weight: 600; color: var(--accent-color);">0m</span>
             </div>
           </div>

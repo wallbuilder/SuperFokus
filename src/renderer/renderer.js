@@ -53,7 +53,7 @@ export function switchMode(mode) {
     configSections[mode].classList.add('active');
     const btn = document.querySelector(`.home-btn[data-mode="${mode}"]`);
     if (btn) {
-      const titleText = btn.innerText.replace(/[\n\r]+|[\s]{2,}/g, ' ').trim();
+      const titleText = btn.dataset.title || btn.innerText.replace(/[\n\r]+|[\s]{2,}/g, ' ').trim();
       if (dashboardTitle) dashboardTitle.innerText = titleText.replace(/^[⟳✓☑⏱⚙❤️♡]\s*/, '');
     }
   }
@@ -168,6 +168,8 @@ if (headerTitle) {
             ]);
             await import('./features/quick-look.js');
             await initDashboard();
+            const {initModeGuides} = await import('./features/mode-guides.js');
+            await initModeGuides();
             initializeButtonListeners(repeating.initializeRepeatingButtonListeners);
             initializeCustomSoundpackListeners(
                 audio.updateCustomNotifsUI, audio.updateCustomAmbientUI, audio.updateCustomPackUI, 

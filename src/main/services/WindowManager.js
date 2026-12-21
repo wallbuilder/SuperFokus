@@ -365,6 +365,7 @@ class WindowManager {
             targetWin.loadFile(path.join(__dirname, '../../renderer/ui/popup.html'));
 
             targetWin.webContents.on('did-finish-load', () => {
+                if (targetWin.isRepeatingReminder) this.updateReminderLabels();
                 targetWin.webContents.send('set-theme', this.currentThemeData);
                 if (process.platform === 'darwin') {
                     try {
@@ -404,6 +405,7 @@ class WindowManager {
             targetWin.on('closed', () => {
                 if (this.popupWindows) {
                     this.popupWindows.delete(targetWin);
+                    if (targetWin.isRepeatingReminder) this.updateReminderLabels();
                 }
                 if (this.popupWindow === targetWin) {
                     this.popupWindow = null;
@@ -437,6 +439,11 @@ class WindowManager {
             }, index * 300);
             this.pendingReminderPopups.add(timer);
         }
+    }
+
+    updateReminderLabels() {
+        const reminders = [...this.popupWindows].filter(win => win.isRepeatingReminder && !win.isDestroyed());
+        for (const win of reminders) win.webContents.send('reminder-count', reminders.length);
     }
 
     closeRepeatingReminders() {

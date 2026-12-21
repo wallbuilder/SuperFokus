@@ -18,7 +18,7 @@ test.describe('Repeating Reminders E2E Tests', () => {
     await window.click('.home-btn[data-mode="repeating-reminders"]');
     await window.click('#repeating-options summary');
     await window.click('#reminder-popups-count label:last-child');
-    await expect(window.locator('#repeating-popup-summary')).toHaveText('5 popups · 10s');
+    await expect(window.locator('#repeating-popup-summary')).toHaveText('5 popups · 3s');
     const before = electronApp.windows().length;
     await window.click('#preview-round');
     await expect.poll(() => electronApp.windows().length).toBe(before + 5);
@@ -95,7 +95,7 @@ test.describe('Repeating Reminders E2E Tests', () => {
     await expect(timerDisplay).toBeVisible();
     await window.click('#repeating-view');
     await window.click('#repeating-options summary');
-    await expect(window.getByRole('checkbox', { name: 'Close all popups together' })).toBeEnabled();
+    await expect(window.getByRole('checkbox', { name: 'Close all reminder popups together' })).toBeEnabled();
 
     const timeLeft = window.locator('#repeating-time-left');
     await expect(timeLeft).toHaveText('00:05');
@@ -131,8 +131,9 @@ test.describe('Repeating Reminders E2E Tests', () => {
   test('Close now follows the saved preference and only dismisses repeating reminders', async () => {
     await window.click('.home-btn[data-mode="repeating-reminders"]');
     await window.click('#repeating-options summary');
-    const toggle = window.getByRole('checkbox', {name: 'Close all popups together'});
-    await expect(toggle).not.toBeChecked();
+    const toggle = window.getByRole('checkbox', {name: 'Close all reminder popups together'});
+    await expect(toggle).toBeChecked();
+    await toggle.uncheck();
     const count = () => electronApp.evaluate(({BrowserWindow}) =>
       BrowserWindow.getAllWindows().filter(win => win.isRepeatingReminder).length);
     const round = n => window.evaluate(n => window.electronAPI.send('show-reminder-round', {message: 'Reminder', duration: 60000, count: n}), n);

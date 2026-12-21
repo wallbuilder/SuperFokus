@@ -262,7 +262,7 @@ if (startRepeatingBtn) {
 
 export async function initRepeating() {
     const closeAll = byId('close-all-reminders');
-    closeAll.checked = await store.get('closeAllRepeatingReminders', false);
+    closeAll.checked = await store.get('closeAllRepeatingReminders', true);
     closeAll.addEventListener('change', () => store.set('closeAllRepeatingReminders', closeAll.checked));
     saved = await store.get('repeatingPresets', {});
     updateOptions();
@@ -286,7 +286,7 @@ presets.addEventListener('change', () => {
         count.value = data.rounds || 5;
         byId(data.infinite ? 'infinite-rounds' : 'finite-rounds').checked = true;
         message.value = data.message || '';
-        delay.value = data.autoclose || 10;
+        delay.value = data.autoclose || 3;
         (popupChoices[data.popupsCount - 1] || popupChoices[0]).checked = true;
     }
     activePreset = data ? settings() : null;

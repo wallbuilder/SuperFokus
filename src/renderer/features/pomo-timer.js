@@ -240,6 +240,14 @@ ipcRenderer.on('pomo-popup-closed', () => {
     }
 });
 
+function movePhase(from, to) {
+    const phases = pomoState.pomoSequence;
+    if (pomoState.isPomoRunning || !Number.isInteger(from) || from < 0 || from >= phases.length || to < 0 || to >= phases.length || from === to) return;
+    phases.splice(to, 0, phases.splice(from, 1)[0]);
+    renderSequence();
+    sequenceListEl.children[to].querySelector('.phase-grip').focus();
+}
+
 function renderSequence() {
     if (!sequenceListEl) return;
     sequenceListEl.innerHTML = '';
@@ -258,6 +266,31 @@ function renderSequence() {
                 <button class="remove-btn" data-index="${index}" style="margin-left: 10px;">X</button>
             </div>
         `;
+        div.dataset.kind = item.type;
+        const grip = document.createElement('button');
+        grip.className = 'phase-grip';
+        grip.textContent = '⠿';
+        grip.title = 'Drag to reorder or use the up and down arrows';
+        grip.setAttribute('aria-label', 'Move phase ' + (index+1));
+        grip.draggable = true;
+        grip.onkeydown = e => {
+            if (!['ArrowUp','ArrowDown'].includes(e.key)) return;
+            e.preventDefault();
+            movePhase(index, index + (e.key === 'ArrowUp' ? -1 : 1));
+        };
+        grip.ondragstart = e => e.dataTransfer.setData('application/x-fokus-phase', String(index));
+        div.ondragover = e => {
+            if (!e.dataTransfer.types.includes('application/x-fokus-phase')) return;
+            e.preventDefault();
+            div.classList.add('drag-target');
+        };
+        div.ondragleave = () => div.classList.remove('drag-target');
+        div.ondrop = e => {
+            e.preventDefault();
+            div.classList.remove('drag-target');
+            movePhase(parseInt(e.dataTransfer.getData('application/x-fokus-phase'),10),index);
+        };
+        div.prepend(grip);
         if (sequenceListEl) sequenceListEl.appendChild(div);
     });
     checkPomoPresetDeviation();

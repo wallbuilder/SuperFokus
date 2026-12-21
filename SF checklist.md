@@ -4,7 +4,7 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
 
 ## DASHBOARD AND HEADER
 
-- [ ] Rewrite the Dashboard descriptions to explain what each mode helps you do.
+- [x] Rewrite the Dashboard descriptions to explain what each mode helps you do.
   - Repeating Reminders — Get regular nudges to stay on track.
   - Pomo Style — Build a rhythm of focused work and breaks.
   - Micro-Task Sprint — Give each task its own countdown.
@@ -12,16 +12,16 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
   - Health Mode — Get reminders to rest your eyes and check your posture.
   - Workflows — Combine multiple focus modes into one automated session.
 
-- [ ] Fade the SuperFokus header text to 40% opacity on hover in every theme.
+- [x] Fade the SuperFokus header text to 40% opacity on hover in every theme.
   Use a 200 ms transition and restore full opacity when the pointer leaves.
 
-- [ ] Add an optional date and time display in Customization, off by default.
+- [x] Add an optional date and time display in Customization, off by default.
   Place it on the right just before the theme toggle. Follow the system's
   12/24-hour format and hide the date first when space is tight.
 
 ## MODE SETUP AND LIVE SUMMARIES
 
-- [ ] Show a live summary before starting each mode, following Repeating Reminders.
+- [x] Show a live summary before starting each mode, following Repeating Reminders.
   Update it as settings change. These are examples, not fixed schedules.
   - Repeating Reminders — Every 15 minutes · 5 reminders · 1h 15m total
   - Pomo Style — 4 focus sessions · 3 breaks · 1h 55m total
@@ -30,25 +30,25 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
   - Health Mode — Eye reminders every 20 minutes · Posture checks every 30 minutes
   - Workflows — 3 modes · 2 breaks · Estimated duration of 2h 30m
 
-- [ ] Make Pomo Style blocks draggable using the same interaction as Workflows.
+- [x] Make Pomo Style blocks draggable using the same interaction as Workflows.
 
-- [ ] Simplify Health Mode setup. Explain what each reminder does and when it appears.
+- [x] Simplify Health Mode setup. Explain what each reminder does and when it appears.
 
-- [ ] Add small looping illustrations beside each Health Mode feature, with short
+- [x] Add small looping illustrations beside each Health Mode feature, with short
   captions underneath. Use still illustrations when reduced motion is enabled.
   - Eye Saver — Show someone looking away from the monitor at a distant object.
   - Posture Check — Show a side view of someone moving from slouching to sitting upright.
 
-- [ ] Rename "Total Estimated Duration" to "Estimated duration" in Workflows.
+- [x] Rename "Total Estimated Duration" to "Estimated duration" in Workflows.
 
 ## REPEATING REMINDERS
 
-- [ ] Stack "Keep reminding me" below "Remind me every" at all window widths.
+- [x] Stack "Keep reminding me" below "Remind me every" at all window widths.
 
-- [ ] Default popup close time to 3 seconds for new configurations and presets
+- [x] Default popup close time to 3 seconds for new configurations and presets
   without a saved duration. Preserve explicitly saved durations.
 
-- [ ] Add "Close all reminder popups together" to Popup settings, on by default.
+- [x] Add "Close all reminder popups together" to Popup settings, on by default.
   Save it globally, independent of presets. Make it the only editable reminder
   setting during an active session.
   - Help text — Clicking "Close now" dismisses all open repeating reminder popups.

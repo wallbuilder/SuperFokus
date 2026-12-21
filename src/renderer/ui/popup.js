@@ -38,6 +38,14 @@ function startCountdown(delaySeconds, fullscreenData) {
     }, 1000);
 }
 
+let closeLabel = 'Close now';
+ipcRenderer.on('reminder-count', async count => {
+    const grouped = await ipcRenderer.store.get('closeAllRepeatingReminders', true);
+    closeLabel = count > 1 && grouped ? 'Close all' : 'Close now';
+    const btn = document.getElementById('close-btn');
+    if (btn && !btn.disabled && btn.matches(':hover')) document.getElementById('close-btn-text').innerText = closeLabel;
+});
+
 function setCloseButtonState(closeBtn, remaining) {
     if (!closeBtn) return;
     const btnText = document.getElementById('close-btn-text');
@@ -48,7 +56,7 @@ function setCloseButtonState(closeBtn, remaining) {
     if (remaining > 1) {
         closeBtn.disabled = false;
         closeBtn.title = 'Click to close now';
-        btnText.innerText = isHovered ? 'Close now' : `Closes in (${remaining})`;
+        btnText.innerText = isHovered ? closeLabel : `Closes in (${remaining})`;
     } else if (remaining === 1) {
         closeBtn.disabled = true; // final lock at 1s
         closeBtn.title = 'Auto-closing momentarily';
@@ -190,7 +198,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (preview) return;
             if (!closeBtn.disabled) {
                 const btnText = document.getElementById('close-btn-text');
-                if (btnText) btnText.innerText = 'Close now';
+                if (btnText) btnText.innerText = closeLabel;
             }
         });
     }

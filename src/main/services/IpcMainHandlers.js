@@ -69,6 +69,7 @@ async function init() {
             validateStoreValue(key, value);
             const activeStore = store || await initStore();
             if (activeStore) activeStore.set(key, value);
+            if (key === 'closeAllRepeatingReminders') windowManager.updateReminderLabels();
         } catch (err) {
             console.error('[IpcMainHandlers] Store validation error:', err.message);
         }
@@ -161,7 +162,7 @@ async function init() {
             windowManager.closeAllPopups(reason);
         } else {
             const win = BrowserWindow.fromWebContents(event.sender);
-            if (win?.isRepeatingReminder && reason === 'manual' && store?.get('closeAllRepeatingReminders') === true) {
+            if (win?.isRepeatingReminder && reason === 'manual' && store?.get('closeAllRepeatingReminders', true) !== false) {
                 windowManager.closeRepeatingReminders();
             } else if (win && !win.isDestroyed()) {
                 win.close();

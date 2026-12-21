@@ -85,30 +85,33 @@ export async function getPresetDetails(type, presetKey) {
         if (seq) {
             details.sequence = seq;
             const totalMins = seq.reduce((acc, p) => acc + (p.unit === 'secs' ? p.duration/60 : p.duration), 0);
-            details.duration = Math.round(totalMins * 10) / 10;
+            details.duration = totalMins * (Number(customPresets[presetKey.replace('custom-preset-', '')]?.repeats) || 1);
         }
     } else if (type === 'sprint') {
         const sprintPresets = await store.get('sprintPresets', {});
         if (presetKey === 'custom') {
             details.displayName = 'Custom Sprint';
-            details.duration = timerState.sprint.sprintDurationSeconds / 60 || 15;
+            const tasks = document.getElementById('sprint-tasks').value.split('\n').filter(t=>t.trim());
+            const minutes = Number(document.getElementById('sprint-duration').value) || Number(document.getElementById('custom-sprint-duration').value) || 5;
+            details.duration = Math.max(1, tasks.length) * minutes;
         } else if (presetKey && presetKey.startsWith('custom-preset-')) {
             const key = presetKey.replace('custom-preset-', '');
             if (sprintPresets[key]) {
                 details.displayName = `Custom: ${escapeHtml(key)}`;
                 const val = sprintPresets[key].durationVal;
-                details.duration = val === 'custom' ? (sprintPresets[key].customMins || 20) : (parseInt(val, 10) || 15);
+                details.duration = val === 'custom' ? (sprintPresets[key].customMins || 20) : (parseInt(val, 10) || 5);
+                details.duration *= Math.max(1,(sprintPresets[key].tasks || '').split('\n').filter(t=>t.trim()).length);
             }
         }
     } else if (type === 'repeating') {
         const repeatingPresets = await store.get('repeatingPresets', {});
         if (presetKey === 'custom') {
             details.displayName = 'Custom Reminders';
-            const total = timerState.repeating.currentRepeatingTotalSeconds;
-            const rounds = timerState.repeating.currentRounds === Infinity ? 1 : timerState.repeating.currentRounds;
-            details.interval = { mins: Math.floor(total / 60), secs: total % 60 };
-            details.rounds = rounds;
-            details.duration = Math.round((total * rounds) / 60);
+            const mins = Number(document.getElementById('reminder-interval').value);
+            const secs = Number(document.getElementById('reminder-interval-seconds').value);
+            details.interval = {mins, secs};
+            details.rounds = 1;
+            details.duration = mins + secs/60;
         } else if (presetKey === 'concentration') {
             details.displayName = 'Concentration - 30s';
             details.interval = { mins: 0, secs: 30 };
@@ -118,7 +121,7 @@ export async function getPresetDetails(type, presetKey) {
             details.displayName = 'High-Intensity - 20s';
             details.interval = { mins: 0, secs: 20 };
             details.rounds = 1;
-            details.duration = 0.33;
+            details.duration = 20/60;
         } else if (presetKey === 'quick-work') {
             details.displayName = 'Quick Work - 1m';
             details.interval = { mins: 1, secs: 0 };
@@ -132,10 +135,10 @@ export async function getPresetDetails(type, presetKey) {
                     mins: repeatingPresets[key].intervalMins || 0, 
                     secs: repeatingPresets[key].intervalSecs || 0 
                 };
-                details.rounds = repeatingPresets[key].rounds || 1;
+                details.rounds = 1;
                 const minsTotal = details.interval.mins;
                 const secsTotal = details.interval.secs;
-                details.duration = Math.round(((minsTotal * 60 + secsTotal) * details.rounds) / 60);
+                details.duration = minsTotal + secsTotal / 60;
             }
         }
     }
@@ -167,5 +170,5 @@ export async function calculateBlockDuration(block) {
         }
     }
     
-    return Math.max(1, Math.round(baseMins * block.cycles));
+    return baseMins * block.cycles;
 }

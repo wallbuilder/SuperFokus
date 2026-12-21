@@ -223,12 +223,9 @@ export async function updateTotalDuration() {
         totalDuration += await calculateBlockDuration(block);
     }
     
-    let durationText = `${totalDuration}m`;
-    if (totalDuration >= 60) {
-        const hours = Math.floor(totalDuration / 60);
-        const mins = totalDuration % 60;
-        durationText = mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-    }
+    const seconds = Math.round(totalDuration * 60);
+    const durationText = [Math.floor(seconds/3600)+'h', Math.floor(seconds/60)%60+'m', seconds%60+'s']
+        .filter(part => !part.startsWith('0')).join(' ') || '0m';
     if (window.workflowTotalDurationEl) window.workflowTotalDurationEl.innerText = durationText;
 }
 

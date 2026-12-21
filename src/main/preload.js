@@ -38,6 +38,7 @@ const ALLOWED_SEND_CHANNELS = [
 // Whitelist of channels the renderer can LISTEN to from the main process
 const ALLOWED_ON_CHANNELS = [
     'display-message',
+    'reminder-count',
     'reminder-preview-dismissed',
     'set-theme',
     'init-timer',
