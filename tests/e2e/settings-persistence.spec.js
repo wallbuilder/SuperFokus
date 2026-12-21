@@ -43,7 +43,10 @@ test('Settings Persistence Across Application Restarts', async () => {
     // 9. Add a custom repeating reminder preset
     await window.fill('#reminder-interval', '10');
     await window.fill('#reminder-rounds', '7');
-    await window.selectOption('#reminder-popups-count', '5');
+    await window.click('label:has(#infinite-rounds)');
+    await window.click('#repeating-options summary');
+    await window.fill('#reminder-autoclose', '7');
+    await window.click('#reminder-popups-count label:last-child');
     
     await window.click('#save-repeating-preset-btn');
     await window.fill('#repeating-preset-name-input', 'E2ETestPreset');
@@ -89,8 +92,10 @@ test('Settings Persistence Across Application Restarts', async () => {
     const selectPreset = window2.locator('#repeating-presets');
     await selectPreset.selectOption('custom-preset-E2ETestPreset');
     await expect(window2.locator('#reminder-interval')).toHaveValue('10');
+    await expect(window2.locator('#infinite-rounds')).toBeChecked();
+    await expect(window2.locator('#reminder-autoclose')).toHaveValue('7');
     await expect(window2.locator('#reminder-rounds')).toHaveValue('7');
-    await expect(window2.locator('#reminder-popups-count')).toHaveValue('5');
+    await expect(window2.locator('#reminder-popups-count input[value="5"]')).toBeChecked();
     
     // 13. Clean up the settings
     // - Delete custom preset (the dialog event handler registered above will auto-confirm)

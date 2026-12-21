@@ -14,22 +14,45 @@ test.describe('Repeating Reminders E2E Tests', () => {
     await electronApp.close();
   });
 
-  test('Repeating Reminders supports up to 5 popups dropdown option', async () => {
-    // Open the Repeating Reminders config screen
+  test('Preview shows the selected popup count without starting a timer', async () => {
     await window.click('.home-btn[data-mode="repeating-reminders"]');
+    await window.click('#repeating-options summary');
+    await window.click('#reminder-popups-count label:last-child');
+    await expect(window.locator('#repeating-popup-summary')).toHaveText('5 popups · 10s');
+    const before = electronApp.windows().length;
+    await window.click('#repeating-preview');
+    await expect.poll(() => electronApp.windows().length).toBe(before + 5);
+    await expect(window.locator('#repeating-timer-display')).toBeHidden();
+  });
 
-    // Check that the dropdown for popups count exists
-    const selectLocator = window.locator('#reminder-popups-count');
-    await expect(selectLocator).toBeVisible();
-
-    // Verify option '5' is available
-    const option5 = selectLocator.locator('option[value="5"]');
-    await expect(option5).toHaveText('5');
-
-    // Select option '5'
-    await selectLocator.selectOption('5');
-    const selectedValue = await selectLocator.inputValue();
-    expect(selectedValue).toBe('5');
+  test('Schedule, running controls and selected choices work across themes', async () => {
+    await window.click('.home-btn[data-mode="repeating-reminders"]');
+    for (const theme of ['light','dark','cyber-green','cyber-white','cyber-lightblue','cyber-blue']) {
+      await window.evaluate(theme => document.getElementById('theme-radio-' + theme).click(), theme);
+      if (theme !== 'light') await expect(window.locator('body')).toHaveClass(new RegExp(theme + '-mode'));
+      await window.click('#repeating-shortcuts [data-seconds="900"]');
+      await window.click('label:has(#finite-rounds)');
+      await window.fill('#reminder-rounds', '5');
+      await expect(window.locator('#rr-description')).toContainText('1 hour 15 minutes total');
+      await window.fill('#reminder-interval', '0');
+      await expect(window.locator('#start-repeating-btn')).toBeDisabled();
+      await window.fill('#reminder-interval-seconds', '30');
+      await expect(window.locator('[data-seconds="30"]')).toHaveAttribute('aria-pressed', 'true');
+      await window.click('label:has(#infinite-rounds)');
+      await expect(window.locator('#rounds-container')).toBeHidden();
+      await expect(window.locator('#rr-schedule')).toHaveText('Every 30 seconds · Until stopped');
+      expect(await window.locator('#repeating-setup').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await window.click('#start-repeating-btn');
+      await expect(window.locator('#repeating-setup')).toBeHidden();
+      await window.click('#pause-repeating-btn');
+      await expect(window.locator('#pause-repeating-btn')).toHaveText('Resume');
+      await window.click('#repeating-view');
+      await expect(window.locator('#reminder-message')).toBeDisabled();
+      await window.click('#pause-repeating-btn');
+      await expect(window.locator('#pause-repeating-btn')).toHaveText('Pause');
+      await window.click('#start-repeating-btn');
+      await expect(window.locator('#reminder-message')).toBeEnabled();
+    }
   });
 
   test('Repeating Reminders starts successfully and displays countdown', async () => {
