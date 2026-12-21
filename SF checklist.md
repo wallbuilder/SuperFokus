@@ -90,11 +90,11 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
 
 ## THEMES AND TRANSITIONS
 
-- [ ] Darken Dark Mode while keeping its navy palette.
+- [x] Darken Dark Mode while keeping its navy palette.
   Background #0D111B · Container #141A28 · Inputs #1C2538
   Borders #303B50 · Primary text #F1F5F9 · Secondary text #A8B3C7
 
-- [ ] Add Ice and Minimalist themes.
+- [x] Add Ice and Minimalist themes.
   - Ice — Available year-round. Use frosted surfaces, soft blue shadows and
   gentle blue gradients. Background #EAF6FC · Cards #F8FDFF · Primary text
   #173B52 · Accent #087DA8 · Borders #BADCEB
@@ -102,7 +102,7 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
   Background #F7F7F7 · Cards #FFFFFF · Primary text #242424
   Accent #404040 · Borders #E2E2E2
 
-- [ ] Add theme transition choices. Offer Slide from left, Slide from right,
+- [x] Add theme transition choices. Offer Slide from left, Slide from right,
   Fade and No transition. Keep the existing transition as the default.
   Aim for 400 ms for animated transitions and honor system reduced motion.
 
@@ -113,10 +113,10 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
 
 ## CUSTOMIZATION CONTROLS
 
-- [ ] Outline the Customization modal and logical groups with subtle 1px
+- [x] Outline the Customization modal and logical groups with subtle 1px
   theme-aware borders. Keep stronger Cyber outlines. Avoid boxing every setting.
 
-- [ ] Highlight tabs on hover while keeping text fully opaque. Make the selected
+- [x] Highlight tabs on hover while keeping text fully opaque. Make the selected
   tab visually distinct from a hovered tab.
   - Light — Soft purple tint
   - Dark — Soft accent glow
@@ -124,7 +124,7 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
   - Ice — Soft blue highlight
   - Minimalist — Light grey highlight
 
-- [ ] Put "Save" on the left (35%) and "Save and Close" on the right (65%) in
+- [x] Put "Save" on the left (35%) and "Save and Close" on the right (65%) in
   Theme settings. Make "Save and Close" the primary action.
   Save applies changes and leaves the modal open. Save and Close applies
   changes and returns to the previous screen. The X discards unsaved previews.

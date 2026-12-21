@@ -27,7 +27,7 @@ test.describe('Repeating Reminders E2E Tests', () => {
 
   test('Schedule, running controls and selected choices work across themes', async () => {
     await window.click('.home-btn[data-mode="repeating-reminders"]');
-    for (const theme of ['light','dark','cyber-green','cyber-white','cyber-lightblue','cyber-blue']) {
+    for (const theme of ['light','dark','ice','minimalist','cyber-green','cyber-white','cyber-lightblue','cyber-blue']) {
       await window.evaluate(theme => document.getElementById('theme-radio-' + theme).click(), theme);
       if (theme !== 'light') await expect(window.locator('body')).toHaveClass(new RegExp(theme + '-mode'));
       const dropdown = window.locator('#repeating-presets');

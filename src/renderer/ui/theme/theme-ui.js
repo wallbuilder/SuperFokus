@@ -1,273 +1,86 @@
 import { store } from '../../utils/storage.js';
-import { 
-    currentThemeMode,
-    setCurrentThemeMode,
-    showHeaderDarkModeToggle,
-    setShowHeaderDarkModeToggle,
-    getNextThemeMode,
-    applyTheme, 
-    applyHeaderToggleVisibility, 
-    setThemeMode,
-    updateHeaderToggleButtonText,
-    customToggleState1,
-    customToggleState2,
-    setCustomToggleState1,
-    setCustomToggleState2
-} from './theme-engine.js';
+import * as engine from './theme-engine.js';
+import { modeNames } from './theme-config.js';
 
-let pendingThemeMode = 'light';
-let pendingShowHeaderToggle = true;
-let pendingCustomToggleState1 = 'light';
-let pendingCustomToggleState2 = 'dark';
-let hasPendingChanges = false;
-let savedThemeMode = 'light';
+const el = id => document.getElementById(id);
+const choice = mode => el('theme-radio-' + mode);
 
 export async function initTheme() {
-    try {
-        const mode = await store.get('themeMode', 'light');
-        savedThemeMode = mode;
-        
-        if (!document.getElementById('modal-theme-style')) {
-            const style = document.createElement('style');
-            style.id = 'modal-theme-style';
-            style.textContent = `
-                .modal-overlay > div, .modal-container {
-                    background-color: var(--bg-grad-1) !important;
-                }
-                .modal-content {
-                    background-color: var(--container-bg) !important;
-                }
-                .bubble, .white-bubble, .modal-bubble, input[type="radio"], input[type="checkbox"], select {
-                    background-color: var(--container-bg) !important;
-                    color: var(--text-color) !important;
-                }
-            `;
-            document.head.appendChild(style);
+    const modal = el('modal-customization');
+    const first = el('custom-toggle-state-1');
+    const second = el('custom-toggle-state-2');
+    const visible = el('toggle-header-dark-mode-switch');
+    const transition = el('theme-transition');
+    const defaults = { themeMode:'light', customToggleState1:'light', customToggleState2:'dark',
+        showHeaderDarkModeToggle:true, themeTransition:'fade' };
+    const saved = { ...defaults };
+    await Promise.all(Object.keys(saved).map(async key => {
+        saved[key] = await store.get(key, defaults[key]);
+    }));
+    let active;
+    function preview(mode, animate = true) {
+        const root = document.documentElement;
+        active?.skipTransition();
+        active = null;
+        root.dataset.motion = transition.value;
+        const apply = () => {
+            root.classList.add('applying-theme');
+            engine.setCurrentThemeMode(mode);
+            engine.applyTheme();
+            void document.body.offsetWidth;
+            root.classList.remove('applying-theme');
+        };
+        if (!animate || mode === engine.currentThemeMode || transition.value === 'none' ||
+            matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition) {
+            apply();
+            return;
         }
-
-        setCurrentThemeMode(mode);
-        pendingThemeMode = mode;
-        const showToggle = await store.get('showHeaderDarkModeToggle', true);
-        setShowHeaderDarkModeToggle(showToggle);
-        pendingShowHeaderToggle = showToggle;
-
-        const ts1 = await store.get('customToggleState1', 'light');
-        const ts2 = await store.get('customToggleState2', 'dark');
-        setCustomToggleState1(ts1);
-        setCustomToggleState2(ts2);
-        pendingCustomToggleState1 = ts1;
-        pendingCustomToggleState2 = ts2;
-
-        const sel1 = document.getElementById('custom-toggle-state-1');
-        if (sel1) sel1.value = ts1;
-        const sel2 = document.getElementById('custom-toggle-state-2');
-        if (sel2) sel2.value = ts2;
-
-        const themeRadioLight = document.getElementById('theme-radio-light');
-        const themeRadioDark = document.getElementById('theme-radio-dark');
-        const themeRadioCyberGreen = document.getElementById('theme-radio-cyber-green');
-        const themeRadioCyberWhite = document.getElementById('theme-radio-cyber-white');
-        const themeRadioCyberLightblue = document.getElementById('theme-radio-cyber-lightblue');
-        const themeRadioCyberBlue = document.getElementById('theme-radio-cyber-blue');
-
-        if (themeRadioLight && mode === 'light') themeRadioLight.checked = true;
-        if (themeRadioDark && mode === 'dark') themeRadioDark.checked = true;
-        if (themeRadioCyberGreen && mode === 'cyber-green') themeRadioCyberGreen.checked = true;
-        if (themeRadioCyberWhite && mode === 'cyber-white') themeRadioCyberWhite.checked = true;
-        if (themeRadioCyberLightblue && mode === 'cyber-lightblue') themeRadioCyberLightblue.checked = true;
-        if (themeRadioCyberBlue && mode === 'cyber-blue') themeRadioCyberBlue.checked = true;
-
-        const toggleHeaderDarkModeSwitch = document.getElementById('toggle-header-dark-mode-switch');
-        if (toggleHeaderDarkModeSwitch) toggleHeaderDarkModeSwitch.checked = showToggle;
-        
-        setupListeners();
-        applyTheme();
-        applyHeaderToggleVisibility();
-    } catch (error) {
-        console.error('Error initializing theme:', error);
-        applyTheme();
-        applyHeaderToggleVisibility();
+        const next = document.startViewTransition(() => { if (active === next) apply(); });
+        active = next;
+        next.finished.finally(() => { if (active === next) active = null; });
     }
-}
-
-function revertPendingChanges() {
-    pendingThemeMode = savedThemeMode;
-    pendingShowHeaderToggle = showHeaderDarkModeToggle;
-    pendingCustomToggleState1 = customToggleState1;
-    pendingCustomToggleState2 = customToggleState2;
-    hasPendingChanges = false;
-
-    setCurrentThemeMode(savedThemeMode);
-    applyTheme();
-
-    const themeRadioLight = document.getElementById('theme-radio-light');
-    const themeRadioDark = document.getElementById('theme-radio-dark');
-    const themeRadioCyberGreen = document.getElementById('theme-radio-cyber-green');
-    const themeRadioCyberWhite = document.getElementById('theme-radio-cyber-white');
-    const themeRadioCyberLightblue = document.getElementById('theme-radio-cyber-lightblue');
-    const themeRadioCyberBlue = document.getElementById('theme-radio-cyber-blue');
-    
-    if (themeRadioLight) themeRadioLight.checked = (pendingThemeMode === 'light');
-    if (themeRadioDark) themeRadioDark.checked = (pendingThemeMode === 'dark');
-    if (themeRadioCyberGreen) themeRadioCyberGreen.checked = (pendingThemeMode === 'cyber-green');
-    if (themeRadioCyberWhite) themeRadioCyberWhite.checked = (pendingThemeMode === 'cyber-white');
-    if (themeRadioCyberLightblue) themeRadioCyberLightblue.checked = (pendingThemeMode === 'cyber-lightblue');
-    if (themeRadioCyberBlue) themeRadioCyberBlue.checked = (pendingThemeMode === 'cyber-blue');
-
-    const toggleHeaderDarkModeSwitch = document.getElementById('toggle-header-dark-mode-switch');
-    if (toggleHeaderDarkModeSwitch) toggleHeaderDarkModeSwitch.checked = pendingShowHeaderToggle;
-
-    const sel1 = document.getElementById('custom-toggle-state-1');
-    if (sel1) sel1.value = pendingCustomToggleState1;
-    const sel2 = document.getElementById('custom-toggle-state-2');
-    if (sel2) sel2.value = pendingCustomToggleState2;
-}
-
-function previewTheme(mode) {
-    setCurrentThemeMode(mode);
-    applyTheme();
-}
-
-function setupListeners() {
-    const themeToggleBtn = document.getElementById('theme-toggle');
-    if (themeToggleBtn) {
-        themeToggleBtn.addEventListener('click', () => {
-            const next = getNextThemeMode();
-            setThemeMode(next);
-            savedThemeMode = next;
-            pendingThemeMode = next;
-            
-            // visually update the radio buttons in the background if they exist
-            const rL = document.getElementById('theme-radio-light');
-            if (rL) rL.checked = (next === 'light');
-            const rD = document.getElementById('theme-radio-dark');
-            if (rD) rD.checked = (next === 'dark');
-            const rCG = document.getElementById('theme-radio-cyber-green');
-            if (rCG) rCG.checked = (next === 'cyber-green');
-            const rCW = document.getElementById('theme-radio-cyber-white');
-            if (rCW) rCW.checked = (next === 'cyber-white');
-            const rCL = document.getElementById('theme-radio-cyber-lightblue');
-            if (rCL) rCL.checked = (next === 'cyber-lightblue');
-            const rCB = document.getElementById('theme-radio-cyber-blue');
-            if (rCB) rCB.checked = (next === 'cyber-blue');
-        });
+    function restore(animate = true) {
+        first.value = saved.customToggleState1;
+        second.value = saved.customToggleState2;
+        visible.checked = saved.showHeaderDarkModeToggle;
+        transition.value = saved.themeTransition;
+        engine.setCustomToggleState1(first.value);
+        engine.setCustomToggleState2(second.value);
+        engine.setShowHeaderDarkModeToggle(visible.checked);
+        engine.applyHeaderToggleVisibility();
+        (choice(saved.themeMode) || choice('light')).checked = true;
+        preview(choice(saved.themeMode) ? saved.themeMode : 'light', animate);
     }
-
-    const themeRadioLight = document.getElementById('theme-radio-light');
-    const themeRadioDark = document.getElementById('theme-radio-dark');
-    const themeRadioCyberGreen = document.getElementById('theme-radio-cyber-green');
-    const themeRadioCyberWhite = document.getElementById('theme-radio-cyber-white');
-    const themeRadioCyberLightblue = document.getElementById('theme-radio-cyber-lightblue');
-    const themeRadioCyberBlue = document.getElementById('theme-radio-cyber-blue');
-
-    const markPending = () => { hasPendingChanges = true; };
-
-    if (themeRadioLight) themeRadioLight.addEventListener('change', () => { pendingThemeMode = 'light'; previewTheme('light'); markPending(); });
-    if (themeRadioDark) themeRadioDark.addEventListener('change', () => { pendingThemeMode = 'dark'; previewTheme('dark'); markPending(); });
-    if (themeRadioCyberGreen) themeRadioCyberGreen.addEventListener('change', () => { pendingThemeMode = 'cyber-green'; previewTheme('cyber-green'); markPending(); });
-    if (themeRadioCyberWhite) themeRadioCyberWhite.addEventListener('change', () => { pendingThemeMode = 'cyber-white'; previewTheme('cyber-white'); markPending(); });
-    if (themeRadioCyberLightblue) themeRadioCyberLightblue.addEventListener('change', () => { pendingThemeMode = 'cyber-lightblue'; previewTheme('cyber-lightblue'); markPending(); });
-    if (themeRadioCyberBlue) themeRadioCyberBlue.addEventListener('change', () => { pendingThemeMode = 'cyber-blue'; previewTheme('cyber-blue'); markPending(); });
-
-    const toggleHeaderDarkModeSwitch = document.getElementById('toggle-header-dark-mode-switch');
-    if (toggleHeaderDarkModeSwitch) {
-        toggleHeaderDarkModeSwitch.addEventListener('change', (e) => {
-            pendingShowHeaderToggle = e.target.checked;
-            markPending();
-        });
+    restore(false);
+    for (const mode of Object.keys(modeNames)) {
+        choice(mode).onchange = () => preview(mode);
     }
-
-    const sel1 = document.getElementById('custom-toggle-state-1');
-    if (sel1) sel1.addEventListener('change', (e) => { pendingCustomToggleState1 = e.target.value; markPending(); });
-    const sel2 = document.getElementById('custom-toggle-state-2');
-    if (sel2) sel2.addEventListener('change', (e) => { pendingCustomToggleState2 = e.target.value; markPending(); });
-
-    const saveThemeSettingsBtn = document.getElementById('save-theme-settings-btn');
-    
-    const performSave = () => {
-        setShowHeaderDarkModeToggle(pendingShowHeaderToggle);
-        
-        try {
-            store.set('showHeaderDarkModeToggle', pendingShowHeaderToggle);
-
-            setCustomToggleState1(pendingCustomToggleState1);
-            setCustomToggleState2(pendingCustomToggleState2);
-            store.set('customToggleState1', pendingCustomToggleState1);
-            store.set('customToggleState2', pendingCustomToggleState2);
-            
-            savedThemeMode = pendingThemeMode;
-            setThemeMode(pendingThemeMode);
-            applyHeaderToggleVisibility();
-            hasPendingChanges = false;
-
-            if (saveThemeSettingsBtn) {
-                const oldText = saveThemeSettingsBtn.innerText;
-                saveThemeSettingsBtn.innerText = 'Saved!';
-                setTimeout(() => { saveThemeSettingsBtn.innerText = oldText; }, 1500);
-            }
-        } catch (error) {
-            console.error('Error saving theme settings:', error);
-            alert('Failed to save theme settings.');
-        }
+    visible.onchange = () => {
+        engine.setShowHeaderDarkModeToggle(visible.checked);
+        engine.applyHeaderToggleVisibility();
     };
-
-    if (saveThemeSettingsBtn) {
-        saveThemeSettingsBtn.addEventListener('click', performSave);
-    }
-
-    // Unsaved Changes Modal Setup
-    let unsavedModal = document.getElementById('unsaved-changes-modal');
-    if (!unsavedModal) {
-        unsavedModal = document.createElement('div');
-        unsavedModal.id = 'unsaved-changes-modal';
-        unsavedModal.className = 'modal-overlay';
-        unsavedModal.style.zIndex = '9999';
-        unsavedModal.innerHTML = `
-            <div class="modal-content" style="max-width: 400px; text-align: center;">
-                <h3 style="margin-top: 0;">Unsaved Changes</h3>
-                <p style="color: var(--timer-subtext); margin-bottom: 20px;">Are you sure you want to discard your changes?</p>
-                <div style="display: flex; gap: 15px; justify-content: center;">
-                    <button class="action-btn" id="unsaved-discard-btn" style="background: #e74c3c; width: auto; padding: 0.6rem 1.2rem;">Discard Changes</button>
-                    <button class="action-btn" id="unsaved-save-btn" style="background: #27ae60; width: auto; padding: 0.6rem 1.2rem;">Save Changes</button>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(unsavedModal);
-    }
-
-    const customizationModal = document.getElementById('modal-customization');
-    const showUnsavedChangesModal = () => {
-        unsavedModal.classList.add('active');
+    el('theme-toggle').onclick = () => {
+        saved.themeMode = saved.themeMode === saved.customToggleState1 ? saved.customToggleState2 : saved.customToggleState1;
+        store.set('themeMode', saved.themeMode);
+        restore();
     };
-
-    document.getElementById('unsaved-discard-btn').addEventListener('click', () => {
-        unsavedModal.classList.remove('active');
-        revertPendingChanges();
-        if (customizationModal) customizationModal.classList.remove('active');
-    });
-
-    document.getElementById('unsaved-save-btn').addEventListener('click', () => {
-        unsavedModal.classList.remove('active');
-        performSave();
-        if (customizationModal) customizationModal.classList.remove('active');
-    });
-
-    if (customizationModal) {
-        const closeBtn = customizationModal.querySelector('.modal-close');
-        if (closeBtn) {
-            closeBtn.addEventListener('click', (e) => {
-                if (hasPendingChanges) {
-                    e.stopImmediatePropagation();
-                    showUnsavedChangesModal();
-                }
-            }, { capture: true });
-        }
-
-        customizationModal.addEventListener('click', (e) => {
-            if (e.target === customizationModal && hasPendingChanges) {
-                e.stopImmediatePropagation();
-                showUnsavedChangesModal();
-            }
-        }, { capture: true });
+    function save() {
+        Object.assign(saved, {
+            themeMode: modal.querySelector('[name=theme-selection]:checked').value,
+            customToggleState1:first.value, customToggleState2:second.value,
+            showHeaderDarkModeToggle:visible.checked, themeTransition:transition.value
+        });
+        for (const [key, value] of Object.entries(saved)) store.set(key, value);
+        restore(false);
+        el('theme-saved').textContent = 'Saved';
     }
+    modal.onchange = () => { el('theme-saved').textContent = ''; };
+    el('save-theme-settings-btn').onclick = save;
+    el('theme-close').onclick = () => { save(); modal.querySelector('.modal-close').click(); };
+    new MutationObserver(() => {
+        if (!modal.classList.contains('active')) {
+            el('theme-saved').textContent = '';
+            restore();
+        }
+    }).observe(modal, {attributes:true,attributeFilter:['class']});
 }
