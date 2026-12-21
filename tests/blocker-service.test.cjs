@@ -13,3 +13,16 @@ for (const mode of ['allow','block']) {
         assert.equal(check('other.test','/news'), !yes);
     });
 }
+
+const { updateHosts } = require('../src/main/fokus-sb-helper');
+test('replace and clear only managed blocks in a Windows hosts fixture', () => {
+    const original = '# Existing comment  \r\n\r\n127.0.0.1 intranet\r\n';
+    const extra = '# Added afterwards\r\n';
+    const first = updateHosts(original, ['one.test']);
+    assert.ok(first.includes('127.0.0.1 one.test'));
+    const second = updateHosts(first + extra, ['two.test']);
+    assert.ok(!second.includes('one.test'));
+    assert.equal(updateHosts(second, []), original + extra);
+    assert.equal(updateHosts(original, []), original);
+    assert.throws(() => updateHosts(first.split('# --- SuperFokus Block End')[0], []), /Missing/);
+});

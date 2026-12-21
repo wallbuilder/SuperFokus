@@ -1,3 +1,4 @@
+const windowsProxy = require('./windows-proxy');
 const permits = require('./proxy-rules');
 const { ipcMain, app } = require('electron');
 const path = require('path');
@@ -5,7 +6,7 @@ const fs = require('fs');
 const http = require('http');
 const net = require('net');
 const sudo = require('@vscode/sudo-prompt');
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 const windowManager = require('./WindowManager');
 const { normalizeHost } = require('../../utils/url-utils');
 
@@ -60,6 +61,7 @@ function getHostsFilePath() {
 }
 
 function hasActiveHostsBlocks() {
+    if (testMode) return false;
     try {
         const hostsPath = getHostsFilePath();
         if (!fs.existsSync(hostsPath)) return false;
@@ -134,8 +136,8 @@ function runElevated(command, commandArgs, callback) {
 
 function refreshWindowsProxy() {
     if (process.platform === 'win32') {
-        const psScript = `Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class WinInet { [DllImport("wininet.dll", SetLastError = true)] public static extern bool InternetSetOption(IntPtr hInternet, int dwOption, IntPtr lpBuffer, int dwBufferLength); }'; [WinInet]::InternetSetOption([IntPtr]::Zero, 39, [IntPtr]::Zero, 0); [WinInet]::InternetSetOption([IntPtr]::Zero, 37, [IntPtr]::Zero, 0);`;
-        exec(`powershell -WindowStyle Hidden -Command "${psScript}"`, (err) => {
+        const psScript = `Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class WinInet { [DllImport("wininet.dll", SetLastError = true)] public static extern bool InternetSetOption(IntPtr hInternet, int dwOption, IntPtr lpBuffer, int dwBufferLength); }'; [WinInet]::InternetSetOption([IntPtr]::Zero, 39, [IntPtr]::Zero, 0); [WinInet]::InternetSetOption([IntPtr]::Zero, 37, [IntPtr]::Zero, 0);`;
+        execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], { windowsHide: true }, (err) => {
             if (err) console.error('[Proxy] Failed to refresh Windows proxy:', err);
         });
     }
@@ -145,6 +147,7 @@ function closeExistingProxy() {
     return new Promise((resolve) => {
         if (!proxyServer) return resolve();
         const oldServer = proxyServer;
+        oldServer.disconnectClients();
         proxyServer = null;
         try {
             oldServer.close(() => resolve());
@@ -191,12 +194,23 @@ function startProxy(targetHosts, targetUrls, mode) {
             proxyReq.on('error', () => { res.writeHead(502); res.end(); });
             req.pipe(proxyReq);
         });
+        const clients = new Set();
+        server.on('connection', socket => {
+            clients.add(socket);
+            socket.once('close', () => clients.delete(socket));
+        });
+        server.disconnectClients = () => { for (const socket of clients) socket.destroy(); };
         server.on('error', (err) => {
-            if (server === proxyServer) { proxyServer = null; reportBlockerStatus('Failed', err.message); }
+            if (server === proxyServer) {
+                proxyServer = null;
+                stopProxy();
+                reportBlockerStatus('Failed', err.message);
+            }
         });
         server.on('connect', (req, clientSocket, head) => {
             const host = req.url.split(':')[0].toLowerCase();
-            const port = req.url.split(':')[1] || 443;
+            const port = Number(req.url.split(':')[1] || 443);
+            if (!host || !Number.isInteger(port) || port < 1 || port > 65535) return clientSocket.end();
             
             const allowConnection = permits(mode, targetHosts, parsedUrls, host);
             if (allowConnection) {
@@ -219,36 +233,35 @@ function startProxy(targetHosts, targetUrls, mode) {
         proxyServer = server;
         server.listen(8080, '127.0.0.1', () => {
             if (process.platform !== 'win32') return ready();
-            if (process.platform === 'win32') {
-                exec('reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyEnable /t REG_DWORD /d 1 /f', (err1) => {
-                    if (err1) {
-                        reportBlockerStatus('Failed', err1.message);
-                        return;
-                    }
-                    exec('reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyServer /t REG_SZ /d 127.0.0.1:8080 /f', (err2) => {
-                        if (!err2) {
-                            refreshWindowsProxy();
-                            ready();
-                        } else {
-                            reportBlockerStatus('Failed', err2.message);
-                        }
-                    });
-                });
+            try {
+                if (!store) throw Error('Cannot save proxy recovery information.');
+                windowsProxy(store).enable();
+                refreshWindowsProxy();
+                ready();
+            } catch (error) {
+                server.close();
+                proxyServer = null;
+                reportBlockerStatus('Failed', error.message);
             }
         });
     });
 }
 
 function stopProxy() {
-    if (proxyServer) {
-        proxyServer.close();
-        proxyServer = null;
-        if (process.platform === 'win32') {
-            exec('reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyEnable /t REG_DWORD /d 0 /f', (err) => {
-                if (!err) refreshWindowsProxy();
-            });
+    if (!testMode && store && process.platform === 'win32') {
+        try {
+            if (windowsProxy(store).restore()) refreshWindowsProxy();
+        } catch (error) {
+            reportBlockerStatus('Failed', 'Check Windows proxy settings. ' + error.message);
+            return false;
         }
     }
+    if (proxyServer) {
+        proxyServer.disconnectClients();
+        proxyServer.close();
+        proxyServer = null;
+    }
+    return true;
 }
 
 function setMacProxy(enable, callback) {
@@ -376,6 +389,7 @@ async function init() {
 
     const activeStore = await ensureStore();
     if (activeStore) {
+        if (!stopProxy()) return;
         const saved = activeStore.get('blocker-rules');
         if (saved && typeof saved === 'object') {
             blockerRules = sanitizeRules(saved);
@@ -385,6 +399,7 @@ async function init() {
     // Handle startup state & cleanup without unnecessary UAC prompts or race conditions
     if (blockerRules.active && blockerRules.alwaysRun && (blockerRules.domains.length > 0 || blockerRules.urls.length > 0)) {
         console.log('[BlockerService] Applying always-run rules on startup');
+        pendingRules = blockerRules;
         updateRules(blockerRules);
     } else {
         // Ensure active state is reset to false on fresh start when alwaysRun is not enabled
@@ -397,7 +412,8 @@ async function init() {
             console.log('[BlockerService] Startup cleanup: removing leftover hosts file blocks');
             runElevated('clear', [], (error) => {
                 if (error) {
-                    console.error('[BlockerService] Startup clear failed:', error.message);
+                    blocksApplied = true;
+                    reportBlockerStatus('Failed', error.message);
                 } else {
                     blocksApplied = false;
                 }
@@ -424,6 +440,17 @@ function updateRules(rules) {
         });
     }
 
+    if (rules.active && !allHosts.size && !allUrls.size) {
+        return reportBlockerStatus('Failed', 'Add a valid website or page before applying.');
+    }
+    if (!testMode && process.platform === 'win32' && rules.active && (rules.mode === 'allow' || allUrls.size)) {
+        try {
+            if (!store) throw Error('Cannot save proxy recovery information.');
+            windowsProxy(store).check();
+        } catch (error) {
+            return reportBlockerStatus('Failed', error.message);
+        }
+    }
     // Electron internal Request interception
     const { session } = require('electron');
     if (session && session.defaultSession) {
@@ -487,7 +514,7 @@ function updateRules(rules) {
                     if (allUrls.size > 0) {
                         startProxy(allHosts, allUrls, 'block');
                     } else {
-                        stopProxy();
+                        if (!stopProxy()) return;
                         setMacProxy(false, () => {
                             reportBlockerStatus('On', 'Domains blocked successfully');
                         });
@@ -499,7 +526,7 @@ function updateRules(rules) {
                 reportBlockerStatus('Failed', 'Failed to prepare domain list.');
             });
     } else {
-        stopProxy();
+        if (!stopProxy()) return;
         setMacProxy(false, () => {
             if (blocksApplied || hasActiveHostsBlocks()) {
                 runElevated('clear', [], (error) => {
@@ -515,11 +542,7 @@ function updateRules(rules) {
 }
 
 function cleanup(callback) {
-    if (blockerRules.active && blockerRules.alwaysRun) {
-        if (callback) callback();
-        return false;
-    }
-    if (blockerRules.active) {
+    if (blockerRules.active && !blockerRules.alwaysRun) {
         blockerRules.active = false;
         if (store) {
             try { store.set('blocker-rules', blockerRules); } catch (e) {}

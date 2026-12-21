@@ -26,7 +26,7 @@ async function initStore() {
 }
 
 const MAX_STORE_VALUE_SIZE = 1024 * 1024; // 1MB limit
-const FORBIDDEN_STORE_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
+const FORBIDDEN_STORE_KEYS = new Set(['superFokusProxyBackup', '__proto__', 'prototype', 'constructor']);
 const ALLOWED_AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.webm']);
 const MAX_AUDIO_FILE_SIZE = 15 * 1024 * 1024; // 15MB limit
 
@@ -34,7 +34,7 @@ function validateStoreKey(key) {
     if (!key || typeof key !== 'string' || key.length > 128) {
         throw new Error('Store key must be a non-empty string (<= 128 chars)');
     }
-    if (FORBIDDEN_STORE_KEYS.has(key)) {
+    if (key.split(".").some(part => FORBIDDEN_STORE_KEYS.has(part))) {
         throw new Error('Forbidden store key');
     }
     return true;

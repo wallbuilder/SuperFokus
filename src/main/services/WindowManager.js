@@ -44,12 +44,9 @@ class WindowManager {
             const parsed = new URL(event.senderFrame.url);
             if (parsed.protocol !== 'file:') return false;
             const resolvedPath = path.resolve(fileURLToPath(parsed));
-            const normalizedRoot = APP_ROOT.endsWith(path.sep) ? APP_ROOT : APP_ROOT + path.sep;
-            const isCaseInsensitive = process.platform === 'win32' || process.platform === 'darwin';
-            if (isCaseInsensitive) {
-                return resolvedPath.toLowerCase().startsWith(normalizedRoot.toLowerCase());
-            }
-            return resolvedPath.startsWith(normalizedRoot);
+            const page = path.relative(APP_ROOT, resolvedPath).split(path.sep).join('/');
+            return ['index.html', 'src/renderer/ui/popup.html', 'src/renderer/ui/timer-window.html',
+                'src/renderer/ui/fullscreen-popup.html'].includes(page);
         } catch (e) {
             return false;
         }

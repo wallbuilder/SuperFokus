@@ -138,8 +138,22 @@ test.describe('Repeating Reminders E2E Tests', () => {
       BrowserWindow.getAllWindows().filter(win => win.isRepeatingReminder).length);
     const round = n => window.evaluate(n => window.electronAPI.send('show-reminder-round', {message: 'Reminder', duration: 60000, count: n}), n);
     const closeOne = async () => {
-      const popup = electronApp.windows().find(page => page.url().endsWith('/popup.html'));
-      await popup.locator('#close-btn').click();
+      // A preview uses the same HTML as a live reminder. Identify the actual owner.
+      let live;
+      await expect.poll(async () => {
+        for (const popup of electronApp.windows()) {
+          if (!popup.url().endsWith('/popup.html') || popup.isClosed()) continue;
+          const handle = await electronApp.browserWindow(popup);
+          const reminder = await handle.evaluate(win => Boolean(win.isRepeatingReminder) && win.isVisible());
+          await handle.dispose();
+          if (reminder) {
+            live = popup;
+            return true;
+          }
+        }
+        return false;
+      }).toBe(true);
+      await live.locator('#close-btn').click();
     };
     await round(3);
     await expect.poll(count).toBe(3);
@@ -151,6 +165,9 @@ test.describe('Repeating Reminders E2E Tests', () => {
     await window.click('#repeating-options summary');
     await expect(toggle).toBeChecked();
     await window.evaluate(() => window.electronAPI.send('preview-reminder', {count:1, placement:'fixed', message:'Preview'}));
+    const previewExists = () => electronApp.evaluate(({BrowserWindow}) =>
+      BrowserWindow.getAllWindows().some(win => win.getTitle() === 'Reminder preview'));
+    await expect.poll(previewExists).toBe(true);
     await round(5);
     await closeOne();
     await expect.poll(count).toBe(0);

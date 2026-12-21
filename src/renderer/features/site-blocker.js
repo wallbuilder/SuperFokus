@@ -27,7 +27,9 @@ function status(text, state) {
 function normalize(input, page) {
     if (!input || input.length > 2048 || /\s/.test(input)) throw Error('Enter a valid website.');
     const url = new URL(/^https?:\/\//i.test(input) ? input : 'https://' + input);
-    if (!url.hostname.includes('.') || url.username || url.password || !/^https?:$/.test(url.protocol) ||
+    if (url.hostname.length > 253 || url.hostname.split('.').some(label => label.length > 63) ||
+        url.hostname.split('.').at(-1).length < 2 && !/^\d+$/.test(url.hostname.split('.').at(-1)) ||
+        !url.hostname.includes('.') || url.username || url.password || !/^https?:$/.test(url.protocol) ||
         !url.hostname.split('.').every(label => /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label))) {
         throw Error('Check the address and remove any credentials.');
     }

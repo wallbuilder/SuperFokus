@@ -15,7 +15,8 @@
     "build:native": "napi build --platform --release --package bridge --manifest-path src/native/Cargo.toml",
     "prestart": "",
     "pretest": "",
-    "predist": ""
+    "predist": "",
+    "test:package": "playwright test tests/windows-package.spec.js --workers=1 --timeout=45000"
   },
   "build": {
     "appId": "com.superfokus.app",
@@ -50,6 +51,10 @@
     ],
     "files": [
       "src/**/*",
+      "!src/native/target/**/*",
+      "!src/native/**/target/**/*",
+      "!**/electron-data/**/*",
+      "!**/test-results/**/*",
       "assets/**/*",
       "index.html",
       "package.json",
@@ -63,13 +68,18 @@
   "devDependencies": {
     "@napi-rs/cli": "^3.6.2",
     "@playwright/test": "^1.45.3",
-    "electron": "^30.0.0",
-    "electron-builder": "^26.8.1"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
   },
   "dependencies": {
     "@vscode/sudo-prompt": "^9.3.2",
     "chart.js": "^4.5.1",
-    "electron-store": "^11.0.2",
-    "fokus-native": "file:."
+    "electron-store": "^11.0.2"
+  },
+  "overrides": {
+    "tar": "^8.1.12",
+    "plist": "^5.0.1",
+    "semver@7": "^7.8.6",
+    "minimatch@>=7 <11.0.8": "^11.0.21"
   }
 }
