@@ -24,7 +24,12 @@ test('first launch, skip, replay, practice and everyday preview', async ({}, inf
         await page.click('#header-title');
         await page.click('#change-quick-start');
         const pin = await page.locator('#quick-start-preset').inputValue();
+        await page.click('#settings-tab-advanced');
         await page.click('#replay-tour');
+        await page.click('#replay-confirm [value=cancel]');
+        await expect(page.locator('#replay-tour')).toBeFocused();
+        await page.click('#replay-tour');
+        await page.click('#replay-confirm [value=start]');
         const step = page.locator('#tour-step');
         await expect(step).toContainText('Step 1 of 4');
         const tile = page.locator('.home-btn[data-mode="repeating-reminders"]');
@@ -49,6 +54,7 @@ test('first launch, skip, replay, practice and everyday preview', async ({}, inf
         await page.click('#tour-next');
         await expect(page.locator('#tour-guide')).toBeHidden();
         await expect(page.locator('#quick-start-preset')).toHaveValue(pin);
+        await page.click('#modal-customization .modal-close');
         await tile.click();
         await expect(page.locator('#reminder-message')).toHaveValue('Unsaved message');
         await expect(page.locator('#reminder-interval')).toHaveValue('1');
@@ -78,15 +84,23 @@ test('existing profiles can replay, exit and restart an interrupted tour', async
         const page = await app.firstWindow();
         await page.click('#change-quick-start');
         await expect(page.locator('#tour-invitation')).toBeHidden();
+        await page.click('#settings-tab-advanced');
         await page.click('#replay-tour');
+        await page.click('#replay-confirm [value=start]');
+        await expect(page.locator('#tour-step')).toBeFocused();
         await page.keyboard.press('Escape');
+        await page.click('#modal-customization .modal-close');
         await expect(page.locator('#tour-guide')).toBeHidden();
         await page.click('#change-quick-start');
+        await page.click('#settings-tab-advanced');
         await page.click('#replay-tour');
+        await page.click('#replay-confirm [value=start]');
         await page.reload();
         await page.click('#change-quick-start');
         await expect(page.locator('#tour-guide')).toBeHidden();
+        await page.click('#settings-tab-advanced');
         await page.click('#replay-tour');
+        await page.click('#replay-confirm [value=start]');
         await expect(page.locator('#tour-step')).toContainText('Step 1 of 4');
     } finally { await app.close(); }
 });
@@ -103,11 +117,35 @@ test('accept the first-launch tour and keep an active reminder running during re
         await page.click('#start-repeating-btn');
         await page.click('#header-title');
         await page.click('#change-quick-start');
+        await page.click('#settings-tab-advanced');
         await page.click('#replay-tour');
         await expect(page.locator('#tour-busy')).toBeVisible();
         await expect(page.locator('#tour-guide')).toBeHidden();
         await page.click('#modal-customization .modal-close');
         await page.click('.home-btn[data-mode="repeating-reminders"]');
         await expect(page.locator('#repeating-timer-display')).toBeVisible();
+    } finally { await app.close(); }
+});
+
+test('About offers keyboard guides and Credits opens separately', async ({}, info) => {
+    const app = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + info.outputPath('profile')] });
+    try {
+        const page = await app.firstWindow();
+        await page.emulateMedia({ reducedMotion:'reduce' });
+        await page.click('#menu-toggle');
+        await page.click('[data-modal="modal-about"]');
+        await expect(page.locator('#about-version')).toContainText(require('../../package.json').version);
+        await expect(page.locator('#modal-about a')).toHaveAttribute('href','https://github.com/wallbuilder/superfokus');
+        const guides = page.locator('#modal-about details:has(ol)');
+        await expect(guides).toHaveCount(6);
+        for (const guide of await guides.all()) {
+            await guide.locator('summary').press('Enter');
+            await expect(guide.locator('ol')).toBeVisible();
+        }
+        await page.click('#modal-about .modal-close');
+        await page.click('#menu-toggle');
+        await page.click('#credits-btn');
+        await expect(page.locator('#modal-credits')).toBeVisible();
+        await expect(page.locator('#modal-about')).toBeHidden();
     } finally { await app.close(); }
 });

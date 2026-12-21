@@ -1051,7 +1051,13 @@
     <link rel="stylesheet" href="./src/renderer/ui/mode-guides.css">
     <link rel="stylesheet" href="./src/renderer/ui/blocker.css">
   <link rel="stylesheet" href="./src/renderer/ui/theme/themes.css">
-  </head>
+  <style>
+    #modal-about summary { cursor:pointer; padding:.7rem 0; font-weight:500; border-top:1px solid var(--border-color) }
+    #modal-about a { color:var(--accent-color) }
+    #replay-confirm { max-width:min(26rem,80vw); color:var(--text-color); background:var(--drawer-bg); border:1px solid var(--border-color); border-radius:16px; padding:1.5rem }
+    #replay-confirm::backdrop { background:#0009 }
+    #replay-confirm form { display:flex; gap:12px }
+    </style></head>
   <body>
     <!-- Startup Screen -->
     <div id="startup-screen">
@@ -1068,18 +1074,28 @@
         <div class="modal-content">
             <span class="modal-close">✕</span>
             <h2>About SuperFokus</h2>
-            <p><strong>Introduction:</strong> SuperFokus is a versatile productivity tool designed to help you stay concentrated, manage your time, and minimize distractions. Built on core principles of focused work sessions, it provides several distinct "Fokus Modes" that you can configure to perfectly match your workflow and personal habits.</p>
-            <p><strong>Repeating Reminders:</strong> The classic mode of Fokus. It involves a popup that continuously appears on your screen after a set interval. You can configure custom messages and define the exact number of reminder rounds.</p>
-            <p><strong>Pomo Style:</strong> A structured time-management mode that balances work sessions with scheduled breaks. You can configure dynamic work/break sequences and choose to either receive a gentle reminder or have the application completely block your screen to enforce downtime.</p>
-            <p><strong>Micro-Task Sprint:</strong> Designed for high-velocity work. Break down large projects into rapid, timed intervals to maintain momentum and beat procrastination.</p>
-            <p><strong>Flow State:</strong> A simple stopwatch mode for open-ended work sessions. It can be configured to play a gentle chime at regular intervals to help you stay mindful of time passing without interrupting your flow.</p>
-            <p><strong>Multi-Mode Workflows:</strong> The ultimate builder for complex sessions. Use the drag-and-drop interface to stack different Fokus modes and breaks into a single, automated sequence.</p>
-            <p><strong>Site Blocker:</strong> A powerful tool to keep you away from digital distractions. You can create lists of specific domains or URLs to either block completely or exclusively allow, ensuring your browser remains a tool for work.</p>
-            <p><strong>Health Mode:</strong> Your personal "Body Guard." Enforce the 20-20-20 eye-saver rule and receive regular posture check reminders to stay healthy while you work.</p>
-            <p><strong>Sidebar Features:</strong> The robust sidebar gives you access to real-time productivity statistics, a visual heatmap of your activity, comprehensive session history logs, and deep customization options.</p>
-            <p><strong>Conclusion:</strong> Together, these features make SuperFokus not just a simple selection of timers, but a comprehensive environment for mastering your attention. Whether you are studying, coding, or just trying to get through the day's tasks, SuperFokus is here to keep you on track.</p>
+            <p>Plan focus sessions, set reminders and take regular breaks.</p>
+            <p><span id="about-version"></span> · <a href="https://github.com/wallbuilder/superfokus" target="_blank" rel="noopener">SuperFokus on GitHub</a></p>
+            <h3>Mode guides</h3>
+            <details><summary>Repeating Reminders</summary><ol><li>Choose a preset or set your own interval.</li><li>Enter a message and choose a round count or Until stopped.</li><li>Open Popup settings and preview one round before starting.</li></ol></details>
+            <details><summary>Pomo Style</summary><ol><li>Choose a work and break sequence.</li><li>Check the order and length of each interval.</li><li>Choose how breaks appear and start the timer.</li></ol></details>
+            <details><summary>Micro-Task Sprint</summary><ol><li>Pick one small task to finish.</li><li>Set a short sprint and review the time available.</li><li>Start the timer and work until the sprint ends.</li></ol></details>
+            <details><summary>Flow State Stopwatch</summary><ol><li>Start when you are ready to focus without a fixed end time.</li><li>Pause during interruptions.</li><li>Stop when you finish the task.</li></ol></details>
+            <details><summary>Health Mode</summary><ol><li>Choose the reminders you need.</li><li>Check the intervals.</li><li>Start the session and follow the movement prompts at your own pace.</li></ol></details>
+            <details><summary>Workflows</summary><ol><li>Add a mode and select its preset.</li><li>Add another step and arrange the sequence.</li><li>Review the total duration before starting.</li></ol></details>
+            <h3>Questions and troubleshooting</h3>
+            <details><summary>How do I change Quick Start?</summary><p>On the dashboard, select Change preset and choose the mode and preset you want to pin.</p></details>
+            <details><summary>Where are my older totals?</summary><p>Open Fokus Stats and expand the archive. Older estimates are separate from measured sessions.</p></details>
+            <details><summary>Why can I still open a blocked page?</summary><p>Check Site Blocker status and setup instructions. Page rules require the local proxy and plain HTTP. For HTTPS, add the whole website.</p></details>
+            <details><summary>Where is the timer?</summary><p>Check the timer visibility setting under Customization → Advanced.</p></details>
+            <details><summary>Changelog</summary><p>This version adds session history, editable blocking rules, Ice and Minimalist themes and a replayable tutorial.</p></details>
         </div>
     </div>
+    <dialog id="replay-confirm" aria-labelledby="replay-heading">
+        <h2 id="replay-heading">Replay live tutorial?</h2>
+        <p>Walk through SuperFokus again with an interactive demonstration of its features. Your saved settings and presets will be preserved.</p>
+        <form method="dialog"><button value="cancel" autofocus>Cancel</button> <button class="action-btn" value="start">Start Tutorial</button></form>
+    </dialog>
 
     <!-- Modal Overlays for Sidebar Dialogs -->
     <div id="modal-focus-stats" class="modal-overlay">
@@ -1235,8 +1251,6 @@
                 <div class="form-group">
                     <label for="quick-start-preset">Quick Start preset</label>
                     <select id="quick-start-preset"></select>
-                    <button type="button" class="action-btn" id="replay-tour">Replay the getting-started tour</button>
-                    <p id="tour-busy" role="status" hidden>Finish your active reminder or workflow to replay the tour.</p>
                 </div>
             </div>
 
@@ -1377,6 +1391,12 @@
 
             <!-- Advanced Tab -->
             <div id="tab-advanced" role="tabpanel" aria-labelledby="settings-tab-advanced" tabindex="0" class="tab-content" style="display: none;">
+                <section class="settings-section">
+                    <h3>Getting started</h3>
+                    <button type="button" class="action-btn" id="replay-tour">Replay the getting-started tour</button>
+                    <p id="tour-busy" role="status" hidden>Finish your active reminder or workflow to replay the tour.</p>
+                    <p>Open About in the sidebar for step-by-step guides to each mode.</p>
+                </section>
                 <div class="form-group">
                     <label for="startup-splash-seconds">Minimum startup splash duration</label>
                     <select id="startup-splash-seconds">

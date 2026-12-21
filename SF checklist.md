@@ -205,11 +205,11 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
 
 ## ABOUT SUPERFOKUS, CREDITS AND TUTORIAL
 
-- [ ] Overhaul the "About SuperFokus" section in the sidebar
+- [x] Overhaul the "About SuperFokus" section in the sidebar
 
-- [ ] Credits should still have its own dedicated page, separate from About SuperFokus.
+- [x] Credits should still have its own dedicated page, separate from About SuperFokus.
 
-- [ ] After the first tutorial run (on first ever app boot), offer tutorial replay only in Customization > Advanced.
+- [x] After the first tutorial run (on first ever app boot), offer tutorial replay only in Customization > Advanced.
   Ask for confirmation before replaying. Use temporary settings during the
   tutorial and restore the user's configuration on completion or early exit.
   - Title — Replay live tutorial?

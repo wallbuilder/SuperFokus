@@ -6,6 +6,8 @@ const util = require('util');
 const testProfile = process.argv.includes('--no-single-instance') && app.commandLine.getSwitchValue('test-profile');
 app.setPath('userData', testProfile && path.isAbsolute(testProfile) ? testProfile : path.join(__dirname, '../../electron-data'));
 
+ipcMain.handle('app-version', () => app.isPackaged ? app.getVersion() : require('../../package.json').version);
+
 // Services
 const windowManager = require('./services/WindowManager');
 let blockerService;

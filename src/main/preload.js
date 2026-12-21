@@ -121,7 +121,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         }
     },
     invoke: (channel, ...args) => {
-        if (['quick-look-get', 'store-get', 'save-audio-file', 'delete-audio-file'].includes(channel)) {
+        if (['app-version', 'quick-look-get', 'store-get', 'save-audio-file', 'delete-audio-file'].includes(channel)) {
             return ipcRenderer.invoke(channel, ...args);
         }
     },

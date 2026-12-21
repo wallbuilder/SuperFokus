@@ -28,6 +28,10 @@ export async function initGettingStarted(returnToHome, switchMode) {
     const options = byId('repeating-options');
     let wasOpen;
     const popupInputs = [...byId('reminder-popups-count').querySelectorAll('input')];
+    const version = await ipcRenderer.invoke('app-version');
+    byId('startup-version').textContent = 'v' + version;
+    byId('version').textContent = byId('about-version').textContent = 'SuperFokus v' + version;
+    let previousMode;
     let fromSettings = false;
     let restricted = [];
 
@@ -82,11 +86,12 @@ export async function initGettingStarted(returnToHome, switchMode) {
         if (busy) {
             if (!replay) {
                 byId('modal-customization').classList.add('active');
-                document.querySelector('[data-tab="tab-dashboard"]').click();
+                document.querySelector('[data-tab="tab-advanced"]').click();
                 byId('replay-tour').focus();
             }
             return;
         }
+        previousMode = document.querySelector('.config-section.active')?.id.slice(7);
         fromSettings = replay;
         invitation.hidden = true;
         byId('modal-customization').classList.remove('active');
@@ -121,12 +126,27 @@ export async function initGettingStarted(returnToHome, switchMode) {
         step = -1;
         guide.hidden = true;
         byId('dashboard-layout').before(guide);
-        returnToHome();
-        (fromSettings ? byId('change-quick-start') : tile).focus();
+        if (previousMode) switchMode(previousMode);
+        else returnToHome();
+        if (fromSettings) {
+            byId('modal-customization').classList.add('active');
+            byId('replay-tour').focus();
+        } else tile.focus();
     }
 
     byId('take-tour').onclick = () => start(false);
-    byId('replay-tour').onclick = () => start(true);
+    const confirmation = byId('replay-confirm');
+    byId('replay-tour').onclick = () => {
+        if (repeatingState.isRepeatingRunning || workflowState.isWorkflowRunning) return start(true);
+        byId('tour-busy').hidden = true;
+        confirmation.returnValue = '';
+        confirmation.showModal();
+    };
+    confirmation.querySelector('form').onsubmit = event => {
+        event.preventDefault();
+        confirmation.close();
+        if (event.submitter?.value === 'start') start(true);
+    };
     byId('skip-tour').onclick = () => { invitation.hidden = true; tile.focus(); };
     byId('tour-exit').onclick = finish;
     byId('tour-next').onclick = () => step === 3 ? finish() : showStep(step + 1);
