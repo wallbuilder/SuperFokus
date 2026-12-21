@@ -17,6 +17,17 @@ test.describe('Site Blocker E2E Tests', () => {
     }
   });
 
+  test('wait for confirmation and show a denial without claiming success', async () => {
+    await electronApp.evaluate(({ipcMain}) => ipcMain.removeAllListeners('update-blocker-rules'));
+    await window.click('#menu-toggle');
+    await window.click('[data-modal="modal-site-blocker"]');
+    await window.click('#save-blocker-btn');
+    await expect(window.locator('#save-blocker-btn')).toBeDisabled();
+    await electronApp.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].webContents.send('blocker-error', 'Permission denied'));
+    await expect(window.locator('#blocker-status-display')).toHaveText('Permission denied');
+    await expect(window.locator('#save-blocker-btn')).toBeEnabled();
+  });
+
   test('Site Blocker activates without errors on first turn-on after app start', async () => {
     // Open the sidebar
     await window.click('#menu-toggle');

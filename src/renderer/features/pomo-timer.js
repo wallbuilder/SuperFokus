@@ -1,3 +1,4 @@
+import { presetActions } from '../utils/presets.js';
 import { ipcRenderer } from '../utils/ipc.js';
 import { store } from '../utils/storage.js';
 import { sharedState } from '../utils/state.js';
@@ -38,18 +39,15 @@ const pomoInfiniteCheckbox = document.getElementById('pomo-infinite');
 
 let customPresets = {};
 
-function showUpdateBtn(btnElement, show) {
-    if (!btnElement) return;
-    if (show) {
-        btnElement.style.background = '#27ae60';
-        btnElement.textContent = 'Update';
-        btnElement.classList.add('update-mode');
-    } else {
-        btnElement.style.background = 'var(--header-grad-1)';
-        btnElement.textContent = 'Save Preset';
-        btnElement.classList.remove('update-mode');
-    }
-}
+const showUpdate = presetActions(pomoPresetsSelect, savePomoPresetBtn, presetNameInput, confirmSavePresetBtn, name => {
+    const repeatsVal = pomoRepeatsInput.value;
+    customPresets[name] = {
+        sequence: JSON.parse(JSON.stringify(pomoState.pomoSequence)),
+        repeats: repeatsVal
+    };
+    store.set('customPomoPresets', customPresets);
+    checkPomoPresetDeviation();
+});
 
 function sequencesEqual(seq1, seq2) {
     if (!seq1 || !seq2) return false;
@@ -68,7 +66,7 @@ export function checkPomoPresetDeviation() {
     if (!pomoPresetsSelect || !savePomoPresetBtn) return;
     const val = pomoPresetsSelect.value;
     if (val === 'custom') {
-        showUpdateBtn(savePomoPresetBtn, false);
+        showUpdate(false);
         return;
     }
     let presetSeq = [];
@@ -99,7 +97,7 @@ export function checkPomoPresetDeviation() {
     const currentSeq = pomoState.pomoSequence;
     const currentRepeats = pomoRepeatsInput ? pomoRepeatsInput.value : 1;
     const isDifferent = !sequencesEqual(currentSeq, presetSeq) || String(currentRepeats) !== String(presetRepeats);
-    showUpdateBtn(savePomoPresetBtn, isDifferent);
+    showUpdate(isDifferent);
 }
 
 export async function initPomo() {
@@ -200,41 +198,15 @@ if (deletePomoPresetBtn) {
     });
 }
 
-if (savePomoPresetBtn) {
-    savePomoPresetBtn.addEventListener('click', () => {
-        if (savePomoPresetBtn.classList.contains('update-mode')) {
-            const val = pomoPresetsSelect.value;
-            const repeatsVal = pomoRepeatsInput ? pomoRepeatsInput.value : 1;
-            let name = '';
-            if (val.startsWith('custom-preset-')) {
-                name = val.replace('custom-preset-', '');
-            } else {
-                name = pomoPresetsSelect.options[pomoPresetsSelect.selectedIndex].textContent.trim();
-            }
-            
-            customPresets[name] = {
-                sequence: JSON.parse(JSON.stringify(pomoState.pomoSequence)),
-                repeats: repeatsVal
-            };
-            store.set('customPomoPresets', customPresets);
-            
-            if (!val.startsWith('custom-preset-')) {
-                updatePresetOptions();
-                pomoPresetsSelect.value = `custom-preset-${name}`;
-                pomoPresetsSelect.dispatchEvent(new Event('change'));
-            } else {
-                checkPomoPresetDeviation();
-            }
-        } else {
-            if (pomoState.pomoSequence.length === 0) {
-                customAlert('Add phases to sequence before saving as preset.');
-                return;
-            }
-            savePresetContainer.style.display = 'flex';
-            presetNameInput.focus();
-        }
-    });
-}
+savePomoPresetBtn.onclick = () => {
+
+    if (pomoState.pomoSequence.length === 0) {
+        customAlert('Add phases to sequence before saving as preset.');
+        return;
+    }
+    savePresetContainer.style.display = 'flex';
+    presetNameInput.focus();
+};
 
 if (confirmSavePresetBtn) {
     confirmSavePresetBtn.addEventListener('click', () => {

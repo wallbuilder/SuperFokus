@@ -36,8 +36,14 @@ export async function initSiteBlocker() {
 
     // Register IPC status/error listeners and DOM event handlers synchronously BEFORE awaiting store.get
     // so turning on the Site Blocker immediately after app startup never races with initialization.
-    ipcRenderer.on('blocker-status', (msg) => updateStatus(msg, '#2ecc71'));
-    ipcRenderer.on('blocker-error', (err) => updateStatus(err, '#e74c3c'));
+    function applied(msg, failed) {
+        elements.saveBtn.disabled = false;
+        elements.saveBtn.textContent = 'Save & Apply Blocker';
+        updateStatus(msg, failed ? '#e74c3c' : '#2ecc71');
+        if (failed) markBlockerUnsaved();
+    }
+    ipcRenderer.on('blocker-status', msg => applied(msg, false));
+    ipcRenderer.on('blocker-error', msg => applied(msg, true));
 
     elements.modeSelect.addEventListener('change', () => {
         updateUIVisibility();
@@ -191,17 +197,11 @@ async function saveAndApply() {
         rawUrls
     };
 
-    ipcRenderer.send('update-blocker-rules', rules);
-    
+    elements.saveBtn.disabled = true;
+    elements.saveBtn.textContent = 'Applying changes…';
     hasUnsavedBlockerChanges = false;
     window.hasUnsavedChanges = false;
-
-    elements.saveBtn.innerText = 'Saved & Applied';
-    elements.saveBtn.style.background = '#e74c3c';
-    setTimeout(() => { 
-        elements.saveBtn.innerText = 'Save & Apply Blocker'; 
-        elements.saveBtn.style.background = '#3498db';
-    }, 2000);
+    ipcRenderer.send('update-blocker-rules', rules);
 }
 
 function clearAll() {

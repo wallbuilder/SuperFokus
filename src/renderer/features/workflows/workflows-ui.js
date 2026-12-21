@@ -13,6 +13,7 @@ import {
  * Renders the entire workflow stack by creating and appending block elements.
  */
 export async function renderWorkflowStack() {
+    document.dispatchEvent(new Event('workflow-stack-changed'));
     try {
         if (!window.workflowStack) {
             console.error('[Startup] workflowStack element not found!');
@@ -380,11 +381,6 @@ export function setupWorkflowEventListeners() {
                 workflowBlocks.splice(targetIndex, 0, block);
                 await renderWorkflowStack();
 
-                // If modifying a preset, switch back to custom
-                if (workflowPresetsSelect && workflowPresetsSelect.value !== 'custom') {
-                    workflowPresetsSelect.value = 'custom';
-                    updateWorkflowCurrentPresetDisplay();
-                }
             }
             window._draggedWorkflowItem = { type: null, index: null };
         });

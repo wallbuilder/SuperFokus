@@ -1,3 +1,4 @@
+import { presetActions } from '../utils/presets.js';
 import { ipcRenderer } from '../utils/ipc.js';
 import { playChime } from '../utils/audio.js';
 import { store } from '../utils/storage.js';
@@ -102,8 +103,7 @@ export function refresh() {
     save.disabled = byId('confirm-save-repeating-preset-btn').disabled = !!error;
     preview.disabled = !!error;
     const changed = activePreset && Object.keys(s).some(key => s[key] !== activePreset[key]);
-    save.classList.toggle('update-mode', !!changed);
-    save.textContent = changed ? 'Update' : 'Save Preset';
+    showUpdate(changed);
 }
 
 setup.addEventListener('input', refresh);
@@ -307,13 +307,10 @@ function savePreset(name) {
     presetName.value = '';
 }
 
+const showUpdate = presetActions(presets, save, presetName, byId('confirm-save-repeating-preset-btn'), savePreset);
 save.onclick = () => {
-    if (save.classList.contains('update-mode')) {
-        savePreset(presets.value.startsWith(customPrefix) ? presets.value.slice(customPrefix.length) : presets.selectedOptions[0].textContent);
-    } else {
-        saveForm.style.display = 'flex';
-        presetName.focus();
-    }
+    saveForm.style.display = 'flex';
+    presetName.focus();
 };
 byId('confirm-save-repeating-preset-btn').onclick = () => {
     if (presetName.value.trim()) savePreset(presetName.value.trim());

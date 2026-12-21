@@ -1,3 +1,4 @@
+import { presetActions } from '../utils/presets.js';
 import { ipcRenderer } from '../utils/ipc.js';
 import { playChime } from '../utils/audio.js';
 import { store } from '../utils/storage.js';
@@ -40,24 +41,22 @@ const customSprintDurationInput = document.getElementById('custom-sprint-duratio
 
 let sprintPresets = {};
 
-function showUpdateBtn(btnElement, show) {
-    if (!btnElement) return;
-    if (show) {
-        btnElement.style.background = '#27ae60';
-        btnElement.textContent = 'Update';
-        btnElement.classList.add('update-mode');
-    } else {
-        btnElement.style.background = 'var(--header-grad-1)';
-        btnElement.textContent = 'Save Preset';
-        btnElement.classList.remove('update-mode');
-    }
-}
+const showUpdate = presetActions(sprintPresetsSelect, saveSprintPresetBtn, sprintPresetNameInput, confirmSaveSprintPresetBtn, name => {
+    sprintPresets[name] = {
+        durationVal: sprintDurationSelect ? sprintDurationSelect.value : '5',
+        customMins: (sprintDurationSelect && sprintDurationSelect.value === 'custom' && customSprintDurationInput) ? (parseInt(customSprintDurationInput.value, 10) || 20) : null,
+        tasks: sprintTasksInput ? sprintTasksInput.value : '',
+        autostart: sprintAutostartCheckbox ? sprintAutostartCheckbox.checked : false
+    };
+    store.set('sprintPresets', sprintPresets);
+    checkSprintPresetDeviation();
+});
 
 export function checkSprintPresetDeviation() {
     if (!sprintPresetsSelect || !saveSprintPresetBtn) return;
     const val = sprintPresetsSelect.value;
     if (val === 'custom') {
-        showUpdateBtn(saveSprintPresetBtn, false);
+        showUpdate(false);
         return;
     }
     let pDurationVal = '5';
@@ -89,7 +88,7 @@ export function checkSprintPresetDeviation() {
                         (currentDurationVal === 'custom' && String(currentCustomMins) !== String(pCustomMins)) ||
                         currentTasks !== pTasks ||
                         currentAutostart !== pAutostart;
-    showUpdateBtn(saveSprintPresetBtn, isDifferent);
+    showUpdate(isDifferent);
 }
 
 export async function initSprint() {
@@ -131,7 +130,7 @@ function updateSprintPresetOptions() {
     Object.keys(sprintPresets).forEach(key => {
         const option = document.createElement('option');
         option.value = `custom-preset-${key}`;
-        option.textContent = `Custom: ${escapeHtml(key)}`;
+        option.textContent = `Custom: ${key}`;
         sprintPresetsSelect.appendChild(option);
     });
 }
@@ -187,7 +186,7 @@ if (deleteSprintPresetBtn) {
         const val = sprintPresetsSelect.value;
         if (val.startsWith('custom-preset-')) {
             const key = val.replace('custom-preset-', '');
-            if (confirm(`Are you sure you want to delete preset "${escapeHtml(key)}"?`)) {
+            if (confirm(`Are you sure you want to delete preset "${key}"?`)) {
                 delete sprintPresets[key];
                 store.set('sprintPresets', sprintPresets);
                 updateSprintPresetOptions();
@@ -198,36 +197,11 @@ if (deleteSprintPresetBtn) {
     });
 }
 
-if (saveSprintPresetBtn) {
-    saveSprintPresetBtn.addEventListener('click', () => {
-        if (saveSprintPresetBtn.classList.contains('update-mode')) {
-            const val = sprintPresetsSelect.value;
-            let name = '';
-            if (val.startsWith('custom-preset-')) {
-                name = val.replace('custom-preset-', '');
-            } else {
-                name = sprintPresetsSelect.options[sprintPresetsSelect.selectedIndex].textContent.trim();
-            }
-            sprintPresets[name] = {
-                durationVal: sprintDurationSelect ? sprintDurationSelect.value : '5',
-                customMins: (sprintDurationSelect && sprintDurationSelect.value === 'custom' && customSprintDurationInput) ? (parseInt(customSprintDurationInput.value, 10) || 20) : null,
-                tasks: sprintTasksInput ? sprintTasksInput.value : '',
-                autostart: sprintAutostartCheckbox ? sprintAutostartCheckbox.checked : false
-            };
-            store.set('sprintPresets', sprintPresets);
-            if (!val.startsWith('custom-preset-')) {
-                updateSprintPresetOptions();
-                sprintPresetsSelect.value = `custom-preset-${name}`;
-                sprintPresetsSelect.dispatchEvent(new Event('change'));
-            } else {
-                checkSprintPresetDeviation();
-            }
-        } else {
-            if (saveSprintPresetContainer) saveSprintPresetContainer.style.display = 'flex';
-            if (sprintPresetNameInput) sprintPresetNameInput.focus();
-        }
-    });
-}
+saveSprintPresetBtn.onclick = () => {
+
+    if (saveSprintPresetContainer) saveSprintPresetContainer.style.display = 'flex';
+    if (sprintPresetNameInput) sprintPresetNameInput.focus();
+};
 
 if (confirmSaveSprintPresetBtn) {
     confirmSaveSprintPresetBtn.addEventListener('click', () => {

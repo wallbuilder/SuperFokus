@@ -58,10 +58,10 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
 
 ## PRESET MANAGEMENT
 
-- [ ] Require unique preset names within each mode, including built-in names.
+- [x] Require unique preset names within each mode, including built-in names.
   Trim leading and trailing spaces and compare names without regard to case.
   Allow the same name in different modes.
-- [ ] Protect built-in presets from updates and deletion. Offer these actions so
+- [x] Protect built-in presets from updates and deletion. Offer these actions so
   users can save copies without overwriting the original.
   - Unsaved configuration — Save New Preset
   - Built-in preset, unchanged or modified — Save New Preset

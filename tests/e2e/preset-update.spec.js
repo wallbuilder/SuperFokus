@@ -27,18 +27,28 @@ test.describe('Preset Update E2E Tests', () => {
     await window.fill('#pomo-sequence-list input[data-index="0"]', '51');
     await window.dispatchEvent('#pomo-sequence-list input[data-index="0"]', 'change');
     
-    await expect(saveBtn).toHaveClass(/update-mode/);
-    await expect(saveBtn).toHaveText('Update');
-    
-    // Click update
+    const update = window.locator('#update-pomo-preset-btn');
+    await expect(update).toBeHidden();
+    await expect(saveBtn).toHaveText('Save New Preset');
     await saveBtn.click();
-    
-    // Reverted style
-    await expect(saveBtn).not.toHaveClass(/update-mode/);
-    
-    // Dropdown option updated to Custom: Deep Work - 50/10
-    const select = window.locator('#pomo-presets');
-    await expect(select).toHaveValue('custom-preset-Deep Work - 50/10');
+    const input = window.locator('#preset-name-input');
+    const confirm = window.locator('#confirm-save-preset-btn');
+    const selected = window.locator('#pomo-presets');
+    const builtin = await selected.locator('option:checked').innerText();
+    await input.fill(' ' + builtin.toUpperCase() + ' ');
+    await confirm.click();
+    await expect(input).toBeVisible();
+    await input.fill(' Study ');
+    await confirm.click();
+    await expect(selected).toHaveValue('custom-preset-Study');
+    await expect(update).toBeHidden();
+    await window.fill('#pomo-repeats','3');
+    await update.click();
+    await expect(update).toBeHidden();
+    await saveBtn.click();
+    await input.fill(' study ');
+    await confirm.click();
+    await expect(input).toBeVisible();
   });
 
   test('Micro Sprint Preset update flow', async () => {
@@ -54,14 +64,28 @@ test.describe('Preset Update E2E Tests', () => {
     await window.fill('#sprint-tasks', 'Clean desk\nCheck email\nStretch\nDrink water');
     await window.dispatchEvent('#sprint-tasks', 'input');
     
-    await expect(saveBtn).toHaveClass(/update-mode/);
-    
-    // Click update
+    const update = window.locator('#update-sprint-preset-btn');
+    await expect(update).toBeHidden();
+    await expect(saveBtn).toHaveText('Save New Preset');
     await saveBtn.click();
-    await expect(saveBtn).not.toHaveClass(/update-mode/);
-    
-    const select = window.locator('#sprint-presets');
-    await expect(select).toHaveValue('custom-preset-Quick Chores');
+    const input = window.locator('#sprint-preset-name-input');
+    const confirm = window.locator('#confirm-save-sprint-preset-btn');
+    const selected = window.locator('#sprint-presets');
+    const builtin = await selected.locator('option:checked').innerText();
+    await input.fill(' ' + builtin.toUpperCase() + ' ');
+    await confirm.click();
+    await expect(input).toBeVisible();
+    await input.fill(' Study ');
+    await confirm.click();
+    await expect(selected).toHaveValue('custom-preset-Study');
+    await expect(update).toBeHidden();
+    await window.fill('#sprint-tasks','one more');
+    await update.click();
+    await expect(update).toBeHidden();
+    await saveBtn.click();
+    await input.fill(' study ');
+    await confirm.click();
+    await expect(input).toBeVisible();
   });
 
   test('Repeating Reminders Preset update flow', async () => {
@@ -77,13 +101,27 @@ test.describe('Preset Update E2E Tests', () => {
     await window.fill('#reminder-interval-seconds', '31');
     await window.dispatchEvent('#reminder-interval-seconds', 'input');
     
-    await expect(saveBtn).toHaveClass(/update-mode/);
-    
-    // Click update
+    const update = window.locator('#update-repeating-preset-btn');
+    await expect(update).toBeHidden();
+    await expect(saveBtn).toHaveText('Save New Preset');
     await saveBtn.click();
-    await expect(saveBtn).not.toHaveClass(/update-mode/);
-    
-    const select = window.locator('#repeating-presets');
-    await expect(select).toHaveValue('custom-preset-Concentration - 30s');
+    const input = window.locator('#repeating-preset-name-input');
+    const confirm = window.locator('#confirm-save-repeating-preset-btn');
+    const selected = window.locator('#repeating-presets');
+    const builtin = await selected.locator('option:checked').innerText();
+    await input.fill(' ' + builtin.toUpperCase() + ' ');
+    await confirm.click();
+    await expect(input).toBeVisible();
+    await input.fill(' Study ');
+    await confirm.click();
+    await expect(selected).toHaveValue('custom-preset-Study');
+    await expect(update).toBeHidden();
+    await window.fill('#reminder-interval-seconds','32');
+    await update.click();
+    await expect(update).toBeHidden();
+    await saveBtn.click();
+    await input.fill(' study ');
+    await confirm.click();
+    await expect(input).toBeVisible();
   });
 });
