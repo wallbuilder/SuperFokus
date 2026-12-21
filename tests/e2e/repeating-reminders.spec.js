@@ -14,22 +14,68 @@ test.describe('Repeating Reminders E2E Tests', () => {
     await electronApp.close();
   });
 
-  test('Repeating Reminders supports up to 5 popups dropdown option', async () => {
-    // Open the Repeating Reminders config screen
+  test('Preview shows the selected popup count without starting a timer', async () => {
     await window.click('.home-btn[data-mode="repeating-reminders"]');
+    await window.click('#repeating-options summary');
+    await window.click('#reminder-popups-count label:last-child');
+    await expect(window.locator('#repeating-popup-summary')).toHaveText('5 popups · 10s');
+    const before = electronApp.windows().length;
+    await window.click('#preview-round');
+    await expect.poll(() => electronApp.windows().length).toBe(before + 5);
+    await expect(window.locator('#repeating-timer-display')).toBeHidden();
+  });
 
-    // Check that the dropdown for popups count exists
-    const selectLocator = window.locator('#reminder-popups-count');
-    await expect(selectLocator).toBeVisible();
-
-    // Verify option '5' is available
-    const option5 = selectLocator.locator('option[value="5"]');
-    await expect(option5).toHaveText('5');
-
-    // Select option '5'
-    await selectLocator.selectOption('5');
-    const selectedValue = await selectLocator.inputValue();
-    expect(selectedValue).toBe('5');
+  test('Schedule, running controls and selected choices work across themes', async () => {
+    await window.click('.home-btn[data-mode="repeating-reminders"]');
+    for (const theme of ['light','dark','cyber-green','cyber-white','cyber-lightblue','cyber-blue']) {
+      await window.evaluate(theme => document.getElementById('theme-radio-' + theme).click(), theme);
+      if (theme !== 'light') await expect(window.locator('body')).toHaveClass(new RegExp(theme + '-mode'));
+      const dropdown = window.locator('#repeating-presets');
+      await dropdown.focus();
+      await dropdown.press('ArrowDown');
+      await expect(dropdown).toHaveValue('concentration');
+      await dropdown.press('ArrowUp');
+      const menu = await dropdown.evaluate(el => {
+        const disabled = new Option('Unavailable');
+        disabled.disabled = true;
+        el.add(disabled);
+        const style = option => {
+          const { colorScheme, color, backgroundColor } = getComputedStyle(option);
+          return { colorScheme, color, backgroundColor };
+        };
+        const values = [el.selectedOptions[0], el.options[1], disabled].map(style);
+        disabled.remove();
+        return values;
+      });
+      expect(menu[0].colorScheme === 'dark').toBe(theme === 'dark');
+      if (theme === 'dark') {
+        expect(menu[0].backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+        expect(menu[1]).toEqual(menu[0]);
+        expect(menu[2].color).not.toBe(menu[0].color);
+      }
+      await window.click('#repeating-shortcuts [data-seconds="900"]');
+      await window.click('label:has(#finite-rounds)');
+      await window.fill('#reminder-rounds', '5');
+      await expect(window.locator('#rr-description')).toContainText('1 hour 15 minutes total');
+      await window.fill('#reminder-interval', '0');
+      await expect(window.locator('#start-repeating-btn')).toBeDisabled();
+      await window.fill('#reminder-interval-seconds', '30');
+      await expect(window.locator('[data-seconds="30"]')).toHaveAttribute('aria-pressed', 'true');
+      await window.click('label:has(#infinite-rounds)');
+      await expect(window.locator('#rounds-container')).toBeHidden();
+      await expect(window.locator('#rr-schedule')).toHaveText('Every 30 seconds · Until stopped');
+      expect(await window.locator('#repeating-setup').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await window.click('#start-repeating-btn');
+      await expect(window.locator('#repeating-setup')).toBeHidden();
+      await window.click('#pause-repeating-btn');
+      await expect(window.locator('#pause-repeating-btn')).toHaveText('Resume');
+      await window.click('#repeating-view');
+      await expect(window.locator('#reminder-message')).toBeDisabled();
+      await window.click('#pause-repeating-btn');
+      await expect(window.locator('#pause-repeating-btn')).toHaveText('Pause');
+      await window.click('#start-repeating-btn');
+      await expect(window.locator('#reminder-message')).toBeEnabled();
+    }
   });
 
   test('Repeating Reminders starts successfully and displays countdown', async () => {
@@ -47,6 +93,8 @@ test.describe('Repeating Reminders E2E Tests', () => {
     // Verify timer display is visible and countdown has started
     const timerDisplay = window.locator('#repeating-timer-display');
     await expect(timerDisplay).toBeVisible();
+    await window.click('#repeating-view');
+    await window.click('#repeating-options summary');
     await expect(window.getByRole('checkbox', { name: 'Close all popups together' })).toBeEnabled();
 
     const timeLeft = window.locator('#repeating-time-left');
@@ -58,7 +106,8 @@ test.describe('Repeating Reminders E2E Tests', () => {
     await window.selectOption('#repeating-presets', 'custom');
     await window.fill('#reminder-interval', '0');
     await window.fill('#reminder-interval-seconds', '1');
-    await window.selectOption('#reminder-popups-count', '5');
+    await window.click('#repeating-options summary');
+    await window.click('#reminder-popups-count label:last-child');
     await window.click('#save-repeating-preset-btn');
     await window.fill('#repeating-preset-name-input', 'Placement test');
     await window.click('#confirm-save-repeating-preset-btn');
@@ -81,6 +130,7 @@ test.describe('Repeating Reminders E2E Tests', () => {
 
   test('Close now follows the saved preference and only dismisses repeating reminders', async () => {
     await window.click('.home-btn[data-mode="repeating-reminders"]');
+    await window.click('#repeating-options summary');
     const toggle = window.getByRole('checkbox', {name: 'Close all popups together'});
     await expect(toggle).not.toBeChecked();
     const count = () => electronApp.evaluate(({BrowserWindow}) =>
@@ -97,6 +147,7 @@ test.describe('Repeating Reminders E2E Tests', () => {
     await toggle.check();
     await window.reload();
     await window.click('.home-btn[data-mode="repeating-reminders"]');
+    await window.click('#repeating-options summary');
     await expect(toggle).toBeChecked();
     await window.evaluate(() => window.electronAPI.send('preview-reminder', {count:1, placement:'fixed', message:'Preview'}));
     await round(5);

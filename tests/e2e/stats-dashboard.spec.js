@@ -5,7 +5,7 @@ test('Fokus Stats Dashboard rendering and metrics update after focus session com
   let electronApp = null;
   try {
     // 1. Launch the Electron app using Playwright
-    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance'] });
+    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + test.info().outputPath('profile')] });
     const window = await electronApp.firstWindow();
 
     // 2. Open the Fokus Stats panel: click #menu-toggle, then click [data-modal="modal-focus-stats"]

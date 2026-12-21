@@ -20,7 +20,7 @@ test('first launch, skip, replay, practice and everyday preview', async ({}, inf
         await page.selectOption('#repeating-presets', 'concentration');
         await page.fill('#reminder-message', 'Unsaved message');
         await page.fill('#reminder-interval', '1');
-        await expect(page.locator('#reminder-summary')).toContainText('1 minute and 30 seconds');
+        await expect(page.locator('#reminder-summary')).toContainText('1 minute 30 seconds');
         await page.click('#header-title');
         await page.click('#change-quick-start');
         const pin = await page.locator('#quick-start-preset').inputValue();
@@ -31,11 +31,11 @@ test('first launch, skip, replay, practice and everyday preview', async ({}, inf
         await tile.focus();
         await page.keyboard.press('Enter');
         await expect(step).toContainText('Step 2 of 4');
-        await expect(page.locator('#reminder-summary')).toHaveText('Every 30 seconds, show 2 popups. Run for 3 rounds.');
-        await page.selectOption('#reminder-popups-count', '5');
+        await expect(page.locator('#reminder-summary')).toContainText('2 popups each time');
+        await page.click('#reminder-popups-count label:last-child');
         await page.click('#tour-next');
         await page.click('#tour-back');
-        await expect(page.locator('#reminder-popups-count')).toHaveValue('5');
+        await expect(page.locator('#reminder-popups-count input:checked')).toHaveValue('5');
         await page.click('#tour-next');
         await page.click('#preview-round');
         const previewCount = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter(w => w.getTitle() === 'Reminder preview').length);
@@ -53,11 +53,12 @@ test('first launch, skip, replay, practice and everyday preview', async ({}, inf
         await expect(page.locator('#reminder-message')).toHaveValue('Unsaved message');
         await expect(page.locator('#reminder-interval')).toHaveValue('1');
         await page.locator('label').filter({ has: page.locator('#infinite-rounds') }).click();
-        await expect(page.locator('#reminder-summary')).toContainText('Repeat until stopped.');
+        await expect(page.locator('#reminder-summary')).toContainText('Until stopped');
         await page.fill('#reminder-interval', '0');
         await page.fill('#reminder-interval-seconds', '0');
         await expect(page.locator('#preview-round')).toBeDisabled();
         await page.fill('#reminder-interval-seconds', '10');
+        await page.click('#repeating-options summary');
         await page.selectOption('#preview-position', 'fixed');
         await page.evaluate(() => window.electronAPI.send('show-popup', {type: 'Repeating Reminder', message:'Real reminder', closeDelay:60000}));
         await page.click('#preview-round');

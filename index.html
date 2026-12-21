@@ -417,6 +417,18 @@
         background-color: var(--input-bg); color: var(--text-color);
         transition: border-color 0.2s, box-shadow 0.2s;
       }
+      /* The shared modal style forces the transparent dark container color on selects. */
+      body.dark-mode select {
+        color-scheme: dark;
+        background-color: var(--input-bg) !important;
+      }
+      body.dark-mode select :is(option, optgroup) {
+        background-color: var(--input-bg);
+        color: var(--text-color);
+      }
+      body.dark-mode select :is(option, optgroup):disabled {
+        color: var(--timer-subtext);
+      }
       select:focus, input:focus, textarea:focus {
         outline: none; border-color: var(--header-grad-1);
         box-shadow: 0 0 0 3px rgba(106, 17, 203, 0.1);
@@ -1034,6 +1046,7 @@
       }
     </style>
     <link rel="stylesheet" href="./src/renderer/ui/customization.css">
+    <link rel="stylesheet" href="./src/renderer/ui/repeating.css">
   </head>
   <body>
     <!-- Startup Screen -->
@@ -1689,88 +1702,98 @@
 
       <!-- Repeating Reminders Config -->
       <div id="config-repeating-reminders" class="config-section">
-        <h3>Repeating Reminders Config</h3>
-        <div class="form-group">
-          <label for="repeating-presets">Repeating Presets:</label>
-          <div style="display: flex; gap: 10px;">
-            <select id="repeating-presets" style="flex: 1;">
-               <option value="custom">Custom</option>
-               <option value="concentration">Concentration - 30s</option>
-               <option value="high-intensity">High-Intensity - 20s</option>
-               <option value="quick-work">Quick Work - 1m</option>
-            </select>
-            <button class="action-btn" id="delete-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c; display: none;">Delete</button>
-            <button class="action-btn" id="save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: var(--header-grad-1);">Save Preset</button>
+        <h3>Repeating Reminders</h3>
+        <div id="repeating-timer-display" class="hidden timer-display">
+          <div id="repeating-caption">Next reminder in</div>
+          <div id="repeating-time-left">00:00</div>
+          <progress id="repeating-progress" aria-label="Time elapsed until next reminder"></progress>
+          <strong id="repeating-rounds-left"></strong>
+          <div id="repeating-frequency"></div>
+          <div id="repeating-quote"></div>
+        </div>
+        <fieldset id="repeating-setup">
+          <div class="form-group">
+            <label for="repeating-presets">Preset</label>
+            <div style="display: flex; gap: 10px;">
+              <select id="repeating-presets" style="flex: 1; min-width: 0;">
+                 <option value="custom">Custom</option>
+                 <option value="concentration">Concentration - 30s</option>
+                 <option value="high-intensity">High-Intensity - 20s</option>
+                 <option value="quick-work">Quick Work - 1m</option>
+              </select>
+              <button class="action-btn" id="delete-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c; display: none;">Delete</button>
+              <button class="action-btn" id="save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: var(--header-grad-1);">Save Preset</button>
+            </div>
+            <div id="save-repeating-preset-container" style="display: none; gap: 10px; margin-top: 10px;">
+               <input type="text" id="repeating-preset-name-input" placeholder="Preset name..." style="flex: 1;">
+               <button class="action-btn" id="confirm-save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #27ae60;">Save</button>
+               <button class="action-btn" id="cancel-save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c;">Cancel</button>
+            </div>
           </div>
-          <div id="save-repeating-preset-container" style="display: none; gap: 10px; margin-top: 10px;">
-             <input type="text" id="repeating-preset-name-input" placeholder="Preset name..." style="flex: 1;">
-             <button class="action-btn" id="confirm-save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #27ae60;">Save</button>
-             <button class="action-btn" id="cancel-save-repeating-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c;">Cancel</button>
+
+          <div class="rr-timing">
+            <div class="rr-group">
+              <strong>Remind me every</strong>
+              <div class="rr-row" id="repeating-shortcuts">
+                <button type="button" data-seconds="20">20s</button>
+                <button type="button" data-seconds="30">30s</button>
+                <button type="button" data-seconds="60">1m</button>
+                <button type="button" data-seconds="300">5m</button>
+                <button type="button" data-seconds="900">15m</button>
+              </div>
+              <div class="rr-row">
+                <label><input type="number" id="reminder-interval" value="15" min="0" placeholder="0"> min</label>
+                <label><input type="number" id="reminder-interval-seconds" value="0" min="0" max="59" placeholder="0"> sec</label>
+              </div>
+            </div>
+
+            <div class="rr-group">
+              <strong id="repeating-limit">Keep reminding me</strong>
+              <div class="rr-row" role="radiogroup" aria-labelledby="repeating-limit">
+                <label class="rr-choice"><input type="radio" name="rr-limit" id="infinite-rounds">Until I stop</label>
+                <label class="rr-choice"><input type="radio" name="rr-limit" id="finite-rounds" checked>A set number</label>
+              </div>
+              <div class="rr-row" id="rounds-container">
+                <button data-step="-1" aria-label="One fewer reminder">−</button>
+                <label><input type="number" id="reminder-rounds" min="1" value="5"><span id="rr-unit">reminders</span></label>
+                <button data-step="1" aria-label="One more reminder">+</button>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="form-group" style="display: flex; gap: 10px;">
-          <div style="flex: 1;">
-            <label for="reminder-interval">Reminder Interval (minutes):</label>
-            <input type="number" id="reminder-interval" placeholder="e.g. 15" min="0">
-          </div>
-          <div style="flex: 1;">
-            <label for="reminder-interval-seconds">Reminder Interval (seconds):</label>
-            <input type="number" id="reminder-interval-seconds" placeholder="e.g. 0" min="0" max="59">
-          </div>
-        </div>
-        <div class="form-group" id="rounds-container">
-          <label for="reminder-rounds">Number of Rounds:</label>
-          <input type="number" id="reminder-rounds" placeholder="e.g. 5" min="1">
-        </div>
-        <div class="form-group" id="popups-count-container">
-          <label for="reminder-popups-count">Popups per round:</label>
-          <select id="reminder-popups-count">
-            <option value="1" selected>1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label><input type="checkbox" id="close-all-reminders" data-editable-while-running> Close all popups together</label>
-        </div>
-        <div class="form-group">
-          <label class="toggle-switch">
-            <input type="checkbox" id="infinite-rounds">
-            <span class="slider"></span>
-          </label> Infinite Rounds
-          <div id="infinite-status" style="display: none; color: #27ae60; font-weight: bold; margin-top: 0.5rem;">
-            Infinite rounds selected
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="reminder-message">Custom Popup Message:</label>
-          <input type="text" id="reminder-message" value="Hello! If any distractions are open, please close them and get back to work.">
-        </div>
-        <div class="form-group">
-          <label for="reminder-autoclose">Autoclose Popup after (seconds):</label>
-          <input type="number" id="reminder-autoclose" placeholder="e.g. 10" min="1" value="10">
-        </div>
-        
+
+          <label for="reminder-message">What should the reminder say?</label>
+          <textarea id="reminder-message" rows="2">Hello! If any distractions are open, please close them and get back to work.</textarea>
+          <details id="repeating-options">
+            <summary>Popup settings <span id="repeating-popup-summary"></span></summary>
+            <div class="rr-group" id="popups-count-container">
+              <strong id="rr-count-label">Popups per reminder</strong>
+              <div class="rr-row" id="reminder-popups-count" role="radiogroup" aria-labelledby="rr-count-label">
+                <label class="rr-choice"><input type="radio" name="rr-popups" value="1" checked>1</label>
+                <label class="rr-choice"><input type="radio" name="rr-popups" value="2">2</label>
+                <label class="rr-choice"><input type="radio" name="rr-popups" value="3">3</label>
+                <label class="rr-choice"><input type="radio" name="rr-popups" value="4">4</label>
+                <label class="rr-choice"><input type="radio" name="rr-popups" value="5">5</label>
+              </div>
+            </div>
+            <label class="rr-delay">Close automatically after <input type="number" id="reminder-autoclose" min="1" required value="10"> seconds</label>
+            <label><input type="checkbox" id="close-all-reminders" data-editable-while-running> Close all popups together</label>
         <section id="reminder-preview" class="guide-card" aria-label="Reminder preview">
-          <p id="reminder-summary" role="status"></p>
           <label for="preview-position">Preview placement</label>
           <select id="preview-position"><option value="random">Random positions</option><option value="fixed">Fixed position</option></select>
           <label><input id="preview-sound" type="checkbox"> Play preview sound</label>
           <button id="preview-round" class="action-btn">Preview one round</button>
         </section>
-        <div id="repeating-timer-display" class="hidden timer-display">
-          <div id="repeating-time-left" style="font-size: 3rem; font-weight: 700; color: var(--timer-text);">00:00</div>
-          <div id="repeating-rounds-left" style="font-size: 1rem; color: var(--timer-subtext); margin-top: 0.5rem;">Rounds remaining: 0</div>
+          </details>
+          <div id="reminder-summary" role="status">
+            <strong id="rr-schedule"></strong>
+            <div id="rr-description"></div>
+          </div>
+        </fieldset>
+        <div class="rr-row">
+          <button class="action-btn" id="pause-repeating-btn" hidden>Pause</button>
+          <button class="action-btn start-btn" id="start-repeating-btn">▶ Start Reminders</button>
         </div>
-
-        <div style="display: flex; gap: 10px;">
-          <button class="action-btn start-btn" id="start-repeating-btn" style="flex: 2;">Start ▶</button>
-          <button class="action-btn" id="pause-repeating-btn" style="flex: 1; background: #f39c12; display: none;" title="Pause">
-            Pause <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-          </button>
-        </div>
+        <button id="repeating-view" aria-expanded="false" aria-controls="repeating-setup" hidden>View settings</button>
       </div>
 
       <!-- Pomo Style Config -->

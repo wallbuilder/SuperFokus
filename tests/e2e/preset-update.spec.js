@@ -6,7 +6,7 @@ test.describe('Preset Update E2E Tests', () => {
   let window;
 
   test.beforeEach(async () => {
-    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance'] });
+    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + test.info().outputPath('profile')] });
     window = await electronApp.firstWindow();
   });
 

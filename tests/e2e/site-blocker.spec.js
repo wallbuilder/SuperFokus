@@ -6,7 +6,7 @@ test.describe('Site Blocker E2E Tests', () => {
   let window;
 
   test.beforeEach(async () => {
-    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance'] });
+    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + test.info().outputPath('profile')] });
     window = await electronApp.firstWindow();
   });
 
@@ -46,7 +46,7 @@ test.describe('Site Blocker E2E Tests', () => {
   test('Site Blocker works on first turn-on after app restart even if previously active without alwaysRun', async () => {
     // Restart app after previous test left blocker active (with alwaysRun = false)
     await electronApp.close();
-    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance'] });
+    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + test.info().outputPath('profile')] });
     window = await electronApp.firstWindow();
 
     await window.click('#menu-toggle');

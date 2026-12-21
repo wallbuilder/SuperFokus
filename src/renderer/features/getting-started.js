@@ -1,13 +1,13 @@
 import { store } from '../utils/storage.js';
 import { ipcRenderer } from '../utils/ipc.js';
-import { repeatingState, checkRepeatingPresetDeviation } from './repeating.js';
+import { repeatingState } from './repeating.js';
 import { workflowState } from './workflows/workflows-state.js';
 import { initReminderPreview } from './reminder-preview.js';
 
 const byId = id => document.getElementById(id);
 const steps = [
     ['Choose a mode', 'Open Repeating Reminders to try a reminder that appears at regular intervals.'],
-    ['Understand a preset', 'This sample runs every 30 seconds for 3 rounds. Try changing Popups per round and read the summary.'],
+    ['Understand a preset', 'This sample runs every 30 seconds for 3 rounds. Try changing Popups per reminder and read the summary.'],
     ['Preview one round', 'Choose a placement, then select Preview one round. Dismiss preview closes the whole sample.'],
     ['Find Quick Start', 'Quick Start launches the preset named on its tile. Use Change preset whenever you want to pin another.']
 ];
@@ -25,6 +25,9 @@ export async function initGettingStarted(returnToHome, switchMode) {
     const targets = [tile, countGroup, preview, quick];
     let step = -1;
     let snapshot;
+    const options = byId('repeating-options');
+    let wasOpen;
+    const popupInputs = [...byId('reminder-popups-count').querySelectorAll('input')];
     let fromSettings = false;
     let restricted = [];
 
@@ -43,7 +46,7 @@ export async function initGettingStarted(returnToHome, switchMode) {
     function clearStep() {
         for (const el of restricted) el.inert = false;
         restricted = [];
-        preview.prepend(summary);
+        byId('repeating-setup').append(summary);
         targets.forEach(el => el.classList.remove('tour-target'));
         ipcRenderer.send('dismiss-reminder-preview');
     }
@@ -87,19 +90,24 @@ export async function initGettingStarted(returnToHome, switchMode) {
         fromSettings = replay;
         invitation.hidden = true;
         byId('modal-customization').classList.remove('active');
+        wasOpen = options.open;
+        options.open = true;
+        const originalInfinite = byId('infinite-rounds').checked;
         const values = {
             'repeating-presets': 'custom', 'reminder-interval': '0', 'reminder-interval-seconds': '30',
-            'reminder-rounds': '3', 'reminder-popups-count': '2', 'infinite-rounds': false,
+            'reminder-rounds': '3', 'finite-rounds': true, 'reminder-autoclose': '10',
             'reminder-message': 'Take a breath and check your focus.', 'preview-position': 'random', 'preview-sound': false
         };
         snapshot = Object.entries(values).map(([id, sample]) => {
             const el = byId(id);
-            const prop = el.type === 'checkbox' ? 'checked' : 'value';
+            const prop = ['checkbox','radio'].includes(el.type) ? 'checked' : 'value';
             const original = el[prop];
             el[prop] = sample;
             return { el, prop, original };
         });
-        byId('infinite-rounds').dispatchEvent(new Event('change'));
+        snapshot.push({el: popupInputs.find(input => input.checked), prop: 'checked', original: true});
+        snapshot.push({el: byId('infinite-rounds'), prop: 'checked', original: originalInfinite});
+        popupInputs[1].checked = true;
         refresh();
         showStep(0);
     }
@@ -108,7 +116,7 @@ export async function initGettingStarted(returnToHome, switchMode) {
         clearStep();
         for (const { el, prop, original } of snapshot) el[prop] = original;
         byId('infinite-rounds').dispatchEvent(new Event('change'));
-        checkRepeatingPresetDeviation();
+        options.open = wasOpen;
         refresh();
         step = -1;
         guide.hidden = true;
