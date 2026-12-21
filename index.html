@@ -1049,6 +1049,7 @@
     <link rel="stylesheet" href="./src/renderer/ui/repeating.css">
     <link rel="stylesheet" href="./src/renderer/ui/stats.css">
     <link rel="stylesheet" href="./src/renderer/ui/mode-guides.css">
+    <link rel="stylesheet" href="./src/renderer/ui/blocker.css">
   </head>
   <body>
     <!-- Startup Screen -->
@@ -1406,65 +1407,43 @@
             <span class="modal-close">✕</span>
             <h2>Site Blocker</h2>
             
-            <style>
-                .site-blocker-island .form-group { margin-bottom: 0 !important; }
-            </style>
-            <div class="site-blocker-island" style="display: flex; flex-direction: column; gap: 15px; background: var(--bg-grad-1); padding: 25px; border-radius: 15px; border: 1px solid var(--border-color); box-shadow: inset 0 2px 10px rgba(0,0,0,0.05);">
-            
-            <div class="form-group">
-                <label for="site-blocker-enabled">Site Blocker Switch:</label>
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <label class="toggle-switch">
-                      <input type="checkbox" id="site-blocker-enabled">
-                      <span class="slider"></span>
-                    </label> <span>Active</span>
+            <div class="site-blocker-island">
+              <div class="sb-row">
+                <label class="toggle-switch"><input type="checkbox" id="site-blocker-enabled" aria-label="Website blocking"><span class="slider"></span></label>
+                <strong>Website blocking</strong>
+                <span id="blocker-confirmed"></span>
+              </div>
+              <div id="blocker-status-display" role="status"></div>
+              <fieldset id="blocker-editor">
+                <legend>What would you like to do?</legend>
+                <div class="sb-choices">
+                  <label><input type="radio" name="site-mode" value="block" checked> Block sites
+                    <small>Keep other websites available for everyday work.</small></label>
+                  <label><input type="radio" name="site-mode" value="allow"> Allow only
+                    <small>Restrict browsing to selected sites for strict focus.</small></label>
                 </div>
-                <small class="warning-text" style="display: block; margin-top: 5px;">System-wide blocking requires Administrator privileges. You will be prompted to grant permissions when activating this feature.</small>
-                <div id="blocker-status-display" style="font-size: 0.85rem; margin-top: 8px; font-weight: 600;"></div>
-                </div>
-            <div class="form-group">
-                <label class="toggle-switch">
-                  <input type="checkbox" id="site-blocker-always-run">
-                  <span class="slider"></span>
-                </label> Continue running even if other Fokus Modes are active
-            </div>
-
-            <div class="form-group">
-              <label for="site-blocker-mode">Blocker Mode:</label>
-              <select id="site-blocker-mode">
-                <option value="block">Block only entered websites</option>
-                <option value="allow">Allow only entered websites</option>
-              </select>
-            </div>
-
-            <div id="proxy-message" style="display:none; margin-top:10px; padding:10px; background:#fff3cd; border:1px solid #ffeaa7; border-radius:4px; color: #856404;">
-              <strong>⚠️ Allow-only Mode Setup Required:</strong> <br/>
-              1. Set browser proxy to <code>localhost:8080</code> (System Settings → Network → Proxy)<br/>
-              2. Only listed domains will be accessible<br/>
-              3. All other sites will return "Site Blocked"
-            </div>
-<div id="block-message" style="display:none; margin-top:10px; padding:10px; background:#d4edda; border:1px solid #c3e6cb; border-radius:4px; color: #155724;">
-  <strong>✓ Block Mode Info:</strong> <br/>
-  1. Listed sites are blocked via system hosts file<br/>
-  2. <strong>IMPORTANT:</strong> Disable "DNS over HTTPS" in browser settings (or blocking won't work)<br/>
-  3. Clear browser cache and fully restart the browser after enabling
-</div>
-
-            <div class="form-group">
-              <label for="domain-list">Domain List (one per line):</label>
-              <textarea id="domain-list" placeholder="e.g. youtube.com&#10;reddit.com"></textarea>
-              <small style="color: var(--timer-subtext);">Blocks all webpages connected to the domain.</small>
-            </div>
-
-            <div class="form-group">
-              <label for="url-list">Specific URLs List (one per line):</label>
-              <textarea id="url-list" placeholder="e.g. https://youtube.com/shorts&#10;https://twitter.com/home"></textarea>
-              <small style="color: var(--timer-subtext);">Blocks only the specific URLs provided. For example, block youtube.com/shorts but allow youtube.com/watch</small>
-            </div>
-            
-            <button class="action-btn" id="save-blocker-btn" style="background: #3498db;">Save & Apply Blocker</button>
-            <button class="action-btn" id="clear-blocker-btn" style="background: #e74c3c; margin-top: 10px;">Clear All Blocks (Failsafe)</button>
-            
+                <section id="domain-editor"></section>
+                <details id="collections"><summary>Website collections</summary>
+                  <div class="sb-row"><select aria-label="Collection" id="collection-list"></select><button id="collection-add">Add collection</button></div>
+                  <p id="collection-preview"></p>
+                  <div class="sb-row"><input type="text" id="collection-name" placeholder="Name this list" aria-label="New collection name"><button id="collection-save">Save collection</button></div>
+                </details>
+                <details><summary>Specific pages</summary>
+                  <p>Page paths work for HTTP requests through the proxy. For HTTPS, the proxy can only see the website. In Allow only mode an HTTPS entry allows the whole host.</p>
+                  <section id="url-editor"></section>
+                </details>
+                <details><summary>Advanced settings</summary>
+                  <label><input type="checkbox" id="site-blocker-always-run"> Resume blocking when SuperFokus starts</label>
+                </details>
+                <details><summary id="setup-count">Setup requirements</summary>
+                  <p id="setup-auto"></p>
+                  <label id="setup-manual"><input type="checkbox" id="browser-confirmed"> I checked my browser’s proxy settings</label>
+                  <details><summary>View setup instructions</summary><p id="setup-text"></p></details>
+                </details>
+              </fieldset>
+              <div id="blocker-summary" class="mode-summary" aria-live="polite"></div>
+              <button class="action-btn start-btn" id="save-blocker-btn">Save and Apply</button>
+              <div class="sb-row"><button id="blocker-off">Turn off blocking</button><button id="clear-blocker-btn">Clear all blocks</button></div>
             </div>
         </div>
     </div>
@@ -1576,7 +1555,7 @@
         <h2>Side Bar</h2>
         <div class="menu-item" data-modal="modal-session-history">📜 Session History</div>
         <div class="menu-item" data-modal="modal-focus-stats">📊 Fokus Stats</div>
-        <div class="menu-item" data-modal="modal-site-blocker">🔒 Site Blocker</div>
+        <button id="site-card" class="menu-item" data-modal="modal-site-blocker"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z"/></svg>Site Blocker<span id="site-card-state">Loading…</span></button>
 
         <div class="menu-item" data-modal="modal-customization">⚙️ Customization</div>
         <div class="menu-item" data-modal="modal-about">ℹ️ About</div>

@@ -133,20 +133,20 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
 
 ### Essential
 
-- [ ] Make Site Blocker visually distinct from every other option in the sidebar.
+- [x] Make Site Blocker visually distinct from every other option in the sidebar.
   Give it a dedicated card between Fokus Stats and Customization. Replace the
   padlock with a shield. Use extra padding, a subtle accent background and
   outline, and a soft glow when active. Match every theme.
   Show live status below the title, e.g. "Active · 6 websites blocked".
 
-- [ ] Redesign the Site Blocker modal around the user's choices. Start with a
+- [x] Redesign the Site Blocker modal around the user's choices. Start with a
   "Website blocking" switch and the current status. Follow with the mode,
   website count and editable list. Group less common controls under
   "Specific pages", "Advanced settings" and "Setup instructions".
   Put the live summary above "Save and Apply" and keep "Clear all blocks"
   accessible below it.
 
-- [ ] Replace the mode dropdown with two selectable cards under "What would you
+- [x] Replace the mode dropdown with two selectable cards under "What would you
   like to do?" Make the selected mode clear in every theme.
   - Block sites — Block selected websites and allow everything else.
   Recommend this for everyday use.
@@ -154,13 +154,13 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
   Recommend this for strict focus sessions. Warn users about the restriction
   before applying it. Update list labels and help text to match the mode.
 
-- [ ] Replace the one-per-line text boxes with editable lists for websites and
+- [x] Replace the one-per-line text boxes with editable lists for websites and
   specific pages. Show a count and give each entry Edit and Remove actions.
   Add entries with Enter or the + button. Clean up pasted addresses, flag
   invalid entries and detect duplicates. Preserve bulk input through
   "Add multiple websites" and provide search for longer lists.
 
-- [ ] Keep the sidebar, Dashboard Quick Look and modal in sync with the blocking
+- [x] Keep the sidebar, Dashboard Quick Look and modal in sync with the blocking
   service. Show success only after the service confirms the change. Keep the
   last confirmed status visible while edits are pending. Pair colors with text.
   - Grey — Inactive
@@ -172,26 +172,26 @@ Unchecked tasks are open ("[ ]"). Checked tasks are complete ("[X]").
 
 ### High priority
 
-- [ ] Turn technical setup instructions into a collapsible checklist with a
+- [x] Turn technical setup instructions into a collapsible checklist with a
   progress count, e.g. "Setup requirements · 2/3". Show only the steps needed
   for the selected mode, such as adding websites, granting administrator
   permission or configuring the browser. Put detailed proxy, DNS and cache
   guidance behind "View setup instructions". Distinguish automatic checks
   from steps the user must confirm manually.
 
-- [ ] Separate "Turn off blocking" from "Clear all blocks". Turning blocking off
+- [x] Separate "Turn off blocking" from "Clear all blocks". Turning blocking off
   keeps the website list. Clearing all blocks removes all blocking rules
   after confirmation. Keep this recovery action easy to find but visually
   secondary to "Save and Apply".
 
-- [ ] Show a live summary of what will happen when changes are applied. Update
+- [x] Show a live summary of what will happen when changes are applied. Update
   the mode, counts and wording as the user edits the rules.
   - Block sites — 6 websites will be blocked. All other websites will remain accessible.
   - Allow only — Only 4 websites will be accessible. All other websites will be blocked.
 
 ### Medium priority
 
-- [ ] Add quick collections for Social media, Entertainment, Gaming and Shopping.
+- [x] Add quick collections for Social media, Entertainment, Gaming and Shopping.
   Preview the websites before adding them. Let users save and reuse custom
   collections through the preset system, e.g. Studying, Exam preparation,
   Deep work, No social media or Distraction-free mornings.

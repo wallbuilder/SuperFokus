@@ -85,7 +85,7 @@ function render() {
     const seconds = selected?.seconds;
     field('clock').textContent = seconds == null ? '' : Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0');
     field('detail').textContent = selected?.detail || '';
-    field('blocker-state').textContent = snapshot.blocker;
+    if (!document.getElementById('site-card').dataset.state) field('blocker-state').textContent = snapshot.blocker;
     stop.disabled = !selected;
     pause.disabled = !selected || selected.waiting;
     pause.classList.toggle('resume', Boolean(selected?.paused));

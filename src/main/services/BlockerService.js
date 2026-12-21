@@ -1,3 +1,4 @@
+const permits = require('./proxy-rules');
 const { ipcMain, app } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -30,8 +31,15 @@ const helperPath = app.isPackaged
     : path.join(__dirname, '../fokus-sb-helper.js');
 let blocksApplied = false;
 let blockerStatus = 'Off';
+let pendingRules = null;
+const testMode = process.argv.includes('--no-single-instance');
 
 function reportBlockerStatus(status, message) {
+    if (pendingRules && status !== 'Failed') {
+        blockerRules = pendingRules;
+        store?.set('blocker-rules', blockerRules);
+    }
+    pendingRules = null;
     blockerStatus = status;
     if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
         const channel = status === 'Failed' ? 'blocker-error' : 'blocker-status';
@@ -146,7 +154,10 @@ function closeExistingProxy() {
     });
 }
 
-function startProxy(targetHosts, targetUrls, mode = 'allow') {
+function startProxy(targetHosts, targetUrls, mode) {
+    const ready = () => setMacProxy(true, () => reportBlockerStatus('On',
+        mode === 'allow' ? 'Allow only · Proxy active' : 'Domains and HTTP page rules active'));
+    if (testMode) return setTimeout(ready,50);
     closeExistingProxy().then(() => {
         const parsedUrls = [];
         if (targetUrls) {
@@ -160,67 +171,34 @@ function startProxy(targetHosts, targetUrls, mode = 'allow') {
         }
         const server = http.createServer((req, res) => {
             const host = (req.headers.host || '').split(':')[0].toLowerCase();
-            const fullUrl = `http://${host}${req.url}`;
-            const isHostMatch = targetHosts.has(host) || targetHosts.has('www.' + host) ||
-                              host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
-
-            let isUrlMatch = false;
+            let fullUrl;
             try {
-                const requested = new URL(fullUrl);
-                isUrlMatch = parsedUrls.some(target => {
-                    return target.hostname === requested.hostname &&
-                           requested.pathname.startsWith(target.pathname);
-                });
-            } catch (e) {}
-
-            if (mode === 'allow') {
-                if (isHostMatch || isUrlMatch) {
-                    res.writeHead(200, {'Content-Type': 'text/html'});
-                    res.end('<html><body><h1>✓ Allowed by SuperFokus</h1></body></html>');
-                } else {
-                    res.writeHead(503, {'Content-Type': 'text/html'});
-                    res.end('<html><body style="font-family:Arial;margin:50px;background:#f8d7da;"><h1>⚠️ Service Unavailable</h1><p>This service is temporarily not operational during your focus session.</p></body></html>');
-                }
-            } else {
-                // Block mode
-                if (targetHosts.has(host) || targetHosts.has('www.' + host) || isUrlMatch) {
-                    res.writeHead(403, {'Content-Type': 'text/html'});
-                    res.end('<html><body style="font-family:Arial;margin:50px;background:#f8d7da;"><h1>⚠️ Blocked by SuperFokus</h1><p>This URL is restricted during your focus session.</p></body></html>');
-                } else {
-                    // Transparent proxy pass-through for unblocked HTTP traffic
-                    const options = { hostname: host, port: 80, path: req.url, method: req.method, headers: req.headers };
-                    const proxyReq = http.request(options, (proxyRes) => {
-                        res.writeHead(proxyRes.statusCode, proxyRes.headers);
-                        proxyRes.pipe(res);
-                    });
-                    proxyReq.on('error', () => { res.writeHead(502); res.end(); });
-                    req.pipe(proxyReq);
-                }
+                const dest = new URL(req.url, 'http://' + host);
+                if (dest.protocol !== 'http:' || dest.hostname !== host) throw Error();
+                fullUrl = dest.href;
+            } catch { res.writeHead(400); res.end(); return; }
+            const allowed = permits(mode, targetHosts, parsedUrls, host, new URL(fullUrl).pathname);
+            if (!allowed) {
+                res.writeHead(403, {'Content-Type':'text/plain'});
+                return res.end('Blocked by SuperFokus');
             }
+            const requested = new URL(fullUrl);
+            const proxyReq = http.request({ hostname: host, port: Number(requested.port || 80), path: requested.pathname + requested.search,
+                method:req.method, headers:req.headers }, proxyRes => {
+                res.writeHead(proxyRes.statusCode, proxyRes.headers);
+                proxyRes.pipe(res);
+            });
+            proxyReq.on('error', () => { res.writeHead(502); res.end(); });
+            req.pipe(proxyReq);
         });
         server.on('error', (err) => {
-            console.error('[Proxy] Server error:', err.message);
+            if (server === proxyServer) { proxyServer = null; reportBlockerStatus('Failed', err.message); }
         });
         server.on('connect', (req, clientSocket, head) => {
             const host = req.url.split(':')[0].toLowerCase();
             const port = req.url.split(':')[1] || 443;
             
-            let isHostMatch = targetHosts.has(host) || targetHosts.has('www.' + host) ||
-                              host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
-
-            let isUrlHostMatch = parsedUrls.some(target => target.hostname === host || target.hostname === 'www.' + host || 'www.' + target.hostname === host);
-
-            let allowConnection = false;
-            
-            if (mode === 'allow') {
-                allowConnection = isHostMatch || isUrlHostMatch;
-            } else {
-                // In block mode, if the whole host is blocked, deny connection.
-                // If only the URL matches the host, we MUST allow connection here (because we cannot see HTTPS paths), 
-                // so we don't accidentally break the entire domain for the user.
-                allowConnection = !(targetHosts.has(host) || targetHosts.has('www.' + host));
-            }
-
+            const allowConnection = permits(mode, targetHosts, parsedUrls, host);
             if (allowConnection) {
                 const serverSocket = net.connect(port, host, () => {
                     clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
@@ -240,17 +218,19 @@ function startProxy(targetHosts, targetUrls, mode = 'allow') {
         });
         proxyServer = server;
         server.listen(8080, '127.0.0.1', () => {
+            if (process.platform !== 'win32') return ready();
             if (process.platform === 'win32') {
                 exec('reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyEnable /t REG_DWORD /d 1 /f', (err1) => {
                     if (err1) {
-                        console.error('[Proxy] Failed to enable proxy:', err1);
+                        reportBlockerStatus('Failed', err1.message);
                         return;
                     }
                     exec('reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyServer /t REG_SZ /d 127.0.0.1:8080 /f', (err2) => {
                         if (!err2) {
                             refreshWindowsProxy();
+                            ready();
                         } else {
-                            console.error('[Proxy] Failed to set proxy server:', err2);
+                            reportBlockerStatus('Failed', err2.message);
                         }
                     });
                 });
@@ -366,29 +346,16 @@ function registerIpcHandlers() {
 
     ipcMain.on('update-blocker-rules', async (event, rules) => {
         if (!windowManager.isOriginSafe(event)) return;
-        const sanitized = sanitizeRules(rules);
-        blockerRules = sanitized;
-        const activeStore = store || await ensureStore();
-        if (activeStore) activeStore.set('blocker-rules', sanitized);
-        updateRules(sanitized);
+        if (pendingRules || event.sender !== windowManager.mainWindow?.webContents) return;
+        pendingRules = sanitizeRules(rules);
+        await ensureStore();
+        updateRules(pendingRules);
     });
 
-    ipcMain.on('clear-all-blocks', async (event) => {
-        if (!windowManager.isOriginSafe(event)) return;
-        stopProxy();
-        blockerRules.active = false;
-        const activeStore = store || await ensureStore();
-        if (activeStore) activeStore.set('blocker-rules', blockerRules);
-        setMacProxy(false, () => {
-            runElevated('clear', [], (error) => {
-                if (error) {
-                    reportBlockerStatus('Failed', 'Failed to clear all blocks.');
-                } else {
-                    blocksApplied = false;
-                    reportBlockerStatus('Off', 'All blocks cleared');
-                }
-            });
-        });
+    ipcMain.on('clear-all-blocks', async event => {
+        if (!windowManager.isOriginSafe(event) || event.sender !== windowManager.mainWindow?.webContents || pendingRules) return;
+        pendingRules = sanitizeRules({mode:'block', active:false, domains:[], urls:[]});
+        updateRules(pendingRules);
     });
 
     ipcMain.on('blocker-start', (event, data) => {
@@ -470,12 +437,10 @@ function updateRules(rules) {
     if (rules.mode === 'allow' && rules.active && (allHosts.size > 0 || allUrls.size > 0)) {
         const finishAllowMode = () => {
             startProxy(allHosts, allUrls, 'allow');
-            setMacProxy(true, () => {
-                reportBlockerStatus('On', '✓ Allow-only mode ACTIVE.');
-            });
         };
         if (blocksApplied || hasActiveHostsBlocks()) {
-            runElevated('clear', [], () => {
+            runElevated('clear', [], error => {
+                if (error) return reportBlockerStatus('Failed', error.message);
                 blocksApplied = false;
                 finishAllowMode();
             });
@@ -502,9 +467,6 @@ function updateRules(rules) {
         if (domains.length === 0 && !blocksApplied && !hasActiveHostsBlocks()) {
             // Only URL blocking requested, no hosts file modification needed
             startProxy(allHosts, allUrls, 'block');
-            setMacProxy(true, () => {
-                reportBlockerStatus('On', 'Domains & URLs blocked successfully');
-            });
             return;
         }
 
@@ -524,9 +486,6 @@ function updateRules(rules) {
                     
                     if (allUrls.size > 0) {
                         startProxy(allHosts, allUrls, 'block');
-                        setMacProxy(true, () => {
-                            reportBlockerStatus('On', 'Domains & URLs blocked successfully');
-                        });
                     } else {
                         stopProxy();
                         setMacProxy(false, () => {

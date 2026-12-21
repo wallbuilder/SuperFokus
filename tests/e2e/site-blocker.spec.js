@@ -78,3 +78,48 @@ test.describe('Site Blocker E2E Tests', () => {
     await expect(statusDisplay).toContainText('Domains blocked');
   });
 });
+
+test('collections, bulk edits, confirmation, off and clear', async ({},info) => {
+    const app = await electron.launch({args:['src/main/main.js','--no-single-instance','--test-profile='+info.outputPath('profile')]});
+    try {
+        const p = await app.firstWindow();
+        await p.click('#quick-blocker');
+        await p.click('#collections summary');
+        await expect(p.locator('#domain-editor li')).toHaveCount(0);
+        await p.click('#collection-add');
+        await p.click('#collection-add');
+        await expect(p.locator('#domain-editor li')).toHaveCount(3);
+        await p.fill('#collection-name','Work');
+        await p.click('#collection-save');
+        await p.fill('#domain-list','www.example.org\nhttps://sample.com/');
+        await p.click('#domain-editor .sb-add');
+        await expect(p.locator('#domain-editor li')).toHaveCount(5);
+        await p.locator('#domain-editor li button').first().click();
+        await p.fill('#domain-list','edited.example');
+        await p.press('#domain-list','Enter');
+        await p.fill('#domain-editor input','edited');
+        await expect(p.locator('#domain-editor li')).toHaveCount(1);
+        await p.fill('#domain-editor input','');
+        await p.click('label.toggle-switch:has(#site-blocker-enabled) .slider');
+        await p.check('[name=site-mode][value=allow]');
+        p.once('dialog', dialog=>dialog.dismiss());
+        await p.click('#save-blocker-btn');
+        await expect(p.locator('#blocker-confirmed')).toHaveText('Inactive');
+        p.once('dialog', dialog=>dialog.accept());
+        await p.click('#save-blocker-btn');
+        await expect(p.locator('#site-card-state')).toContainText('5 allowed');
+        await p.click('#blocker-off');
+        await expect(p.locator('#blocker-confirmed')).toHaveText('Inactive');
+        await expect(p.locator('#domain-editor li')).toHaveCount(5);
+        p.once('dialog',dialog=>dialog.dismiss());
+        await p.click('#clear-blocker-btn');
+        await expect(p.locator('#domain-editor li')).toHaveCount(5);
+        p.once('dialog',dialog=>dialog.accept());
+        await p.click('#clear-blocker-btn');
+        await expect(p.locator('#domain-editor li')).toHaveCount(0);
+        await p.reload();
+        await p.click('#quick-blocker');
+        await expect(p.locator('#domain-editor li')).toHaveCount(0);
+        await expect(p.locator('#collection-list')).toContainText('Work');
+    } finally { await app.close(); }
+});
