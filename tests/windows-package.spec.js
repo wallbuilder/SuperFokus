@@ -10,7 +10,18 @@ for (const upgrade of [false,true]) {
         const saved = {
             migratedToElectronStore:true, startupSplashSeconds:0, totalFocusTime:91,
             dashboardQuickStart:'repeating/concentration', themeMode:'ice',
-            workflowPresets:{ Short:[{ type:'break',duration:0.05,cycles:1 }] }
+            customPomoPresets:{
+                'My Pomo':{ sequence:[{ type:'work',duration:35 },{ type:'break',duration:7 }], repeats:'2' },
+                'Legacy Pomo':[{ type:'work',duration:20 },{ type:'break',duration:5 }]
+            },
+            repeatingPresets:{
+                'My Reminder':{ intervalMins:0, intervalSecs:45, rounds:4, message:'Stretch break', popupsCount:2 }
+            },
+            sprintPresets:{
+                'My Sprint':{ durationVal:'5', customMins:null, tasks:'Task A\nTask B', autostart:true }
+            },
+            workflowPresets:{ Short:[{ type:'break',duration:0.05,cycles:1 }] },
+            siteCollections:{ 'Study Pack':['example.org'] }
         };
         if (upgrade) fs.writeFileSync(path.join(profile,'config.json'),JSON.stringify(saved));
         for (const restart of [false,true]) {
@@ -24,14 +35,27 @@ for (const upgrade of [false,true]) {
                 await expect(page.locator('#about-version')).toHaveText('SuperFokus v'+version);
                 expect(await page.evaluate(() => devicePixelRatio)).toBeCloseTo(scale,1);
                 expect(await app.evaluate(({app}) => app.getPath('userData'))).toBe(profile);
-                if (!upgrade && !restart) await page.click('#skip-tour');
+                if (!upgrade && !restart) {
+                    await expect(page.locator('#tour-invitation')).toBeVisible();
+                    await expect(page.locator('#tour-name')).toHaveText('Getting started with SuperFokus');
+                    await page.click('#skip-tour');
+                }
                 await expect(page.locator('#tour-invitation')).toBeHidden();
                 if (upgrade) {
                     await expect(page.locator('body')).toHaveClass(/ice-mode/);
                     await expect(page.locator('#quick-start-name')).toContainText('Concentration');
                     const read = key => page.evaluate(k => window.electronAPI.store.get(k),key);
                     expect((await read('focusArchiveV1')).totalFocusTime).toBe(91);
+                    expect(await read('customPomoPresets')).toEqual(saved.customPomoPresets);
+                    expect(await read('repeatingPresets')).toEqual(saved.repeatingPresets);
+                    expect(await read('sprintPresets')).toEqual(saved.sprintPresets);
                     expect(await read('workflowPresets')).toEqual(saved.workflowPresets);
+                    expect(await read('siteCollections')).toEqual(saved.siteCollections);
+                    await expect(page.locator('#pomo-presets option[value="custom-preset-My Pomo"]')).toHaveCount(1);
+                    await expect(page.locator('#pomo-presets option[value="custom-preset-Legacy Pomo"]')).toHaveCount(1);
+                    await expect(page.locator('#repeating-presets option[value="custom-preset-My Reminder"]')).toHaveCount(1);
+                    await expect(page.locator('#sprint-presets option[value="custom-preset-My Sprint"]')).toHaveCount(1);
+                    await expect(page.locator('#workflow-presets option[value="custom-preset-Short"]')).toHaveCount(1);
                     if (!restart) {
                         await page.click('.home-btn[data-mode="workflows"]');
                         await page.selectOption('#workflow-presets','custom-preset-Short');
