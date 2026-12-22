@@ -259,7 +259,7 @@ class WindowManager {
     showReminderPreview({ count, placement, message }) {
         this.dismissReminderPreview();
         for (let i = 0; i < count; i++) {
-            const options = { width: 500, height: 350, parent: this.mainWindow, alwaysOnTop: true, resizable: false, show: false };
+            const options = { width: 500, height: 350, parent: this.mainWindow, alwaysOnTop: true, resizable: false, show: false, autoHideMenuBar: true };
             if (placement === 'random') {
                 this.scatterPopup(options, [...this.previewWindows]);
             } else {
@@ -270,6 +270,7 @@ class WindowManager {
                 options.y = area.y + Math.floor((area.height - options.height) / 2);
             }
             const win = this._createWindow(options);
+            if (process.platform !== 'darwin') win.removeMenu();
             this.previewWindows.add(win);
             win.webContents.once('did-finish-load', () => {
                 win.webContents.send('set-theme', this.currentThemeData);
@@ -326,6 +327,7 @@ class WindowManager {
                 alwaysOnTop: true,
                 frame: true,
                 resizable: false,
+                autoHideMenuBar: true,
             };
 
             if (isBlocking) {
@@ -345,6 +347,7 @@ class WindowManager {
             }
 
             targetWin = this._createWindow(winOptions);
+            if (process.platform !== 'darwin') targetWin.removeMenu();
 
             if (!this.popupWindows) {
                 this.popupWindows = new Set();
@@ -487,7 +490,9 @@ class WindowManager {
             alwaysOnTop: true,
             frame: true,
             resizable: true,
+            autoHideMenuBar: true,
         });
+        if (process.platform !== 'darwin') this.timerWindow.removeMenu();
 
         try {
             this.timerWindow.setAlwaysOnTop(true, 'floating');

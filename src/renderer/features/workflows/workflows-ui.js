@@ -282,6 +282,7 @@ export function setupWorkflowEventListeners() {
             window.workflowStack.style.backgroundColor = 'rgba(255, 255, 255, 0.05)';
 
             const ph = getPlaceholder();
+            const isReorder = window._draggedWorkflowItem.index !== null;
             if (window._draggedWorkflowItem.type) {
                 const labels = {
                     'pomo': 'Pomo Style',
@@ -289,15 +290,31 @@ export function setupWorkflowEventListeners() {
                     'repeating': 'Repeating Reminders',
                     'break': 'Break Block'
                 };
+                ph.style.border = '2px dashed var(--accent-color)';
+                ph.style.background = 'var(--timer-bg)';
+                ph.style.opacity = '0.5';
+                ph.style.minHeight = '60px';
+                ph.style.height = '';
+                ph.style.padding = '12px';
                 ph.innerHTML = `<div style="font-weight: 600; color: var(--heading-color);">${labels[window._draggedWorkflowItem.type] || 'Block'}</div><small style="color: var(--timer-subtext);">Drop to add</small>`;
-            } else if (window._draggedWorkflowItem.index !== null) {
-                ph.innerHTML = `<div style="font-weight: 600; color: var(--heading-color);">Move Block</div>`;
+            } else if (isReorder) {
+                // Use a slim drop-line indicator during reorder so lower blocks never jump out from under the cursor.
+                ph.style.border = 'none';
+                ph.style.background = 'var(--accent-color)';
+                ph.style.opacity = '0.9';
+                ph.style.minHeight = '0';
+                ph.style.height = '6px';
+                ph.style.padding = '0';
+                ph.innerHTML = '';
             }
 
-            const children = Array.from(window.workflowStack.children).filter(c => c !== ph && c.classList.contains('workflow-block') && c.style.display !== 'none');
+            const allBlocks = Array.from(window.workflowStack.children).filter(c => c !== ph && c.classList.contains('workflow-block') && c.style.display !== 'none');
+            const draggedEl = isReorder ? allBlocks[window._draggedWorkflowItem.index] : null;
+            const targets = draggedEl ? allBlocks.filter(c => c !== draggedEl) : allBlocks;
+
             let inserted = false;
-            for (let i = 0; i < children.length; i++) {
-                const child = children[i];
+            for (let i = 0; i < targets.length; i++) {
+                const child = targets[i];
                 const rect = child.getBoundingClientRect();
                 const childMidY = rect.top + rect.height / 2;
                 if (e.clientY < childMidY) {
@@ -306,9 +323,7 @@ export function setupWorkflowEventListeners() {
                     break;
                 }
             }
-            if (!inserted && children.length > 0) {
-                window.workflowStack.appendChild(ph);
-            } else if (children.length === 0) {
+            if (!inserted) {
                 window.workflowStack.appendChild(ph);
             }
         });
@@ -323,31 +338,37 @@ export function setupWorkflowEventListeners() {
             e.preventDefault();
             window.workflowStack.style.backgroundColor = '';
             const ph = document.getElementById('workflow-drop-placeholder');
-            
-            // Calculate index where the placeholder is
+            const data = e.dataTransfer.getData('text/plain');
+
+            if (data.startsWith('reorder:')) {
+                const fromIndex = parseInt(data.split(':')[1], 10);
+                let targetIndex = workflowBlocks.length - 1;
+                if (ph && ph.parentNode === window.workflowStack) {
+                    const allBlocks = Array.from(window.workflowStack.children).filter(c => c.classList.contains('workflow-block'));
+                    const draggedEl = allBlocks[fromIndex];
+                    const ordered = Array.from(window.workflowStack.children).filter(c =>
+                        (c.classList.contains('workflow-block') && c !== draggedEl) || c === ph
+                    );
+                    targetIndex = ordered.indexOf(ph);
+                    if (targetIndex < 0) targetIndex = workflowBlocks.length - 1;
+                    ph.remove();
+                }
+                if (!isNaN(fromIndex) && fromIndex >= 0 && fromIndex < workflowBlocks.length) {
+                    const [movedBlock] = workflowBlocks.splice(fromIndex, 1);
+                    workflowBlocks.splice(targetIndex, 0, movedBlock);
+                    await renderWorkflowStack();
+                }
+                window._draggedWorkflowItem = { type: null, index: null };
+                return;
+            }
+
+            // Calculate index where the placeholder is for new palette blocks
             let targetIndex = workflowBlocks.length;
             if (ph && ph.parentNode === window.workflowStack) {
                 const children = Array.from(window.workflowStack.children).filter(c => c.classList.contains('workflow-block') || c.id === 'workflow-drop-placeholder');
                 targetIndex = children.indexOf(ph);
                 if (targetIndex < 0) targetIndex = workflowBlocks.length;
                 ph.remove();
-            }
-
-            const data = e.dataTransfer.getData('text/plain');
-            
-            if (data.startsWith('reorder:')) {
-                const fromIndex = parseInt(data.split(':')[1], 10);
-                if (!isNaN(fromIndex)) {
-                    const [movedBlock] = workflowBlocks.splice(fromIndex, 1);
-                    // Adjust targetIndex if fromIndex was before targetIndex, because splice shifted everything left
-                    if (fromIndex < targetIndex) {
-                        targetIndex--;
-                    }
-                    workflowBlocks.splice(targetIndex, 0, movedBlock);
-                    await renderWorkflowStack();
-                }
-                window._draggedWorkflowItem = { type: null, index: null };
-                return;
             }
 
             const type = data;

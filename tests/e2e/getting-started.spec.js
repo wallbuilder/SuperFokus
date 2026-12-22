@@ -29,13 +29,16 @@ test('first launch, skip, replay, practice and everyday preview', async ({}, inf
         await page.click('#replay-confirm [value=cancel]');
         await expect(page.locator('#replay-tour')).toBeFocused();
         await page.click('#replay-tour');
+        await expect(page.locator('#replay-confirm .action-btn')).not.toHaveCSS('background-image', 'none');
         await page.click('#replay-confirm [value=start]');
         const step = page.locator('#tour-step');
         await expect(step).toContainText('Step 1 of 4');
+        await expect(page.locator('#tour-exit')).not.toHaveCSS('background-image', 'none');
         const tile = page.locator('.home-btn[data-mode="repeating-reminders"]');
         await tile.focus();
         await page.keyboard.press('Enter');
         await expect(step).toContainText('Step 2 of 4');
+        await expect(page.locator('#preview-round')).not.toHaveCSS('background-image', 'none');
         await expect(page.locator('#reminder-summary')).toContainText('2 popups each time');
         await page.click('#reminder-popups-count label:last-child');
         await page.click('#tour-next');

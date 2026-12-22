@@ -39,5 +39,22 @@ test('clock, accessible reordering, live summaries and motion settings', async (
         await page.click('#header-title');
         await mode('workflows');
         await expect(page.locator('#config-workflows .mode-summary')).toContainText('Add a mode');
+        // Verify palette drop and downward/upward drag reordering in Workflows.
+        await page.locator('.workflow-palette-item[data-type="pomo"]').dragTo(page.locator('#workflow-stack'));
+        await page.locator('.workflow-palette-item[data-type="sprint"]').dragTo(page.locator('#workflow-stack'));
+        const blocks = page.locator('#workflow-stack .workflow-block');
+        await expect(blocks).toHaveCount(2);
+        await expect(blocks.nth(0)).toContainText('Pomo Style');
+        await expect(blocks.nth(1)).toContainText('Micro-Task Sprint');
+        // Drag top block below bottom block's midpoint.
+        const secondBox = await blocks.nth(1).boundingBox();
+        await blocks.nth(0).dragTo(blocks.nth(1), { targetPosition: { x: secondBox.width / 2, y: secondBox.height * 0.8 } });
+        await expect(blocks.nth(0)).toContainText('Micro-Task Sprint');
+        await expect(blocks.nth(1)).toContainText('Pomo Style');
+        // Drag bottom block back above top block's midpoint.
+        const firstBox = await blocks.nth(0).boundingBox();
+        await blocks.nth(1).dragTo(blocks.nth(0), { targetPosition: { x: firstBox.width / 2, y: firstBox.height * 0.2 } });
+        await expect(blocks.nth(0)).toContainText('Pomo Style');
+        await expect(blocks.nth(1)).toContainText('Micro-Task Sprint');
     } finally {await app.close();}
 });

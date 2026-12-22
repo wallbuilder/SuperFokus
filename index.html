@@ -418,8 +418,10 @@
         transition: border-color 0.2s, box-shadow 0.2s;
       }
       /* The shared modal style forces the transparent dark container color on selects. */
-      body.dark-mode select {
+      body.dark-mode :is(select, input, textarea) {
         color-scheme: dark;
+      }
+      body.dark-mode select {
         background-color: var(--input-bg) !important;
       }
       body.dark-mode select :is(option, optgroup) {
@@ -458,11 +460,17 @@
       .action-btn {
         width: 100%; padding: 1.1rem; border: none; border-radius: 12px;
         font-size: 1.1rem; font-weight: 500; color: white; cursor: pointer;
+        background: linear-gradient(135deg, var(--header-grad-1) 0%, var(--header-grad-2) 100%);
         transition: all 0.3s ease; margin-top: 1rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 8px;
+      }
+      .action-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none;
       }
       .action-btn svg {
         width: 1.2rem;
@@ -1038,7 +1046,7 @@
       #tour-invitation { grid-column:1 / -1; }
       .guide-card [hidden], .guide-card[hidden] { display:none; }
       .guide-card h2, .guide-card p:first-child { margin-top:0; }
-      .guide-card .action-btn { width:auto; margin:.4rem .3rem 0 0; }
+      .guide-card .action-btn { width:auto; margin:.4rem .3rem 0 0; padding:.65rem 1.1rem; font-size:.95rem; }
       .guide-card label { display:block; margin:.5rem 0; }
       .tour-target { outline:3px solid var(--accent-color); outline-offset:3px; }
       @media (prefers-reduced-motion: reduce) {
@@ -1056,7 +1064,9 @@
     #modal-about a { color:var(--accent-color) }
     #replay-confirm { max-width:min(26rem,80vw); color:var(--text-color); background:var(--drawer-bg); border:1px solid var(--border-color); border-radius:16px; padding:1.5rem }
     #replay-confirm::backdrop { background:#0009 }
-    #replay-confirm form { display:flex; gap:12px }
+    #replay-confirm form { display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:1.25rem }
+    #replay-confirm button[value="cancel"] { padding:.7rem 1.1rem; border-radius:10px; border:1px solid var(--input-border); background:var(--input-bg); color:var(--text-color); font:inherit; font-weight:500; cursor:pointer }
+    #replay-confirm .action-btn { width:auto; margin-top:0; padding:.7rem 1.25rem; font-size:1rem }
     </style></head>
   <body>
     <!-- Startup Screen -->
