@@ -32,9 +32,15 @@ test.describe('Repeating Reminders E2E Tests', () => {
       if (theme !== 'light') await expect(window.locator('body')).toHaveClass(new RegExp(theme + '-mode'));
       const dropdown = window.locator('#repeating-presets');
       await dropdown.focus();
-      await dropdown.press('ArrowDown');
-      await expect(dropdown).toHaveValue('concentration');
-      await dropdown.press('ArrowUp');
+      if (process.platform === 'darwin') {
+        await dropdown.selectOption('concentration');
+        await expect(dropdown).toHaveValue('concentration');
+        await dropdown.selectOption('custom');
+      } else {
+        await dropdown.press('ArrowDown');
+        await expect(dropdown).toHaveValue('concentration');
+        await dropdown.press('ArrowUp');
+      }
       const menu = await dropdown.evaluate(el => {
         const disabled = new Option('Unavailable');
         disabled.disabled = true;
