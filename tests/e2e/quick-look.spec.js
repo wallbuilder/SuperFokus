@@ -115,6 +115,30 @@ test('blocker row follows confirmed changes and reports a failed apply', async (
   await expect(tile('blocker-state')).toHaveText('Off');
 });
 
+test('dashboard quick look height and sidebar controls stay legible', async () => {
+  const panel = await page.locator('#quick-look').boundingBox();
+  expect(panel.height).toBeGreaterThanOrEqual(224);
+
+  const titleLines = await page.locator('#site-card').evaluate(element => {
+    const title = Array.from(element.childNodes).find(node =>
+      node.nodeType === Node.TEXT_NODE && node.textContent.trim()
+    );
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    return range.getClientRects().length;
+  });
+  expect(titleLines).toBe(1);
+
+  const toggle = page.locator('#menu-toggle');
+  const icon = toggle.locator('.icon');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toHaveText('×');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toHaveText('☰');
+});
+
 test('tile placement and colors follow window width and theme', async ({}, info) => {
   await start('flow-state', '#start-flow-btn');
   await page.setViewportSize({ width: 980, height: 800 });

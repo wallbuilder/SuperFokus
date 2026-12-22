@@ -276,12 +276,12 @@
       .hamburger-btn {
         background: none; border: none; color: white; font-size: 2rem; cursor: pointer;
         width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-        transition: background 0.3s, transform 0.2s; position: relative;
+        transition: background 0.3s, transform 0.2s; position: relative; line-height: 1;
         z-index: 1200; /* Ensure button itself is at the absolute front */
       }
       .hamburger-btn:hover { background: rgba(255,255,255,0.1); transform: scale(1.1); }
       .hamburger-btn:active { transform: scale(0.95); }
-      .hamburger-btn .icon { transition: 0.3s; display: inline-block; }
+      .hamburger-btn .icon { display: inline-block; font: 1.75rem/1 Arial, sans-serif; }
 
       .dark-mode-toggle {
         background: rgba(255,255,255,0.2); border: none; padding: 8px 12px; border-radius: 20px; color: white; cursor: pointer; transition: 0.3s;
@@ -1023,7 +1023,7 @@
       .guide-card { margin:1rem 0; padding:1rem; border:1px solid var(--input-border); border-radius:12px; text-align:left; color:var(--text-color); background:var(--bg-grad-2); }
       #dashboard-layout { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(190px,1fr); gap:15px; margin-top:10px; }
       #dashboard-layout .home-menu { grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; }
-      #quick-look { align-self:start; min-width:0; display:flex; flex-direction:column; gap:.65rem; padding:1.4rem; border:1px solid var(--input-border); border-radius:15px; background:color-mix(in srgb,var(--timer-bg) 94%,var(--accent-color)); color:var(--timer-text); box-shadow:0 4px 10px #0001; overflow-wrap:anywhere; }
+      #quick-look { align-self:start; box-sizing:border-box; min-width:0; min-height:14rem; display:flex; flex-direction:column; justify-content:space-between; gap:.65rem; padding:1.4rem; border:1px solid var(--input-border); border-radius:15px; background:color-mix(in srgb,var(--timer-bg) 94%,var(--accent-color)); color:var(--timer-text); box-shadow:0 4px 10px #0001; overflow-wrap:anywhere; }
       #quick-heading { font:500 .92rem Roboto,sans-serif; margin:0 0 .35rem; padding:0; border:none; color:inherit; }
       #quick-mode { font-size:1.4rem; }
       #quick-look :is(#quick-clock,#quick-detail,#quick-state):empty { display:none; }
@@ -1041,6 +1041,7 @@
       @media(max-width:680px) {
         .container { width:94%; box-sizing:border-box; padding:1.25rem; }
         #dashboard-layout { grid-template-columns:minmax(0,1fr); }
+        #quick-look { min-height:0; justify-content:flex-start; }
         #github-link, #version { position:static; display:inline-block; margin:0 3% 1rem; }
         #version { float:right; }
       }
@@ -1605,7 +1606,7 @@
     <!-- Main Dashboard/Home Screen -->
     <header>
      <div class="header-left">
-          <button class="hamburger-btn" id="menu-toggle">
+          <button class="hamburger-btn" id="menu-toggle" aria-label="Open sidebar" aria-expanded="false">
             <span class="icon">☰</span>
           </button>
           <h1 id="header-title" style="cursor: pointer; transition: opacity 0.2s; color: var(--header-title-color);">SuperFokus</h1>
