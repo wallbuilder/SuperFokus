@@ -34,6 +34,10 @@ test.describe('Timer Play/Pause Synchronization E2E Tests', () => {
     // 4. Access the play-pause button `#play-pause-btn` in the mini-timer window
     const playPauseBtn = miniWindow.locator('#play-pause-btn');
     const miniTimerDisplay = miniWindow.locator('#timer');
+    await expect(playPauseBtn).toBeInViewport({ ratio: 1 });
+    const size = await playPauseBtn.boundingBox();
+    expect(size.width).toBeGreaterThanOrEqual(44);
+    expect(size.height).toBeCloseTo(size.width, 0);
 
     // 5. Click the play-pause button in the mini-timer window to pause it.
     await playPauseBtn.click();

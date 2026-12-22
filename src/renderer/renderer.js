@@ -119,7 +119,8 @@ if (headerTitle) {
             import('./features/micro-sprint.js'),
             import('./features/flow-state.js'),
             import('./ui/integration.js'),
-            import('./features/site-blocker.js')
+            import('./features/site-blocker.js'),
+            import('./features/health-mode.js')
         ]);
 
 

@@ -36,7 +36,11 @@ test('Quick Look, mini-timer and mode controls share one session', async () => {
 });
 
 test('selection, health deadlines and theme changes preserve independent sessions', async () => {
-  await start('health-mode', '#start-health-btn');
+  await page.click('.home-btn[data-mode="health-mode"]');
+  await page.click('#start-health-btn');
+  await expect(page.locator('#health-status')).toBeVisible();
+  await expect(page.locator('#health-status')).toContainText('Health mode started');
+  await home();
   await expect(tile('detail')).toContainText('eye break');
   await tile('pause').click();
   await expect(tile('state')).toHaveText('Paused');
@@ -103,6 +107,7 @@ test('blocker row follows confirmed changes and reports a failed apply', async (
   await page.fill('#domain-list', 'example.net');
   await page.click('#save-blocker-btn');
   await expect(tile('blocker-state')).toHaveText('Couldn’t apply changes');
+  await expect(page.locator('#blocker-status-display')).toHaveText('Failed to apply changes');
   await expect(page.locator('#blocker-confirmed')).toContainText('Active');
   await app.evaluate(() => { delete process.env.SUPERFOKUS_MOCK_ELEVATION_FAILURE; });
   await page.click('label.toggle-switch:has(#site-blocker-enabled) .slider');

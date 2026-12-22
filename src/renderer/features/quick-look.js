@@ -3,7 +3,6 @@ import { pomoState, stopPomoStyle } from './pomo-timer.js';
 import { sprintState, stopSprintMode } from './micro-sprint.js';
 import { stopRepeatingReminders } from './repeating.js';
 import { stopFlowState } from './flow-state.js';
-import './health-mode.js';
 import { workflowState, workflowBlocks } from './workflows/workflows-state.js';
 import { stopWorkflow } from './workflows/workflows-engine.js';
 
@@ -92,7 +91,7 @@ function render() {
     pause.title = selected?.paused ? 'Resume session' : 'Pause session';
     pause.setAttribute('aria-label', pause.title);
     const healthLabel = document.getElementById('health-status');
-    healthLabel.textContent = snapshot.health?.paused ? 'Health Mode is paused.' : 'Health Mode is active! Running in background.';
+    healthLabel.textContent = snapshot.health?.paused ? 'Health Mode is paused.' : 'Health mode started. Running in the background.';
 }
 
 async function refresh() {

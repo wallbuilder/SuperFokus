@@ -513,7 +513,8 @@ function updateRules(rules) {
                 runElevated('apply-file', [tempPath], (error) => {
                     fs.promises.unlink(tempPath).catch(() => {});
                     if (error) {
-                        reportBlockerStatus('Failed', error.message);
+                        console.error('[BlockerService] apply-file failed:', error);
+                        reportBlockerStatus('Failed', 'Failed to apply changes');
                         return;
                     }
 

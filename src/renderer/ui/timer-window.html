@@ -8,7 +8,8 @@
     <style>
         body {
             margin: 0;
-            padding: 4vmin;
+            box-sizing: border-box;
+            padding: 2vmin 4vmin;
             background: #ffffff;
             color: #2c3e50;
             font-family: 'Roboto', sans-serif;
@@ -57,8 +58,8 @@
             border-radius: 3vmin;
             overflow: hidden;
             transition: background 0.3s;
-            margin-top: 5vmin;
-            margin-bottom: 3vmin;
+            margin-top: 1vmin;
+            margin-bottom: 1vmin;
             display: none; /* Shown based on type */
         }
         body.dark-mode .progress-container { background: #333; }
@@ -74,20 +75,21 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            margin-top: 4vmin;
+            margin-top: 2vmin;
         }
         .control-btn {
             background: var(--theme-color, #6a11cb);
             color: #ffffff;
             border: none;
-            width: 14vmin;
-            height: 14vmin;
+            width: min(80px, 36vmin);
+            height: min(80px, 36vmin);
+            padding: 0;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            box-shadow: 0 1.5vmin 2vmin rgba(0, 0, 0, 0.1);
+            box-shadow: 0 8px 12px rgba(0, 0, 0, 0.12);
             transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
         }
         .control-btn svg {
