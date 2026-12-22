@@ -6,22 +6,24 @@ import { initReminderPreview } from './reminder-preview.js';
 
 const byId = id => document.getElementById(id);
 const steps = [
-    ['Choose a mode', 'Open Repeating Reminders to try a reminder that appears at regular intervals.'],
-    ['Understand a preset', 'This sample runs every 30 seconds for 3 rounds. Try changing Popups per reminder and read the summary.'],
-    ['Preview one round', 'Choose a placement, then select Preview one round. Dismiss preview closes the whole sample.'],
-    ['Find Quick Start', 'Quick Start launches the preset named on its tile. Use Change preset whenever you want to pin another.']
+    ['Choose a mode', 'Select Repeating Reminders to open a sample focus nudge.'],
+    ['Adjust a preset', 'Change Popups per reminder and watch the summary update below.'],
+    ['Preview one round', 'Select Preview one round to test it, then click Dismiss preview.'],
+    ['Quick Start', 'Launch your pinned preset in one click, or select Change preset anytime.']
 ];
 
 export async function initGettingStarted(returnToHome, switchMode) {
     const refresh = initReminderPreview();
     const invitation = byId('tour-invitation');
     const guide = byId('tour-guide');
-    const menu = byId('home-menu');
-    const tile = menu.querySelector('[data-mode="repeating-reminders"]');
+    const header = document.querySelector('header');
+    const tile = document.querySelector('[data-mode="repeating-reminders"]');
     const countGroup = byId('popups-count-container');
     const preview = byId('reminder-preview');
     const summary = byId('reminder-summary');
     const quick = byId('quick-start-tile');
+    const footer = byId('tour-footer');
+    const dots = [...byId('tour-dots').children];
     const targets = [tile, countGroup, preview, quick];
     let step = -1;
     let snapshot;
@@ -34,13 +36,18 @@ export async function initGettingStarted(returnToHome, switchMode) {
     let previousMode;
     let fromSettings = false;
     let restricted = [];
+    let rafId = 0;
 
-    // Keep practice on the real controls, with unrelated actions unavailable by mouse or keyboard.
-    function restrictTo(parent, allowed) {
+    // Mount popover on body so fixed positioning is viewport-relative and never shifts page layout.
+    document.body.append(guide);
+
+    // Keep practice on real controls while marking leaf sibling subtrees inert for spotlight dimming.
+    function restrictTo(parent, interactive, spotlighted) {
         for (const el of parent.children) {
-            if (allowed.includes(el) || el.inert) continue;
-            if (allowed.some(control => el.contains(control))) restrictTo(el, allowed);
-            else {
+            if (interactive.includes(el) || el.inert) continue;
+            if (spotlighted.some(node => el !== node && el.contains(node))) {
+                restrictTo(el, interactive, spotlighted);
+            } else {
                 el.inert = true;
                 restricted.push(el);
             }
@@ -48,36 +55,147 @@ export async function initGettingStarted(returnToHome, switchMode) {
     }
 
     function clearStep() {
+        if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+        }
         for (const el of restricted) el.inert = false;
         restricted = [];
-        byId('repeating-setup').append(summary);
+        summary.classList.remove('tour-companion');
         targets.forEach(el => el.classList.remove('tour-target'));
         ipcRenderer.send('dismiss-reminder-preview');
+    }
+
+    function minGuideTop() {
+        return Math.max(12, Math.round((header ? header.getBoundingClientRect().bottom : 0) + 12));
+    }
+
+    function scrollTargetIntoView() {
+        const target = targets[step];
+        if (!target) return;
+        const minTop = minGuideTop();
+        const vh = document.documentElement.clientHeight;
+        const gh = guide.offsetHeight;
+        const gap = 14;
+
+        if (step === 0) {
+            window.scrollTo(0, 0);
+            return;
+        }
+        if (step === 1) {
+            const desiredTop = minTop + gh + gap + 8;
+            const delta = target.getBoundingClientRect().top - desiredTop;
+            if (Math.abs(delta) > 4) window.scrollBy(0, delta);
+            return;
+        }
+        if (step === 2) {
+            const rect = target.getBoundingClientRect();
+            const idealCenter = (vh + minTop + gh) / 2 - rect.height / 2;
+            const desiredTop = Math.max(minTop + gh + gap + 8, Math.min(vh - rect.height - 20, idealCenter));
+            const delta = rect.top - desiredTop;
+            if (Math.abs(delta) > 4) window.scrollBy(0, delta);
+            return;
+        }
+        const rect = target.getBoundingClientRect();
+        if (rect.top < minTop || rect.bottom > vh - 16) {
+            target.scrollIntoView({ block: 'center', behavior: 'auto' });
+        }
+    }
+
+    function positionGuide() {
+        if (step < 0 || guide.hidden) return;
+        const target = targets[step];
+        if (!target) return;
+        const rect = target.getBoundingClientRect();
+        const gw = guide.offsetWidth;
+        const gh = guide.offsetHeight;
+        const vw = document.documentElement.clientWidth;
+        const vh = document.documentElement.clientHeight;
+        const minTop = minGuideTop();
+        const margin = 12;
+        const gap = 14;
+
+        const preferAbove = step === 1 || step === 2;
+        const fitsAbove = rect.top - gap - gh >= minTop;
+        const fitsBelow = rect.bottom + gap + gh <= vh - margin;
+
+        let placement;
+        let top;
+        let left;
+
+        if (!fitsAbove && !fitsBelow && vw - rect.right - gap - margin >= gw) {
+            placement = 'right';
+            left = Math.round(rect.right + gap);
+            top = Math.round(rect.top + (rect.height - gh) / 2);
+        } else if (!fitsAbove && !fitsBelow && rect.left - gap - margin >= gw) {
+            placement = 'left';
+            left = Math.round(rect.left - gap - gw);
+            top = Math.round(rect.top + (rect.height - gh) / 2);
+        } else if (preferAbove && (fitsAbove || !fitsBelow)) {
+            placement = 'top';
+            top = rect.top - gap - gh;
+        } else if (!preferAbove && fitsBelow) {
+            placement = 'bottom';
+            top = rect.bottom + gap;
+        } else if (fitsAbove) {
+            placement = 'top';
+            top = rect.top - gap - gh;
+        } else {
+            placement = 'bottom';
+            const bottomEdge = step === 1 ? Math.max(rect.bottom, summary.getBoundingClientRect().bottom) : rect.bottom;
+            top = bottomEdge + gap;
+        }
+
+        top = Math.min(Math.max(minTop, Math.round(top)), Math.max(minTop, vh - gh - margin));
+        const centerX = rect.left + rect.width / 2;
+        if (left == null) {
+            left = Math.min(Math.max(margin, Math.round(centerX - gw / 2)), Math.max(margin, vw - gw - margin));
+        }
+        const arrowX = Math.min(Math.max(20, Math.round(centerX - left)), Math.max(20, gw - 20));
+
+        guide.style.top = top + 'px';
+        guide.style.left = left + 'px';
+        guide.dataset.placement = placement;
+        guide.style.setProperty('--tour-arrow-x', arrowX + 'px');
+    }
+
+    function schedulePosition() {
+        if (step < 0 || guide.hidden || rafId) return;
+        rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            positionGuide();
+        });
     }
 
     function showStep(index) {
         clearStep();
         step = index;
+        document.body.classList.add('tour-active');
+        document.body.dataset.tourStep = String(step);
         if (step === 0 || step === 3) returnToHome();
         else switchMode('repeating-reminders');
-        const anchor = step === 1 ? countGroup : step === 2 ? preview : byId('dashboard-layout');
-        anchor.before(guide);
+
         targets[step].classList.add('tour-target');
+        summary.classList.toggle('tour-companion', step === 1);
         byId('tour-step').textContent = 'Step ' + (step + 1) + ' of 4 · ' + steps[step][0];
         byId('tour-instruction').textContent = steps[step][1] +
-            (step === 3 ? ' Your pin is ' + byId('quick-start-name').textContent + '.' : '');
+            (step === 3 ? ' Pinned: ' + byId('quick-start-name').textContent + '.' : '');
+        footer.hidden = step === 0;
         byId('tour-back').hidden = step === 0;
         byId('tour-next').hidden = step === 0;
         byId('tour-next').textContent = step === 3 ? 'Finish tour' : 'Next';
+        dots.forEach((dot, i) => dot.classList.toggle('active', i === step));
         guide.hidden = false;
-        const allowed = [guide];
-        if (step < 3) allowed.push(targets[step]);
-        if (step === 1) {
-            countGroup.after(summary);
-            allowed.push(summary);
-        }
-        restrictTo(document.body, allowed);
-        byId('tour-step').focus();
+
+        scrollTargetIntoView();
+        positionGuide();
+
+        const interactive = [guide];
+        if (step < 3) interactive.push(targets[step]);
+        if (step === 1) interactive.push(summary);
+        const spotlighted = step === 3 ? [guide, targets[3]] : interactive;
+        restrictTo(document.body, interactive, spotlighted);
+        byId('tour-step').focus({ preventScroll: true });
     }
 
     function start(replay) {
@@ -98,34 +216,36 @@ export async function initGettingStarted(returnToHome, switchMode) {
         wasOpen = options.open;
         options.open = true;
         const originalInfinite = byId('infinite-rounds').checked;
+        const previousPopup = popupInputs.find(input => input.checked) || popupInputs[0];
         const values = {
             'repeating-presets': 'custom', 'reminder-interval': '0', 'reminder-interval-seconds': '30',
             'reminder-rounds': '3', 'finite-rounds': true, 'reminder-autoclose': '10',
-            'reminder-message': 'Take a breath and check your focus.', 'preview-position': 'random', 'preview-sound': false
+            'reminder-message': 'Take a breath and check your focus.', 'preview-position': 'fixed', 'preview-sound': false
         };
         snapshot = Object.entries(values).map(([id, sample]) => {
             const el = byId(id);
-            const prop = ['checkbox','radio'].includes(el.type) ? 'checked' : 'value';
+            const prop = ['checkbox', 'radio'].includes(el.type) ? 'checked' : 'value';
             const original = el[prop];
             el[prop] = sample;
             return { el, prop, original };
         });
-        snapshot.push({el: popupInputs.find(input => input.checked), prop: 'checked', original: true});
-        snapshot.push({el: byId('infinite-rounds'), prop: 'checked', original: originalInfinite});
-        popupInputs[1].checked = true;
+        snapshot.push({ el: previousPopup, prop: 'checked', original: true });
+        snapshot.push({ el: byId('infinite-rounds'), prop: 'checked', original: originalInfinite });
+        popupInputs[0].checked = true;
         refresh();
         showStep(0);
     }
 
     function finish() {
         clearStep();
+        document.body.classList.remove('tour-active');
+        delete document.body.dataset.tourStep;
         for (const { el, prop, original } of snapshot) el[prop] = original;
         byId('infinite-rounds').dispatchEvent(new Event('change'));
         options.open = wasOpen;
         refresh();
         step = -1;
         guide.hidden = true;
-        byId('dashboard-layout').before(guide);
         if (previousMode) switchMode(previousMode);
         else returnToHome();
         if (fromSettings) {
@@ -152,11 +272,12 @@ export async function initGettingStarted(returnToHome, switchMode) {
     byId('tour-next').onclick = () => step === 3 ? finish() : showStep(step + 1);
     byId('tour-back').onclick = () => showStep(step - 1);
     tile.addEventListener('click', () => { if (step === 0) showStep(1); });
+    window.addEventListener('scroll', schedulePosition, { capture: true, passive: true });
+    window.addEventListener('resize', schedulePosition, { passive: true });
     window.addEventListener('keydown', event => {
         if (step >= 0 && event.key === 'Escape') { event.preventDefault(); finish(); }
     });
 
-    menu.prepend(invitation);
     if (await store.get('gettingStartedInvitation') === 'pending') {
         invitation.hidden = false;
         store.set('gettingStartedInvitation', 'shown');

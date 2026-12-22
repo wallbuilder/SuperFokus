@@ -1,0 +1,316 @@
+/* Dedicated Tutorial Stylesheet (Banner, Anchored Popover, and Spotlight Dimming) */
+
+.tour-banner[hidden],
+.tour-popover[hidden],
+.tour-banner [hidden],
+.tour-popover [hidden],
+.container:has(.config-section.active) #tour-invitation {
+    display: none !important;
+}
+
+/* Spotlight Dimming for Inactive [inert] UI */
+body.tour-active [inert] {
+    opacity: 0.28;
+    filter: saturate(0.35);
+    transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+/* Keep sticky header background opaque so scrolled content never bleeds through */
+body.tour-active header[inert] {
+    opacity: 1;
+    filter: saturate(0.45);
+}
+
+body.tour-active header[inert] > * {
+    opacity: 0.42;
+}
+
+/* Collapse unrelated Popup settings items during Step 2 so live summary sits directly below popup count */
+body[data-tour-step="1"] #repeating-options > :not(summary, #popups-count-container) {
+    display: none !important;
+}
+
+.tour-target {
+    position: relative;
+    z-index: 2;
+    opacity: 1 !important;
+    filter: none !important;
+    outline: 2.5px solid var(--accent-color) !important;
+    outline-offset: 4px !important;
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-color) 18%, transparent), 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+#popups-count-container.tour-target {
+    border-radius: 10px;
+}
+
+.tour-companion {
+    opacity: 1 !important;
+    filter: none !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color) 32%, transparent);
+}
+
+/* Slim First-Launch Welcome Banner */
+.tour-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem 1rem;
+    padding: 0.65rem 1rem;
+    margin: 0 0 0.9rem;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--accent-color) 8%, var(--timer-bg));
+    border: 1px solid color-mix(in srgb, var(--accent-color) 28%, var(--input-border));
+    color: var(--text-color);
+}
+
+.tour-banner-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.6rem;
+    min-width: 0;
+    flex: 1 1 16rem;
+}
+
+#tour-name {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--heading-color);
+}
+
+.tour-banner-copy span {
+    font-size: 0.88rem;
+    color: var(--timer-subtext);
+}
+
+.tour-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-shrink: 0;
+}
+
+/* Anchored Floating Coachmark Popover */
+.tour-popover {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 1350;
+    width: min(21.5rem, calc(100vw - 24px));
+    box-sizing: border-box;
+    padding: 0.85rem 1rem 0.9rem;
+    border-radius: 14px;
+    background: var(--drawer-bg);
+    color: var(--text-color);
+    border: 1px solid color-mix(in srgb, var(--accent-color) 38%, var(--border-color));
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.08);
+    text-align: left;
+}
+
+.tour-popover::before {
+    content: "";
+    position: absolute;
+    left: var(--tour-arrow-x, 50%);
+    width: 10px;
+    height: 10px;
+    background: var(--drawer-bg);
+    border-color: color-mix(in srgb, var(--accent-color) 38%, var(--border-color));
+    border-style: solid;
+    border-width: 0;
+    pointer-events: none;
+}
+
+.tour-popover[data-placement="bottom"]::before {
+    top: -6px;
+    border-top-width: 1px;
+    border-left-width: 1px;
+    transform: translateX(-50%) rotate(45deg);
+}
+
+.tour-popover[data-placement="top"]::before {
+    bottom: -6px;
+    border-bottom-width: 1px;
+    border-right-width: 1px;
+    transform: translateX(-50%) rotate(45deg);
+}
+
+.tour-popover:is([data-placement="left"], [data-placement="right"])::before {
+    display: none;
+}
+
+.tour-popover-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+#tour-step {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--accent-color);
+}
+
+#tour-step:focus {
+    outline: none;
+}
+
+#tour-step:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.tour-close-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin: -0.2rem -0.25rem -0.2rem 0;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--timer-subtext);
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: none;
+    flex-shrink: 0;
+}
+
+.tour-close-btn:hover {
+    background: color-mix(in srgb, var(--text-color) 10%, transparent);
+    color: var(--text-color);
+}
+
+#tour-instruction {
+    margin: 0.45rem 0 0;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--text-color);
+}
+
+.tour-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.tour-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tour-dots span {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: 0.25;
+    transition: width 0.2s ease, opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.tour-dots span.active {
+    width: 16px;
+    background: var(--accent-color);
+    opacity: 1;
+}
+
+.tour-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-left: auto;
+}
+
+/* Shared Compact Button Hierarchy */
+:is(#tour-invitation, #tour-guide) .action-btn {
+    width: auto;
+    margin: 0;
+    padding: 0.45rem 0.95rem;
+    border-radius: 9px;
+    font-size: 0.86rem;
+    font-weight: 500;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.tour-ghost-btn {
+    padding: 0.45rem 0.8rem;
+    border-radius: 9px;
+    border: 1px solid var(--input-border);
+    background: var(--input-bg);
+    color: var(--text-color);
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.tour-ghost-btn:hover {
+    border-color: var(--accent-color);
+    background: color-mix(in srgb, var(--accent-color) 10%, var(--input-bg));
+}
+
+:is(#tour-invitation, #tour-guide) button:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+}
+
+/* Cyber Theme Adaptations */
+body[class*="cyber-"] #tour-guide #tour-exit {
+    background: transparent !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+body[class*="cyber-"] #tour-guide #tour-exit:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    box-shadow: none !important;
+}
+
+body[class*="cyber-"] :is(#tour-invitation, #tour-guide) .tour-ghost-btn {
+    box-shadow: inset 0 0 0 1px currentColor !important;
+    opacity: 0.82;
+}
+
+body[class*="cyber-"] :is(#tour-invitation, #tour-guide) .tour-ghost-btn:hover {
+    opacity: 1;
+}
+
+@media (max-width: 560px) {
+    .tour-banner {
+        align-items: flex-start;
+    }
+    .tour-banner-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.tour-active [inert],
+    .tour-banner,
+    .tour-banner *,
+    .tour-popover,
+    .tour-popover *,
+    .tour-target {
+        transition: none !important;
+        animation: none !important;
+    }
+}

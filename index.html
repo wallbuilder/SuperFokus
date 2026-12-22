@@ -1060,6 +1060,7 @@
     <link rel="stylesheet" href="./src/renderer/ui/mode-guides.css">
     <link rel="stylesheet" href="./src/renderer/ui/blocker.css">
   <link rel="stylesheet" href="./src/renderer/ui/theme/themes.css">
+  <link rel="stylesheet" href="./src/renderer/ui/tutorial.css">
   <style>
     #modal-about summary { cursor:pointer; padding:.7rem 0; font-weight:500; border-top:1px solid var(--border-color) }
     #modal-about a { color:var(--accent-color) }
@@ -1619,18 +1620,31 @@
       <h1 id="dashboard-title">Dashboard</h1>
         <h2 id="dashboard-subtitle" style="margin-top: 0; margin-bottom: 1.5rem; color: var(--timer-subtext);">Select a Fokus Mode to get started</h2>
       
-      <section id="tour-invitation" class="guide-card" aria-labelledby="tour-name" hidden>
-        <h2 id="tour-name">Getting started with SuperFokus</h2>
-        <p>Try a sample reminder, preview it, and learn how to launch a preset from the dashboard.</p>
-        <button class="action-btn" id="take-tour">Take the tour</button>
-        <button class="action-btn" id="skip-tour">Explore on my own</button>
+      <section id="tour-invitation" class="tour-banner" aria-labelledby="tour-name" hidden>
+        <div class="tour-banner-copy">
+          <h2 id="tour-name">Getting started with SuperFokus</h2>
+          <span>Try a quick 4-step walkthrough of reminders and Quick Start.</span>
+        </div>
+        <div class="tour-banner-actions">
+          <button type="button" class="action-btn" id="take-tour">Start tour</button>
+          <button type="button" class="tour-ghost-btn" id="skip-tour">Dismiss</button>
+        </div>
       </section>
-      <section id="tour-guide" class="guide-card" aria-labelledby="tour-step" hidden>
-        <h2 id="tour-step" tabindex="-1" aria-describedby="tour-instruction"></h2>
+      <section id="tour-guide" class="tour-popover" aria-labelledby="tour-step" hidden>
+        <div class="tour-popover-header">
+          <h2 id="tour-step" tabindex="-1" aria-describedby="tour-instruction"></h2>
+          <button type="button" class="tour-close-btn" id="tour-exit" aria-label="Exit tour" title="Exit tour (Esc)">✕</button>
+        </div>
         <p id="tour-instruction"></p>
-        <button class="action-btn" id="tour-back">Back</button>
-        <button class="action-btn" id="tour-next">Next</button>
-        <button class="action-btn" id="tour-exit">Exit tour</button>
+        <div class="tour-footer" id="tour-footer">
+          <div class="tour-dots" id="tour-dots" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="tour-nav">
+            <button type="button" class="tour-ghost-btn" id="tour-back">Back</button>
+            <button type="button" class="action-btn" id="tour-next">Next</button>
+          </div>
+        </div>
       </section>
       <button id="focus-today"></button>
         <div id="dashboard-layout">
