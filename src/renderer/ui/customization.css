@@ -36,7 +36,7 @@
     flex-wrap: wrap;
     gap: .25rem;
     padding: .3rem;
-    margin-bottom: 1rem;
+    margin-bottom: 1.15rem;
     background: var(--timer-bg);
     border: 1px solid var(--input-border);
     border-radius: .75rem;
@@ -67,8 +67,8 @@
 }
 #modal-customization .tab-content > .form-group,
 #modal-customization .settings-section {
-    margin: 0 0 .85rem !important;
-    padding: 1rem;
+    margin: 0 0 1rem !important;
+    padding: 1.1rem 1.2rem;
     background: var(--timer-bg);
     border: 1px solid var(--input-border);
     border-radius: .75rem;

@@ -1,12 +1,16 @@
-#stats-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:1rem}
-#stats-grid div, #focus-today {background:var(--timer-bg);color:var(--timer-text);padding:.85rem;border:1px solid var(--input-border);border-radius:12px}
+#stats-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:1.25rem}
+#stats-grid div, #focus-today {background:var(--timer-bg);color:var(--timer-text);padding:.9rem 1.05rem;border:1px solid var(--input-border);border-radius:12px}
 #stats-grid strong {display:block;font-size:1.4rem;margin-top:.5rem}
-#focus-today {cursor:pointer;font:inherit;margin-bottom:.8rem}
-#daily-goal {width:8rem;padding:.4rem}
-#focus-heat {display:grid;grid-template-columns:repeat(14,1fr);gap:4px}
+#focus-today {cursor:pointer;font:inherit;margin-bottom:1.15rem}
+#modal-focus-stats label {display:flex;align-items:center;gap:.75rem;margin:1.1rem 0 .85rem}
+#daily-goal {width:8rem;padding:.45rem .65rem}
+#stats-period {margin-bottom:1.1rem}
+#modal-focus-stats h3 {margin:1.4rem 0 .7rem}
+#focus-heat {display:grid;grid-template-columns:repeat(14,1fr);gap:5px;margin-bottom:.5rem}
 #focus-heat span {background:var(--accent-color);height:14px;border-radius:3px}
-#stats-archive, #session-history-log details {padding:.75rem;line-height:1.5;overflow-wrap:anywhere;border-bottom:1px solid var(--input-border)}
+#stats-archive, #session-history-log details {padding:.85rem;line-height:1.55;overflow-wrap:anywhere;border-bottom:1px solid var(--input-border)}
 #stats-archive summary, #session-history-log summary {font-weight:600;cursor:pointer}
-#mode-breakdown {line-height:1.6}
+#mode-breakdown {line-height:1.7;margin-bottom:1rem}
+#history-link {margin-top:1.25rem}
 
 .container:has(.config-section.active) #focus-today {display:none}

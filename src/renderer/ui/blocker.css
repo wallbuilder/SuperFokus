@@ -1,9 +1,9 @@
-#site-card {border:1px solid var(--accent-color);color:var(--text-color);border-radius:14px;background:color-mix(in srgb,var(--accent-color) 10%,var(--timer-bg));margin:.9rem 0;padding:1rem;width:100%;font:inherit;text-align:left}
+#site-card {border:1px solid var(--accent-color);color:var(--text-color);border-radius:14px;background:color-mix(in srgb,var(--accent-color) 10%,var(--timer-bg));margin:1rem 0;padding:1rem 1.05rem;width:100%;font:inherit;text-align:left}
 #site-card svg {width:24px;vertical-align:middle;margin-right:8px}
 #site-card-state {display:block;font-size:.88rem;margin:.45rem 0 0 2.25rem}
 #site-card[data-state=ok]:has(.active-blocking) {box-shadow:0 0 13px color-mix(in srgb,var(--accent-color) 32%,transparent)}
 #modal-site-blocker {
-  .site-blocker-island, fieldset {display:grid;gap:1rem;min-width:0}
+  .site-blocker-island, fieldset {display:grid;gap:1.15rem;min-width:0}
   fieldset {border:none;margin:0;padding:0}
   legend {margin-bottom:.6rem;font-weight:bold}
   .sb-row,.sb-choices {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
@@ -16,8 +16,10 @@
   button:hover {border-color:currentColor}
   ul {padding:0;max-height:190px;overflow:auto;margin:.4rem 0}
   li {padding:.4rem;border-bottom:1px solid var(--border-color)}
-  summary {cursor:pointer;font-weight:500;padding:.65rem 0}
-  h3, .action-btn, .mode-summary {margin:0}
+  details {border-top:1px solid var(--border-color);padding-top:.25rem}
+  summary {cursor:pointer;font-weight:500;padding:.75rem 0}
+  h3, .action-btn {margin:0}
+  .mode-summary {margin:.25rem 0;padding:.9rem 1.1rem}
   h3 {font-size:1rem;margin-bottom:.55rem}
   .sb-bulk {margin:.55rem .4rem .2rem 0}
   .sb-add {min-width:3rem}

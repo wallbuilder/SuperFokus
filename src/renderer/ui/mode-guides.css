@@ -3,12 +3,12 @@
 #header-clock {font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:800px){#clock-date{display:none}}
 @media(max-width:570px){.header-right{flex-wrap:wrap;gap:.3rem;margin:0}#header-title{font-size:1.25rem}}
-.mode-description {margin-top:.45rem;line-height:1.4;font-size:.87rem;font-weight:400}
-.mode-summary {background:var(--timer-bg);border-left:3px solid var(--accent-color);border-radius:10px;padding:1rem;color:var(--timer-text);margin:1rem 0}
-.sequence-item {flex-wrap:wrap;gap:.5rem}
+.mode-description {margin-top:.45rem;line-height:1.45;font-size:.87rem;font-weight:400}
+.mode-summary {background:var(--timer-bg);border:1px solid var(--input-border);border-inline-start:4px solid var(--accent-color);border-radius:12px;padding:1rem 1.25rem;color:var(--timer-text);margin:1.5rem 0 1.25rem;line-height:1.55;font-size:.96rem}
+.sequence-item {flex-wrap:wrap;gap:.65rem}
 .phase-grip {cursor:grab;color:inherit;background:var(--input-bg);border:1px solid var(--input-border);border-radius:8px;padding:.5rem}
 .sequence-item.drag-target {outline:2px solid var(--accent-color)}
-#config-health-mode .form-group {display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:1rem}
+#config-health-mode .form-group {display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:1.15rem;row-gap:.35rem;padding:1rem 1.2rem;background:var(--timer-bg);border:1px solid var(--input-border);border-radius:14px;margin-bottom:1.15rem}
 #config-health-mode small {grid-column:2;font-size:.94rem;color:var(--text-color)!important}
 .health-picture {grid-row:span 2;width:clamp(70px,14vw,124px);color:var(--text-color);background:var(--timer-bg);border-radius:12px}
 .health-picture .gaze {animation:look-away 5s infinite alternate ease-in-out}
