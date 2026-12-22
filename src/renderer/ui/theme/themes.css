@@ -42,4 +42,7 @@ html[data-motion=left]::view-transition-new(root) { animation:from-left 400ms ea
 html[data-motion=right]::view-transition-new(root) { animation:from-right 400ms ease-out }
 @keyframes from-left { from { transform:translateX(-100%) } }
 @keyframes from-right { from { transform:translateX(100%) } }
-@media(prefers-reduced-motion:reduce) { body,body * { transition:none!important; animation:none!important } }
+@media(prefers-reduced-motion:reduce) {
+    body,body * { transition:none!important; animation:none!important }
+    #startup-screen .startup-content,#startup-loading-text,#startup-loading-bar-container { opacity:1!important; transform:none!important }
+}

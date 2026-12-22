@@ -50,3 +50,75 @@ for (const upgrade of [false,true]) {
         }
     });
 }
+
+test('packaged app honors default 2s startup splash delay and zero-second instant setting', async ({}, info) => {
+    const profile = info.outputPath('splash-profile');
+    fs.mkdirSync(profile, { recursive: true });
+    const executablePath = path.resolve(process.env.SUPERFOKUS_PACKAGE_DIR || 'dist/win-unpacked', 'SuperFokus.exe');
+    const launchArgs = ['--no-single-instance', '--test-profile=' + profile];
+
+    const measureSplash = async (page) => page.evaluate(async () => {
+        const splash = document.getElementById('startup-screen');
+        const observedAt = performance.now();
+        const initiallyVisible = !!splash && getComputedStyle(splash).display !== 'none';
+        let fadeStartedAt = null;
+        while (splash && getComputedStyle(splash).display !== 'none' && performance.now() - observedAt < 8000) {
+            if (fadeStartedAt === null && splash.style.opacity === '0') fadeStartedAt = performance.now();
+            await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        const hiddenAt = performance.now();
+        const fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null;
+        return {
+            initiallyVisible,
+            observedAt,
+            fcp,
+            fadeStartedAt,
+            hiddenAt,
+            finalDisplay: splash ? getComputedStyle(splash).display : null,
+            selectValue: document.getElementById('startup-splash-seconds')?.value ?? null,
+            savedSetting: await window.electronAPI.store.get('startupSplashSeconds')
+        };
+    });
+
+    // 1. Fresh profile: default 2-second visible splash delay.
+    let app = await _electron.launch({ executablePath, args: launchArgs });
+    try {
+        const page = await app.firstWindow();
+        const timing = await measureSplash(page);
+        expect(timing.initiallyVisible).toBe(true);
+        expect(timing.finalDisplay).toBe('none');
+        expect(timing.selectValue).toBe('2');
+        expect(timing.savedSetting).toBeUndefined();
+        const visibleStart = timing.fcp ?? timing.observedAt;
+        const fadeDelay = (timing.fadeStartedAt ?? timing.hiddenAt) - visibleStart;
+        const totalDelay = timing.hiddenAt - visibleStart;
+        expect(fadeDelay).toBeGreaterThanOrEqual(1800);
+        expect(totalDelay).toBeGreaterThanOrEqual(2150);
+        expect(totalDelay).toBeLessThan(6000);
+
+        // Configure Instant (0 seconds) in Customization and verify persistence.
+        await page.click('#skip-tour');
+        await expect(page.locator('#tour-invitation')).toBeHidden();
+        await page.click('#change-quick-start');
+        await page.click('#settings-tab-advanced');
+        await page.selectOption('#startup-splash-seconds', '0');
+        await expect.poll(() => page.evaluate(() => window.electronAPI.store.get('startupSplashSeconds'))).toBe(0);
+    } finally {
+        await app.close();
+    }
+
+    // 2. Restart with 0-second setting: splash hides promptly without the 2-second hold.
+    app = await _electron.launch({ executablePath, args: launchArgs });
+    try {
+        const page = await app.firstWindow();
+        const timing = await measureSplash(page);
+        expect(timing.finalDisplay).toBe('none');
+        expect(timing.selectValue).toBe('0');
+        expect(timing.savedSetting).toBe(0);
+        expect(timing.fadeStartedAt).toBeNull();
+        const visibleStart = timing.fcp ?? timing.observedAt;
+        expect(timing.hiddenAt - visibleStart).toBeLessThan(1200);
+    } finally {
+        await app.close();
+    }
+});

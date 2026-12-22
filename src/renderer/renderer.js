@@ -1,6 +1,13 @@
 import { initGettingStarted } from './features/getting-started.js';
 import { initDashboard } from './features/dashboard.js';
 import { store, migrateStore } from './utils/storage.js';
+import {
+    DEFAULT_STARTUP_SPLASH_SECONDS,
+    SPLASH_FADE_MS,
+    normalizeStartupSplashSeconds,
+    computeRemainingSplashMs,
+    createSplashPaintTracker
+} from './utils/startup-splash.mjs';
 import { initializeDomElements, initializeButtonListeners, initializeCustomSoundpackListeners } from './dom-init.js';
 
 // Modular Refactor of renderer.js
@@ -94,6 +101,7 @@ if (headerTitle) {
 
 // Startup Logic
 (async () => {
+    const splashTracker = createSplashPaintTracker();
     try {
         console.log('[Startup] Starting migration...');
         await migrateStore();
@@ -132,35 +140,32 @@ if (headerTitle) {
           const loadingText = document.getElementById('startup-loading-text');
           
           if (!startupScreen) {
+            splashTracker.dispose();
             await runInitializationSteps(theme, stats, audio, workflows, pomo, repeating, sprint, flow, integration, siteBlocker);
             await initGettingStarted(returnToHome, switchMode);
             return;
           }
           
           const splashSelect = document.getElementById('startup-splash-seconds');
-          const savedSeconds = await store.get('startupSplashSeconds', 2);
-          const seconds = Number.isInteger(savedSeconds) && savedSeconds >= 0 && savedSeconds <= 5 ? savedSeconds : 2;
-          splashSelect.value = String(seconds);
-          splashSelect.addEventListener('change', () => store.set('startupSplashSeconds', Number(splashSelect.value)));
+          const savedSeconds = await store.get('startupSplashSeconds', DEFAULT_STARTUP_SPLASH_SECONDS);
+          const seconds = normalizeStartupSplashSeconds(savedSeconds);
+          if (splashSelect) {
+              splashSelect.value = String(seconds);
+              splashSelect.addEventListener('change', () => store.set('startupSplashSeconds', Number(splashSelect.value)));
+          }
           if (loadingBar) loadingBar.style.width = '100%';
           if (loadingText) loadingText.innerText = 'Starting SuperFokus...';
 
           await runInitializationSteps(theme, stats, audio, workflows, pomo, repeating, sprint, flow, integration, siteBlocker);
           if (seconds > 0) {
-              const splashStart = await new Promise(resolve => {
-                  const observer = new PerformanceObserver(list => {
-                      const paint = list.getEntriesByName('first-contentful-paint')[0];
-                      if (paint) {
-                          observer.disconnect();
-                          resolve(paint.startTime);
-                      }
-                  });
-                  observer.observe({ type: 'paint', buffered: true });
-              });
-              const remaining = splashStart + seconds * 1000 - performance.now();
-              if (remaining > 0) await new Promise(resolve => setTimeout(resolve, Math.ceil(remaining)));
+              const splashStart = await splashTracker.getSplashStart();
+              const remaining = computeRemainingSplashMs(splashStart, seconds, performance.now());
+              if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+              const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
               startupScreen.style.opacity = '0';
-              await new Promise(resolve => setTimeout(resolve, 400));
+              if (!reduceMotion) await new Promise(resolve => setTimeout(resolve, SPLASH_FADE_MS));
+          } else {
+              splashTracker.dispose();
           }
           startupScreen.style.display = 'none';
           await initGettingStarted(returnToHome, switchMode);
@@ -189,6 +194,7 @@ if (headerTitle) {
         if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', initApp);
         else initApp();
     } catch (criticalError) {
+        splashTracker.dispose();
         console.error('[Startup] FATAL ERROR:', criticalError);
         const startupScreen = document.getElementById('startup-screen');
         if (startupScreen) startupScreen.style.display = 'none';
