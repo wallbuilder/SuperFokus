@@ -286,6 +286,7 @@ export function setupWorkflowEventListeners() {
 
             const ph = getPlaceholder();
             const isReorder = window._draggedWorkflowItem.index !== null;
+            if (e.dataTransfer) e.dataTransfer.dropEffect = isReorder ? 'move' : 'copy';
             if (window._draggedWorkflowItem.type) {
                 const labels = {
                     'pomo': MODE_NAMES.pomo,

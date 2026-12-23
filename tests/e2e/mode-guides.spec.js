@@ -46,14 +46,20 @@ test('clock, accessible reordering, live summaries and motion settings', async (
         await expect(blocks).toHaveCount(2);
         await expect(blocks.nth(0)).toContainText('Pomo Style');
         await expect(blocks.nth(1)).toContainText('Micro-Task Sprint');
-        // Drag top block below bottom block's midpoint.
+        // Drag top block below bottom block's midpoint (from its header so inputs don't capture the drag).
         const secondBox = await blocks.nth(1).boundingBox();
-        await blocks.nth(0).dragTo(blocks.nth(1), { targetPosition: { x: secondBox.width / 2, y: secondBox.height * 0.8 } });
+        await blocks.nth(0).dragTo(blocks.nth(1), {
+            sourcePosition: { x: 24, y: 24 },
+            targetPosition: { x: secondBox.width / 2, y: secondBox.height * 0.8 }
+        });
         await expect(blocks.nth(0)).toContainText('Micro-Task Sprint');
         await expect(blocks.nth(1)).toContainText('Pomo Style');
         // Drag bottom block back above top block's midpoint.
         const firstBox = await blocks.nth(0).boundingBox();
-        await blocks.nth(1).dragTo(blocks.nth(0), { targetPosition: { x: firstBox.width / 2, y: firstBox.height * 0.2 } });
+        await blocks.nth(1).dragTo(blocks.nth(0), {
+            sourcePosition: { x: 24, y: 24 },
+            targetPosition: { x: firstBox.width / 2, y: firstBox.height * 0.2 }
+        });
         await expect(blocks.nth(0)).toContainText('Pomo Style');
         await expect(blocks.nth(1)).toContainText('Micro-Task Sprint');
     } finally {await app.close();}
