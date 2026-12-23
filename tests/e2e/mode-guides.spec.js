@@ -46,20 +46,31 @@ test('clock, accessible reordering, live summaries and motion settings', async (
         await expect(blocks).toHaveCount(2);
         await expect(blocks.nth(0)).toContainText('Pomo Style');
         await expect(blocks.nth(1)).toContainText('Micro-Task Sprint');
-        // Drag top block below bottom block's midpoint (from its header so inputs don't capture the drag).
-        const secondBox = await blocks.nth(1).boundingBox();
-        await blocks.nth(0).dragTo(blocks.nth(1), {
-            sourcePosition: { x: 24, y: 24 },
-            targetPosition: { x: secondBox.width / 2, y: secondBox.height * 0.8 }
-        });
+        // Dispatch HTML5 drag lifecycle events at the exact target coordinates
+        // (Playwright's synthetic mouse dragTo doesn't fire reliable reorder drops on macOS Electron).
+        const dragBlock = async (fromIdx, toIdx, yRatio) => {
+            await page.evaluate(({ fromIdx, toIdx, yRatio }) => {
+                const items = [...document.querySelectorAll('#workflow-stack .workflow-block')];
+                const stack = document.getElementById('workflow-stack');
+                const from = items[fromIdx];
+                const to = items[toIdx];
+                const rect = to.getBoundingClientRect();
+                const clientX = rect.left + rect.width / 2;
+                const clientY = rect.top + rect.height * yRatio;
+                const dataTransfer = new DataTransfer();
+                from.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer }));
+                stack.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, clientX, clientY, dataTransfer }));
+                stack.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, clientX, clientY, dataTransfer }));
+                stack.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, clientX, clientY, dataTransfer }));
+                from.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer }));
+            }, { fromIdx, toIdx, yRatio });
+        };
+        // Drag top block below bottom block's midpoint.
+        await dragBlock(0, 1, 0.8);
         await expect(blocks.nth(0)).toContainText('Micro-Task Sprint');
         await expect(blocks.nth(1)).toContainText('Pomo Style');
         // Drag bottom block back above top block's midpoint.
-        const firstBox = await blocks.nth(0).boundingBox();
-        await blocks.nth(1).dragTo(blocks.nth(0), {
-            sourcePosition: { x: 24, y: 24 },
-            targetPosition: { x: firstBox.width / 2, y: firstBox.height * 0.2 }
-        });
+        await dragBlock(1, 0, 0.2);
         await expect(blocks.nth(0)).toContainText('Pomo Style');
         await expect(blocks.nth(1)).toContainText('Micro-Task Sprint');
     } finally {await app.close();}
