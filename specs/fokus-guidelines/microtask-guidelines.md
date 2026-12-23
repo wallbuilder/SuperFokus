@@ -37,7 +37,7 @@ Micro-Task Sprint mode is designed for rapid execution of small, discrete tasks.
 ## Edge Case Handling
 - **Single Task:** If only one task is provided, the session should conclude immediately after that task is finished.
 - **Empty List:** If the user attempts to start with an empty text area, a default task should be created.
-- **Premature Stop:** Clicking "Stop" in the dashboard should immediately close the timer window and reset the sprint state.
+- **Premature Stop:** Clicking "■ Stop" (the Start button while running) in the dashboard should immediately close the timer window and reset the sprint state.
 
 ## Future Enhancements
 - Support for "Dragging to Reorder" tasks in the list.

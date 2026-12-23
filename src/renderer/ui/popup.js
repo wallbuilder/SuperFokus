@@ -96,6 +96,9 @@ ipcRenderer.on('set-theme', ({mode}) => {
 
 ipcRenderer.on('display-message', (payload) => {
     clearCountdown();
+    // Scale the card with the window chosen in Popup size.
+    const container = document.querySelector('.popup-container');
+    if (container) container.style.scale = payload?.scale && payload.scale !== 1 ? String(payload.scale) : '';
     
     if (autoCloseInterval) {
         clearInterval(autoCloseInterval);

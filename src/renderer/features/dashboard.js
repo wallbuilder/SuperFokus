@@ -1,13 +1,14 @@
 import { store } from '../utils/storage.js';
 import { timerState } from './TimerService.js';
 import { workflowState, workflowBlocks, workflowPresets } from './workflows/workflows-state.js';
+import { MODE_NAMES } from '../utils/modes.js';
 
 const defaultPin = 'pomo/quick-study';
 const modes = [
-    { id: 'repeating', name: 'Repeating Reminders', running: () => timerState.repeating.isRepeatingRunning },
-    { id: 'pomo', name: 'Pomo Style', running: () => timerState.pomo.isPomoRunning },
-    { id: 'sprint', name: 'Micro-Task Sprint', running: () => timerState.sprint.isSprintRunning },
-    { id: 'workflow', name: 'Workflows', running: () => workflowState.isWorkflowRunning }
+    { id: 'repeating', name: MODE_NAMES.repeating, running: () => timerState.repeating.isRepeatingRunning },
+    { id: 'pomo', name: MODE_NAMES.pomo, running: () => timerState.pomo.isPomoRunning },
+    { id: 'sprint', name: MODE_NAMES.sprint, running: () => timerState.sprint.isSprintRunning },
+    { id: 'workflow', name: MODE_NAMES.workflow, running: () => workflowState.isWorkflowRunning }
 ];
 
 export async function initDashboard() {
@@ -19,7 +20,7 @@ export async function initDashboard() {
 
     function conflict({ mode, key }) {
         if (mode.running()) return mode.name + ' is already active';
-        if (workflowState.isWorkflowRunning && workflowBlocks.some(block => block.type === mode.id)) {
+        if (workflowState.isWorkflowRunning && workflowState.runBlocks.some(block => block.type === mode.id)) {
             return 'This mode is in the active workflow';
         }
         if (mode.id === 'workflow') {

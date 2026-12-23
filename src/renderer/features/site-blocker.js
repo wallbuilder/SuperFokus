@@ -126,6 +126,16 @@ function makeEditor(type) {
 }
 
 const domains = makeEditor('domain'), pages = makeEditor('url');
+
+// Sites other apps and the OS rely on; blocking them deserves a warning (siteblocker guidelines).
+const ESSENTIAL_DOMAINS = ['google.com', 'gmail.com', 'microsoft.com', 'live.com', 'office.com',
+    'windowsupdate.com', 'apple.com', 'icloud.com'];
+export function essentialHosts(hosts) {
+    return hosts.filter(host => ESSENTIAL_DOMAINS.some(domain => {
+        const bare = String(host).toLowerCase().replace(/^\*\./, '').replace(/^www\./, '');
+        return bare === domain || domain.endsWith('.' + bare);
+    }));
+}
 function changed() {
     dirty = window.hasUnsavedChanges = true;
     status('Changes pending','dirty');
@@ -198,6 +208,8 @@ export async function initSiteBlocker() {
             status('Add at least one entry.','setup'); return;
         }
         if (enabled.checked && mode()==='allow' && !confirm('Allow only listed sites? Other sites will be unavailable through the proxy.')) return;
+        const essential = enabled.checked && mode()==='block' ? essentialHosts(hosts) : [];
+        if (essential.length && !confirm('Blocking '+essential.join(', ')+' can break sign-in, updates or other apps. Block anyway?')) return;
         submit({active:enabled.checked,mode:mode(),alwaysRun:always.checked,domains:hosts,urls,rawDomains:hosts,rawUrls:urls});
     };
     el('blocker-off').onclick = () => submit({...confirmed,active:false});

@@ -43,8 +43,9 @@ function toggleSidebar() {
         return; // Sidebar lockout
     }
     const isOpen = sideMenu.classList.toggle('open');
-    menuIcon.innerText = isOpen ? 'âœ•' : 'â˜°';
-    menuIcon.style.transform = isOpen ? 'rotate(90deg)' : 'rotate(0deg)';
+    menuToggleBtn.setAttribute('aria-expanded', String(isOpen));
+    menuToggleBtn.setAttribute('aria-label', isOpen ? 'Close sidebar' : 'Open sidebar');
+    menuIcon.textContent = isOpen ? '\u00d7' : '\u2630';
 }
 
 function closeSidebar() {

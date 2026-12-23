@@ -43,10 +43,7 @@ const ALLOWED_ON_CHANNELS = [
     'set-theme',
     'init-timer',
     'update-timer-window',
-    'pomo-popup-closed',
-    'flow-popup-closed',
     'popup-closed',
-    'timer-popup-closed',
     'fullscreen-closed',
     'set-fullscreen-data',
     'timer-tick',
@@ -121,7 +118,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         }
     },
     invoke: (channel, ...args) => {
-        if (['app-version', 'quick-look-get', 'store-get', 'save-audio-file', 'delete-audio-file'].includes(channel)) {
+        if (['app-version', 'quick-look-get', 'store-get', 'save-audio-file', 'delete-audio-file', 'delete-all-data'].includes(channel)) {
             return ipcRenderer.invoke(channel, ...args);
         }
     },

@@ -9,11 +9,15 @@ Health Mode is a wellness-focused feature that encourages users to take regular 
    - **Movement Breaks:** Every hour (or a user-defined interval), the user is prompted to stand up and stretch for several minutes.
 
 2. **Enforcement Levels:**
-   - **Soft Reminder:** A simple notification or non-blocking popup appears, which the user can easily dismiss.
-   - **Strict Enforcement:** The screen is partially or fully obscured by a semi-transparent overlay that cannot be closed until the break duration has elapsed.
-   - **Hard Lock (Kiosk Mode):** For maximum discipline, the application enters a "kiosk" state where all other windows are hidden, forcing the user to step away.
+   - **Soft Reminder (current):** A non-blocking popup appears, which the user can easily dismiss.
+   - **Interactive Full-Screen Activity (planned, replaces Strict/Kiosk):** Like Pomo Style's block mode, the screen is covered by an interactive activity (e.g. an eye exercise or a posture stretch) that disappears once the user has completed it. Skip, idle pause and multi-monitor support will be designed around this.
 
-3. **Smart Pause:**
+3. **Reminders Due Together:**
+   - Reminder intervals can line up (Eye Saver every 20 min and Posture Check every 45 min meet every 180 min, their lowest common multiple).
+   - Every reminder that is due (or due within a few seconds) is shown in **one combined popup** listing each activity, open long enough for the longest one. One popup must never overwrite another.
+   - All reminders that fired together reset from the same moment so they stay in step. This works for any number of reminder types.
+
+4. **Smart Pause:**
    - If the user is already away from their computer (detected via system idle time), Health Mode should automatically pause its timers to avoid "double-breaking".
    - It should resume only once activity is detected again.
 
@@ -23,6 +27,8 @@ Health Mode is a wellness-focused feature that encourages users to take regular 
 - **Fullscreen Logic:** Use Electron's `setKiosk` or `setFullScreen` methods for strict enforcement modes to prevent the user from Alt-Tabbing away from the break.
 
 ## User Experience (UX) Standards
+- Controls follow the shared mode pattern: "▶ Start Health Mode" switches to "■ Stop", with a Pause/Resume button while running.
+- A session counts as completed in stats once at least one reminder was delivered; otherwise it is recorded as interrupted.
 - The break window should display helpful wellness tips or simple stretch animations.
 - Calming background colors and typography should be used to reduce visual stress.
 - A "Skip" button may be provided in "Soft" mode, but should be hidden or require a confirmation in "Strict" mode.

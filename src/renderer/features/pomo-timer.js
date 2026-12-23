@@ -5,7 +5,7 @@ import { sharedState } from '../utils/state.js';
 import { customAlert } from '../ui/modals.js';
 import { playChime } from '../utils/audio.js';
 import { showOSNotification } from '../utils/notifications.js';
-import { setInputsLocked, toggleStartStopButton } from '../utils/ui-helpers.js';
+import { setModeRunning, setPauseState } from '../utils/ui-helpers.js';
 import { stage, endStage, endSession } from '../utils/stats.js';
 
 // --- Pomo State ---
@@ -39,13 +39,39 @@ const pomoInfiniteCheckbox = document.getElementById('pomo-infinite');
 
 let customPresets = {};
 
-const showUpdate = presetActions(pomoPresetsSelect, savePomoPresetBtn, presetNameInput, confirmSavePresetBtn, name => {
-    const repeatsVal = pomoRepeatsInput.value;
+// Everything a Pomo preset stores besides the sequence.
+function currentPomoOptions() {
+    return {
+        repeats: pomoRepeatsInput ? pomoRepeatsInput.value : 1,
+        infinite: Boolean(pomoInfiniteCheckbox?.checked),
+        autostart: Boolean(document.getElementById('pomo-autostart')?.checked),
+        action: document.querySelector('input[name="pomo-action"]:checked')?.value || 'remind'
+    };
+}
+
+function applyPomoOptions(data) {
+    if (pomoRepeatsInput) pomoRepeatsInput.value = data.repeats || 1;
+    if (pomoInfiniteCheckbox) {
+        pomoInfiniteCheckbox.checked = Boolean(data.infinite);
+        pomoInfiniteCheckbox.dispatchEvent(new Event('change'));
+    }
+    // Older presets didn't store these, so leave the current choice alone.
+    const autostart = document.getElementById('pomo-autostart');
+    if (autostart && data.autostart !== undefined) autostart.checked = data.autostart;
+    const action = data.action && document.querySelector(`input[name="pomo-action"][value="${data.action}"]`);
+    if (action) action.checked = true;
+}
+
+function savePomoPreset(name) {
     customPresets[name] = {
         sequence: JSON.parse(JSON.stringify(pomoState.pomoSequence)),
-        repeats: repeatsVal
+        ...currentPomoOptions()
     };
     store.set('customPomoPresets', customPresets);
+}
+
+const showUpdate = presetActions(pomoPresetsSelect, savePomoPresetBtn, presetNameInput, confirmSavePresetBtn, name => {
+    savePomoPreset(name);
     checkPomoPresetDeviation();
 });
 
@@ -70,7 +96,7 @@ export function checkPomoPresetDeviation() {
         return;
     }
     let presetSeq = [];
-    let presetRepeats = 1;
+    let preset = { repeats: 1, infinite: false };
     
     if (val.startsWith('custom-preset-')) {
         const key = val.replace('custom-preset-', '');
@@ -78,10 +104,9 @@ export function checkPomoPresetDeviation() {
             const data = customPresets[key];
             if (Array.isArray(data)) {
                 presetSeq = data;
-                presetRepeats = 1;
             } else {
                 presetSeq = data.sequence || [];
-                presetRepeats = data.repeats || 1;
+                preset = { ...data, repeats: data.repeats || 1, infinite: Boolean(data.infinite) };
             }
         }
     } else {
@@ -94,14 +119,22 @@ export function checkPomoPresetDeviation() {
         }
     }
     
-    const currentSeq = pomoState.pomoSequence;
-    const currentRepeats = pomoRepeatsInput ? pomoRepeatsInput.value : 1;
-    const isDifferent = !sequencesEqual(currentSeq, presetSeq) || String(currentRepeats) !== String(presetRepeats);
+    const current = currentPomoOptions();
+    const isDifferent = !sequencesEqual(pomoState.pomoSequence, presetSeq) ||
+        String(current.repeats) !== String(preset.repeats) ||
+        current.infinite !== preset.infinite ||
+        (preset.autostart !== undefined && current.autostart !== preset.autostart) ||
+        (preset.action !== undefined && current.action !== preset.action);
     showUpdate(isDifferent);
 }
 
 export async function initPomo() {
     customPresets = await store.get('customPomoPresets', {});
+    // Keep the phase builder after a reload.
+    const savedSequence = await store.get('pomoSequence', null);
+    if (Array.isArray(savedSequence) && savedSequence.every(p => ['work', 'break'].includes(p?.type) && Number(p.duration) > 0)) {
+        pomoState.pomoSequence = savedSequence;
+    }
     updatePresetOptions();
     renderSequence();
 
@@ -112,6 +145,8 @@ export async function initPomo() {
     if (pomoInfiniteCheckbox) {
         pomoInfiniteCheckbox.addEventListener('change', checkPomoPresetDeviation);
     }
+    document.getElementById('pomo-autostart')?.addEventListener('change', checkPomoPresetDeviation);
+    document.querySelectorAll('input[name="pomo-action"]').forEach(input => input.addEventListener('change', checkPomoPresetDeviation));
 }
 
 function updatePresetOptions() {
@@ -164,16 +199,10 @@ if (pomoPresetsSelect) {
                 const data = customPresets[key];
                 if (Array.isArray(data)) {
                     pomoState.pomoSequence = JSON.parse(JSON.stringify(data));
-                    if (pomoRepeatsInput) pomoRepeatsInput.value = 1;
+                    applyPomoOptions({ repeats: 1 });
                 } else if (data.sequence) {
                     pomoState.pomoSequence = JSON.parse(JSON.stringify(data.sequence));
-                    if (pomoRepeatsInput) {
-                        pomoRepeatsInput.value = data.repeats || 1;
-                    }
-                }
-                if (pomoInfiniteCheckbox) {
-                    pomoInfiniteCheckbox.checked = false;
-                    pomoInfiniteCheckbox.dispatchEvent(new Event('change'));
+                    applyPomoOptions(data);
                 }
             }
         }
@@ -187,7 +216,7 @@ if (deletePomoPresetBtn) {
         const val = pomoPresetsSelect.value;
         if (val.startsWith('custom-preset-')) {
             const key = val.replace('custom-preset-', '');
-            if (confirm(`Are you sure you want to delete preset "${key}"?`)) {
+            if (confirm(`Delete preset “${key}”?`)) {
                 delete customPresets[key];
                 store.set('customPomoPresets', customPresets);
                 updatePresetOptions();
@@ -212,12 +241,7 @@ if (confirmSavePresetBtn) {
     confirmSavePresetBtn.addEventListener('click', () => {
         const name = presetNameInput.value;
         if (name && name.trim()) {
-            const repeatsVal = pomoRepeatsInput ? pomoRepeatsInput.value : 1;
-            customPresets[name.trim()] = {
-                sequence: JSON.parse(JSON.stringify(pomoState.pomoSequence)),
-                repeats: repeatsVal
-            };
-            store.set('customPomoPresets', customPresets);
+            savePomoPreset(name.trim());
             updatePresetOptions();
             pomoPresetsSelect.value = `custom-preset-${name.trim()}`;
             pomoPresetsSelect.dispatchEvent(new Event('change'));
@@ -233,12 +257,6 @@ if (cancelSavePresetBtn) {
         savePresetContainer.style.display = 'none';
     });
 }
-
-ipcRenderer.on('pomo-popup-closed', () => {
-    if (pomoState.isPomoRunning) {
-        stopPomoStyle();
-    }
-});
 
 function movePhase(from, to) {
     const phases = pomoState.pomoSequence;
@@ -256,7 +274,7 @@ function renderSequence() {
         const div = document.createElement('div');
         div.className = 'sequence-item';
         div.innerHTML = `
-            <span>${item.type === 'work' ? 'Work' : 'Break'} Phase</span>
+            <span>${item.type === 'work' ? 'Work' : 'Break'}</span>
             <div style="display: flex; align-items: center;">
                 <input type="number" min="1" value="${item.duration}" data-index="${index}" style="width: 90px;">
                 <select data-index="${index}" style="margin-left: 5px; width: 70px; padding: 5px;">
@@ -293,6 +311,7 @@ function renderSequence() {
         div.prepend(grip);
         if (sequenceListEl) sequenceListEl.appendChild(div);
     });
+    store.set('pomoSequence', pomoState.pomoSequence);
     checkPomoPresetDeviation();
 }
 
@@ -339,6 +358,7 @@ if (sequenceListEl) {
             }
         }
         checkPomoPresetDeviation();
+        store.set('pomoSequence', pomoState.pomoSequence);
     });
 
     sequenceListEl.addEventListener('click', (e) => {
@@ -395,7 +415,7 @@ function formatPhaseDuration(totalSeconds) {
 function updatePomoDisplay(notifyWindow = false) {
     if (pomoTimeLeft) pomoTimeLeft.innerText = formatTime(pomoState.pomoTimer);
     const currentPhase = pomoState.isPomoRunning ? pomoState.activePomoSequence[pomoState.currentPhaseIndex] : pomoState.pomoSequence[0];
-    if (pomoStatusText) pomoStatusText.innerText = currentPhase ? (currentPhase.type === 'work' ? 'Work Session' : 'Break Time') : 'Finished';
+    if (pomoStatusText) pomoStatusText.innerText = currentPhase ? (currentPhase.type === 'work' ? 'Work' : 'Break') : 'Finished';
     
     const nextPhaseIdx = pomoState.currentPhaseIndex + 1;
     let nextText = '--';
@@ -422,13 +442,14 @@ function updatePomoDisplay(notifyWindow = false) {
     if (notifyWindow) {
         const totalSecs = currentPhase ? getPhaseSecs(currentPhase) : 1;
         const percent = currentPhase ? (pomoState.pomoTimer / totalSecs) * 100 : 0;
-        const phaseName = currentPhase ? (currentPhase.type === 'work' ? 'Work Session' : 'Break Time') : 'Finished';
+        const phaseName = currentPhase ? (currentPhase.type === 'work' ? 'Work' : 'Break') : 'Finished';
         
         ipcRenderer.send('update-timer-window', {
             type: 'pomo',
             phase: phaseName,
             timeLeft: formatTime(pomoState.pomoTimer),
             percent: percent,
+            phaseType: currentPhase?.type || 'work',
             isPaused: pomoState.isPomoPaused
         });
     }
@@ -456,30 +477,18 @@ ipcRenderer.on('timer-event', (payload) => {
         case 'paused':
             pomoState.pomoTimer = payload.data;
             pomoState.isPomoPaused = true;
-            if (pausePomoBtn) {
-                pausePomoBtn.innerHTML = 'Resume <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-                pausePomoBtn.title = 'Resume';
-            }
-            if (timerDisplay) timerDisplay.classList.add('paused');
+            setPauseState(pausePomoBtn, timerDisplay, true);
             updatePomoDisplay();
             break;
         case 'resumed':
             pomoState.isPomoPaused = false;
-            if (pausePomoBtn) {
-                pausePomoBtn.innerHTML = 'Pause <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
-                pausePomoBtn.title = 'Pause';
-            }
-            if (timerDisplay) timerDisplay.classList.remove('paused');
+            setPauseState(pausePomoBtn, timerDisplay, false);
             updatePomoDisplay();
             break;
         case 'stopped':
             pomoState.pomoTimer = 0;
             pomoState.isPomoPaused = false;
-            if (pausePomoBtn) {
-                pausePomoBtn.innerHTML = 'Pause <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
-                pausePomoBtn.title = 'Pause';
-            }
-            if (timerDisplay) timerDisplay.classList.remove('paused');
+            setPauseState(pausePomoBtn, timerDisplay, false);
             updatePomoDisplay();
             break;
         case 'complete':
@@ -501,7 +510,7 @@ function startPomoPhase() {
     
     if (continuePomoBtn) continuePomoBtn.style.display = 'none';
     const currentPhase = pomoState.activePomoSequence[pomoState.currentPhaseIndex];
-    stage('pomo', currentPhase.type === 'work' ? 'Pomo Work' : 'Pomo Break', currentPhase.type === 'work', currentPhase.totalSeconds);
+    stage('pomo', currentPhase.type === 'work' ? 'Work' : 'Break', currentPhase.type === 'work', currentPhase.totalSeconds);
     pomoState.pomoTimer = currentPhase.totalSeconds;
     updatePomoDisplay();
 
@@ -510,7 +519,7 @@ function startPomoPhase() {
 
     if (currentPhase.type === 'break') {
         const pomoActionEl = document.querySelector('input[name="pomo-action"]:checked');
-        const pomoAction = pomoActionEl ? pomoActionEl.value : 'block';
+        const pomoAction = pomoActionEl ? pomoActionEl.value : 'remind';
         ipcRenderer.send('show-break-popup', { 
             type: 'Break', 
             duration: currentPhase.totalSeconds, 
@@ -564,15 +573,9 @@ export function stopPomoStyle() {
     pomoState.isPomoRunning = false;
     pomoState.isPomoPaused = false;
     ipcRenderer.send('stop-timer', 'pomo');
-    toggleStartStopButton(startPomoBtn);
-    setInputsLocked('config-pomo-style', false);
+    setModeRunning('config-pomo-style', startPomoBtn, false, pausePomoBtn, pomoTimerDisplay);
     if (pomoTimerDisplay) pomoTimerDisplay.classList.add('hidden');
     if (continuePomoBtn) continuePomoBtn.style.display = 'none';
-    if(pausePomoBtn) {
-        pausePomoBtn.style.display = 'none';
-        pausePomoBtn.innerHTML = 'Pause <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
-        pausePomoBtn.title = 'Pause';
-    }
     ipcRenderer.send('close-timer-window', 'pomo');
     ipcRenderer.send('close-popup', 'pomo');
     ipcRenderer.send('close-fullscreen', 'pomo');
@@ -600,14 +603,8 @@ export function startPomoStyle() {
         pomoState.isPomoPaused = false;
         pomoState.currentPhaseIndex = 0;
         pomoState.currentRepeatCount = 0;
-        toggleStartStopButton(startPomoBtn);
-        setInputsLocked('config-pomo-style', true);
+        setModeRunning('config-pomo-style', startPomoBtn, true, pausePomoBtn, pomoTimerDisplay);
         if (pomoTimerDisplay) pomoTimerDisplay.classList.remove('hidden');
-        if(pausePomoBtn) {
-            pausePomoBtn.style.display = 'block';
-            pausePomoBtn.innerHTML = 'Pause <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
-            pausePomoBtn.title = 'Pause';
-        }
         ipcRenderer.send('open-timer-window', 'pomo');
         startPomoPhase();
     }
@@ -619,35 +616,16 @@ if (startPomoBtn) {
             startPomoStyle();
         } else {
             stopPomoStyle();
-            if (sharedState.workflowMode === 'pomo') {
-                const stopWf = document.getElementById('stop-workflow-btn');
-                if (stopWf) stopWf.click();
-            }
+            if (sharedState.workflowMode === 'pomo') sharedState.stopWorkflow?.();
         }
     });
 }
 
-// More robust pause button handling for Pomo Style using event delegation
-document.addEventListener('click', (e) => {
-    const btn = e.target.closest('#pause-pomo-btn');
-    if (btn) {
-        // Allow pause/resume if timer has been started, regardless of current state
-        if (!pomoState.isPomoPaused) {
-            ipcRenderer.send('pause-timer', 'pomo');
-            pomoState.isPomoPaused = true;
-            const timerDisplay = document.getElementById('pomo-timer-display');
-            if (timerDisplay) timerDisplay.classList.add('paused');
-            btn.innerHTML = 'Resume <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-            btn.title = 'Resume';
-        } else {
-            ipcRenderer.send('resume-timer', 'pomo');
-            pomoState.isPomoPaused = false;
-            const timerDisplay = document.getElementById('pomo-timer-display');
-            if (timerDisplay) timerDisplay.classList.remove('paused');
-            btn.innerHTML = 'Pause <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
-            btn.title = 'Pause';
-        }
-    }
+pausePomoBtn?.addEventListener('click', () => {
+    if (!pomoState.isPomoRunning) return;
+    pomoState.isPomoPaused = !pomoState.isPomoPaused;
+    ipcRenderer.send(pomoState.isPomoPaused ? 'pause-timer' : 'resume-timer', 'pomo');
+    setPauseState(pausePomoBtn, pomoTimerDisplay, pomoState.isPomoPaused);
 });
 
 if (continuePomoBtn) continuePomoBtn.addEventListener('click', startPomoPhase);

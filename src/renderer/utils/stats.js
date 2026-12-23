@@ -2,9 +2,9 @@ import { store } from './storage.js';
 import { ipcRenderer } from './ipc.js';
 import { sharedState } from './state.js';
 import { createRun, resume, pause, finish, secondsIn, archiveLegacy, dayKey, byDay } from './session-clock.mjs';
+import { MODE_NAMES, LEGACY_MODE_NAMES } from './modes.js';
 
-const modes = { repeating: 'Repeating Reminders', pomo: 'Pomo Style', sprint: 'Micro-Task Sprint',
-    workflow: 'Workflow', flow: 'Flow State', health: 'Health Mode' };
+const { blocker, ...modes } = MODE_NAMES;
 const active = new Map();
 const now = () => Date.now() / 1000;
 const el = id => document.getElementById(id);
@@ -69,6 +69,12 @@ function persist(run) {
     store.set('focusRunsV2.' + run.id, run);
 }
 
+// Drops a running session without recording it (e.g. a Flow State under a minute).
+export function discardSession(type) {
+    const key = owner(type);
+    if (key === type) active.delete(key);
+}
+
 ipcRenderer.on('timer-event', ({type, event}) => {
     const run = active.get(owner(type));
     const current = run?.stages.at(-1);
@@ -81,6 +87,7 @@ export async function initStats() {
     try {
         archive = await archiveLegacy(store);
         const previous = Object.values(await store.get('focusRunsV2', {}));
+        for (const run of previous) run.mode = LEGACY_MODE_NAMES[run.mode] || run.mode;
         sessions.forEach(persist);
         sessions.unshift(...previous.sort((a,b) => a.end-b.end));
         ready = true;
@@ -88,13 +95,6 @@ export async function initStats() {
         el('stats-warning').textContent = 'Could not verify the stats archive. Previous data is intact. New activity is only available until exit.';
         console.error(error);
     }
-    const goal = el('daily-goal');
-    goal.value = await store.get('focusGoalMinutes', '');
-    goal.onchange = () => {
-        if (!goal.reportValidity()) return;
-        store.set('focusGoalMinutes', goal.value);
-        updateStatsUI();
-    };
     el('stats-period').onchange = renderChart;
     el('history-link').onclick = () => {
         el('modal-focus-stats').classList.remove('active');
@@ -162,12 +162,10 @@ export function updateStatsUI() {
     let streak = 0;
     const offset = today ? 0 : 1;
     while (days[dayKey(dateAgo(streak + offset))]) streak++;
-    const goal = Number(el('daily-goal').value) * 60;
     el('stat-today').textContent = duration(today);
     el('focus-today').textContent = duration(today) + ' focused today';
     el('stat-rounds').textContent = count;
     el('stat-streak').textContent = streak + (streak === 1 ? ' day' : ' days');
-    el('stat-goal').textContent = goal ? Math.floor(today/goal*100) + '%' : 'Set a goal';
     el('stat-total-time').textContent = duration(secondsIn(intervals));
     const breakdown = el('mode-breakdown');
     breakdown.replaceChildren();

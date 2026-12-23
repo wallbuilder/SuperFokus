@@ -28,7 +28,7 @@ test('Pomo Timer Window Opens', async () => {
   const newWindow = await electronApp.waitForEvent('window');
 
   // Expect the new window to have the correct title
-  await expect(newWindow).toHaveTitle('Pomo Timer');
+  await expect(newWindow).toHaveTitle('Pomo Style Timer');
 });
 
 test('Micro-Sprint Timer Window Opens', async () => {
@@ -42,7 +42,7 @@ test('Micro-Sprint Timer Window Opens', async () => {
     const newWindow = await electronApp.waitForEvent('window');
   
     // Expect the new window to have the correct title
-    await expect(newWindow).toHaveTitle('Micro-Sprint Timer');
+    await expect(newWindow).toHaveTitle('Micro-Task Sprint Timer');
 });
 
 test('Flow State Timer Window Opens', async () => {

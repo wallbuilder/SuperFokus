@@ -56,7 +56,7 @@ export function setupWorkflowPresetsEventListeners() {
                 const val = workflowPresetsSelect.value;
                 if (val.startsWith('custom-preset-')) {
                     const key = val.replace('custom-preset-', '');
-                    if (confirm(`Are you sure you want to delete preset "${key}"?`)) {
+                    if (confirm(`Delete preset “${key}”?`)) {
                         delete workflowPresets[key];
                         store.set('workflowPresets', workflowPresets);
                         updateWorkflowPresetOptions();
@@ -70,7 +70,7 @@ export function setupWorkflowPresetsEventListeners() {
         if (saveWorkflowPresetBtn) {
             saveWorkflowPresetBtn.addEventListener('click', () => {
                 if (workflowBlocks.length === 0) {
-                    customAlert('Add blocks to the stack before saving as preset.');
+                    customAlert('Add blocks to the building stack before saving a preset.');
                     return;
                 }
                 if (saveWorkflowPresetContainer) saveWorkflowPresetContainer.style.display = 'flex';

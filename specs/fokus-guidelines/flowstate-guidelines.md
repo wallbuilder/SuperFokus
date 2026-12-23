@@ -29,7 +29,7 @@ Flow State mode provides a simple, open-ended stopwatch for "Deep Work" sessions
 - **IPC Updates:** Use `update-timer-window` to pass the `HH:MM:SS` string and an explicit `task: 'Flow State'` label to the timer window.
 
 ## User Experience (UX) Standards
-- The "Start" button should toggle to a red "Stop" button during an active session.
+- The "▶ Start Flow State" button toggles to a red "■ Stop" button during an active session, with a Pause/Resume button beside it.
 - Theme colors for Flow State should be calming and non-intrusive (e.g., cool blues or greens).
 - The intention nudge (chime) must be audible but not startling; it should feel like a gentle reminder rather than an alarm.
 

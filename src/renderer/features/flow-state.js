@@ -1,12 +1,21 @@
-import { setInputsLocked } from '../utils/ui-helpers.js';
-import { stage, endSession } from '../utils/stats.js';
+import { setModeRunning, setPauseState } from '../utils/ui-helpers.js';
+import { stage, endSession, discardSession } from '../utils/stats.js';
 import { playChime } from '../utils/audio.js';
 import { ipcRenderer } from '../utils/ipc.js';
+import { MODE_NAMES } from '../utils/modes.js';
+
+// Main-process timers are countdowns, so Flow runs back-to-back day-long
+// segments and adds the finished ones to keep counting past 24 hours.
+const SEGMENT_SECONDS = 86400;
+// Sessions shorter than this are not worth a stats entry (flowstate guidelines).
+const MIN_RECORDED_SECONDS = 60;
 
 // --- Flow State ---
 export const flowState = {
     isFlowRunning: false,
+    isFlowPaused: false,
     flowStartTime: 0,
+    completedSegmentsSeconds: 0,
     currentFlowElapsed: 0,
     totalChimeIntervalSeconds: 0,
     nextChimeSeconds: 0
@@ -15,20 +24,32 @@ export const flowState = {
 const flowChimeIntervalInput = document.getElementById('flow-chime-interval');
 const flowChimeIntervalSecondsInput = document.getElementById('flow-chime-interval-seconds');
 const startFlowBtn = document.getElementById('start-flow-btn');
-const stopFlowBtn = document.getElementById('stop-flow-btn');
+const pauseFlowBtn = document.getElementById('pause-flow-btn');
 const flowTimerDisplay = document.getElementById('flow-timer-display');
 const flowTimeElapsed = document.getElementById('flow-time-elapsed');
 
 ipcRenderer.on('timer-tick', (ticks) => {
     const data = ticks.find(tick => tick.id === 'flow');
-    if (data) {
-        flowState.currentFlowElapsed = data.total - data.remaining;
+    if (data && flowState.isFlowRunning) {
+        flowState.currentFlowElapsed = flowState.completedSegmentsSeconds + data.total - data.remaining;
         updateFlowDisplay(flowState.currentFlowElapsed);
-        
+
         if (flowState.totalChimeIntervalSeconds > 0 && flowState.currentFlowElapsed >= flowState.nextChimeSeconds) {
             playChime();
             flowState.nextChimeSeconds += flowState.totalChimeIntervalSeconds;
         }
+    }
+});
+
+ipcRenderer.on('timer-event', (payload) => {
+    if (payload.type !== 'flow' || !flowState.isFlowRunning) return;
+    if (payload.event === 'paused' || payload.event === 'resumed') {
+        flowState.isFlowPaused = payload.event === 'paused';
+        setPauseState(pauseFlowBtn, flowTimerDisplay, flowState.isFlowPaused);
+    } else if (payload.event === 'complete') {
+        // A day-long segment ended: bank it and keep the stopwatch going.
+        flowState.completedSegmentsSeconds += SEGMENT_SECONDS;
+        ipcRenderer.send('start-timer', { id: 'flow', seconds: SEGMENT_SECONDS });
     }
 });
 
@@ -51,58 +72,58 @@ function updateFlowDisplay(elapsedSeconds) {
     flowTimeElapsed.innerText = timeStr;
     ipcRenderer.send('update-timer-window', {
         type: 'flow',
-        task: 'Flow State',
-        timeLeft: timeStr
+        task: MODE_NAMES.flow,
+        timeLeft: timeStr,
+        isPaused: flowState.isFlowPaused
     });
 }
 
 function startFlowState() {
-    stage('flow','Flow State');
+    if (flowState.isFlowRunning) return;
+    stage('flow', MODE_NAMES.flow);
     flowState.isFlowRunning = true;
-    if (startFlowBtn) startFlowBtn.style.display = 'none';
-    if (stopFlowBtn) stopFlowBtn.style.display = 'block';
-    setInputsLocked('config-flow-state', true);
+    flowState.isFlowPaused = false;
+    setModeRunning('config-flow-state', startFlowBtn, true, pauseFlowBtn, flowTimerDisplay);
     if (flowTimerDisplay) flowTimerDisplay.classList.remove('hidden');
-    
+
     flowState.flowStartTime = Date.now();
+    flowState.completedSegmentsSeconds = 0;
     flowState.currentFlowElapsed = 0;
-    let chimeIntervalMinutes = (flowChimeIntervalInput ? parseInt(flowChimeIntervalInput.value, 10) : 0) || 0;
-    let chimeIntervalSeconds = (flowChimeIntervalSecondsInput ? parseInt(flowChimeIntervalSecondsInput.value, 10) : 0) || 0;
-    flowState.totalChimeIntervalSeconds = (chimeIntervalMinutes * 60) + chimeIntervalSeconds;
-    flowState.nextChimeSeconds = flowState.totalChimeIntervalSeconds > 0 ? flowState.totalChimeIntervalSeconds : 0;
-    
+    const chimeIntervalMinutes = parseInt(flowChimeIntervalInput?.value, 10) || 0;
+    const chimeIntervalSeconds = parseInt(flowChimeIntervalSecondsInput?.value, 10) || 0;
+    flowState.totalChimeIntervalSeconds = Math.max(0, chimeIntervalMinutes * 60 + chimeIntervalSeconds);
+    flowState.nextChimeSeconds = flowState.totalChimeIntervalSeconds;
+
     updateFlowDisplay(0);
     ipcRenderer.send('open-timer-window', 'flow');
-    // Start a long-running timer (24h) in Main to receive ticks for the stopwatch
-    ipcRenderer.send('start-timer', { id: 'flow', seconds: 86400 });
+    ipcRenderer.send('start-timer', { id: 'flow', seconds: SEGMENT_SECONDS });
 }
 
 function stopFlowState() {
     if (!flowState.isFlowRunning) return;
     flowState.isFlowRunning = false;
-    if (startFlowBtn) startFlowBtn.style.display = 'block';
-    if (stopFlowBtn) stopFlowBtn.style.display = 'none';
-    setInputsLocked('config-flow-state', false);
+    flowState.isFlowPaused = false;
+    setModeRunning('config-flow-state', startFlowBtn, false, pauseFlowBtn, flowTimerDisplay);
     if (flowTimerDisplay) flowTimerDisplay.classList.add('hidden');
-    
+
     ipcRenderer.send('stop-timer', 'flow');
     ipcRenderer.send('close-timer-window', 'flow');
-    
-    endSession('flow', true);
+
+    // A stopwatch ends when you stop it, so a real session counts as completed.
+    if (flowState.currentFlowElapsed < MIN_RECORDED_SECONDS) discardSession('flow');
+    else endSession('flow', true);
 }
 
 export async function initFlow() {
-    // No specific presets to load for Flow State currently, 
-    // but follows the initialization pattern of other modules.
+    // Flow State has no presets; kept for the shared init pattern.
 }
 
-if (startFlowBtn) startFlowBtn.addEventListener('click', startFlowState);
-if (stopFlowBtn) stopFlowBtn.addEventListener('click', stopFlowState);
-
-ipcRenderer.on('flow-popup-closed', () => {
-    if (flowState.isFlowRunning) {
-        stopFlowState();
-    }
+startFlowBtn?.addEventListener('click', () => {
+    if (flowState.isFlowRunning) stopFlowState();
+    else startFlowState();
+});
+pauseFlowBtn?.addEventListener('click', () => {
+    ipcRenderer.send(flowState.isFlowPaused ? 'resume-timer' : 'pause-timer', 'flow');
 });
 
 export { startFlowState, stopFlowState };

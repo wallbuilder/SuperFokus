@@ -4,13 +4,14 @@ import { playChime } from '../utils/audio.js';
 import { store } from '../utils/storage.js';
 import { sharedState } from '../utils/state.js';
 import { stage, endStage, endSession } from '../utils/stats.js';
-import { formatTime, setInputsLocked, escapeHtml } from '../utils/ui-helpers.js';
+import { formatTime, setModeRunning, setPauseState } from '../utils/ui-helpers.js';
 import { showOSNotification } from '../utils/notifications.js';
+import { customAlert } from '../ui/modals.js';
 
 const sprintDurationSelect = document.getElementById('sprint-duration');
 const sprintTasksInput = document.getElementById('sprint-tasks');
 const startSprintBtn = document.getElementById('start-sprint-btn');
-const stopSprintBtn = document.getElementById('stop-sprint-btn');
+const pauseSprintBtn = document.getElementById('pause-sprint-btn');
 const sprintTimerDisplay = document.getElementById('sprint-timer-display');
 const sprintCurrentTask = document.getElementById('sprint-current-task');
 const sprintTimeLeft = document.getElementById('sprint-time-left');
@@ -22,6 +23,7 @@ const sprintAutostartCheckbox = document.getElementById('sprint-autostart');
 // --- Sprint State ---
 export const sprintState = {
     isSprintRunning: false,
+    isSprintPaused: false,
     sprintTasks: [],
     currentSprintTaskIndex: 0,
     sprintTimerSeconds: 0,
@@ -41,13 +43,38 @@ const customSprintDurationInput = document.getElementById('custom-sprint-duratio
 
 let sprintPresets = {};
 
-const showUpdate = presetActions(sprintPresetsSelect, saveSprintPresetBtn, sprintPresetNameInput, confirmSaveSprintPresetBtn, name => {
-    sprintPresets[name] = {
+// Minutes used when the custom field is blank (shared by save, load, preview and run).
+export const DEFAULT_SPRINT_MINUTES = 5;
+
+function customMinutes() {
+    const value = customSprintDurationInput?.value.trim();
+    return value ? Number(value) : DEFAULT_SPRINT_MINUTES;
+}
+
+// Returns a message when the custom duration can't be used, or '' when it's fine.
+export function sprintDurationError() {
+    if (sprintDurationSelect?.value !== 'custom') return '';
+    const minutes = customMinutes();
+    return Number.isInteger(minutes) && minutes >= 1 ? '' : 'Enter a custom time of at least 1 whole minute.';
+}
+
+export function sprintMinutes() {
+    if (sprintDurationSelect?.value === 'custom') return customMinutes();
+    return parseInt(sprintDurationSelect?.value, 10) || DEFAULT_SPRINT_MINUTES;
+}
+
+function currentSprintSettings() {
+    const custom = sprintDurationSelect?.value === 'custom';
+    return {
         durationVal: sprintDurationSelect ? sprintDurationSelect.value : '5',
-        customMins: (sprintDurationSelect && sprintDurationSelect.value === 'custom' && customSprintDurationInput) ? (parseInt(customSprintDurationInput.value, 10) || 20) : null,
+        customMins: custom ? customMinutes() : null,
         tasks: sprintTasksInput ? sprintTasksInput.value : '',
         autostart: sprintAutostartCheckbox ? sprintAutostartCheckbox.checked : false
     };
+}
+
+const showUpdate = presetActions(sprintPresetsSelect, saveSprintPresetBtn, sprintPresetNameInput, confirmSaveSprintPresetBtn, name => {
+    sprintPresets[name] = currentSprintSettings();
     store.set('sprintPresets', sprintPresets);
     checkSprintPresetDeviation();
 });
@@ -69,7 +96,7 @@ export function checkSprintPresetDeviation() {
         if (sprintPresets[key]) {
             const data = sprintPresets[key];
             pDurationVal = data.durationVal || '5';
-            pCustomMins = data.customMins || null;
+            pCustomMins = data.customMins ?? null;
             pTasks = data.tasks || '';
             pAutostart = !!data.autostart;
         }
@@ -80,7 +107,7 @@ export function checkSprintPresetDeviation() {
     }
     
     const currentDurationVal = sprintDurationSelect ? sprintDurationSelect.value : '5';
-    const currentCustomMins = (sprintDurationSelect && sprintDurationSelect.value === 'custom' && customSprintDurationInput) ? (parseInt(customSprintDurationInput.value, 10) || 5) : null;
+    const currentCustomMins = sprintDurationSelect?.value === 'custom' ? customMinutes() : null;
     const currentTasks = sprintTasksInput ? sprintTasksInput.value : '';
     const currentAutostart = sprintAutostartCheckbox ? sprintAutostartCheckbox.checked : false;
     
@@ -167,7 +194,7 @@ if (sprintPresetsSelect) {
                     sprintDurationSelect.dispatchEvent(new Event('change'));
                 }
                 if (data.durationVal === 'custom' && customSprintDurationInput) {
-                    customSprintDurationInput.value = data.customMins || 20;
+                    customSprintDurationInput.value = data.customMins || DEFAULT_SPRINT_MINUTES;
                 }
                 if (sprintTasksInput) sprintTasksInput.value = data.tasks || '';
                 if (sprintAutostartCheckbox && data.autostart !== undefined) {
@@ -186,7 +213,7 @@ if (deleteSprintPresetBtn) {
         const val = sprintPresetsSelect.value;
         if (val.startsWith('custom-preset-')) {
             const key = val.replace('custom-preset-', '');
-            if (confirm(`Are you sure you want to delete preset "${key}"?`)) {
+            if (confirm(`Delete preset “${key}”?`)) {
                 delete sprintPresets[key];
                 store.set('sprintPresets', sprintPresets);
                 updateSprintPresetOptions();
@@ -208,12 +235,7 @@ if (confirmSaveSprintPresetBtn) {
         if (!sprintPresetNameInput) return;
         const name = sprintPresetNameInput.value;
         if (name && name.trim()) {
-            sprintPresets[name.trim()] = {
-                durationVal: sprintDurationSelect ? sprintDurationSelect.value : '5',
-                customMins: (sprintDurationSelect && sprintDurationSelect.value === 'custom' && customSprintDurationInput) ? (parseInt(customSprintDurationInput.value, 10) || 20) : null,
-                tasks: sprintTasksInput ? sprintTasksInput.value : '',
-                autostart: sprintAutostartCheckbox ? sprintAutostartCheckbox.checked : false
-            };
+            sprintPresets[name.trim()] = currentSprintSettings();
             store.set('sprintPresets', sprintPresets);
             updateSprintPresetOptions();
             if (sprintPresetsSelect) {
@@ -238,7 +260,7 @@ function updateSprintDisplay() {
     const taskName = sprintState.sprintTasks[sprintState.currentSprintTaskIndex] || `Sprint ${sprintState.currentSprintTaskIndex + 1}`;
     if (sprintCurrentTask) sprintCurrentTask.innerText = taskName;
     const remainingCount = Math.max(0, sprintState.sprintTasks.length - sprintState.currentSprintTaskIndex - 1);
-    if (sprintTasksLeft) sprintTasksLeft.innerText = `Remaining Tasks: ${remainingCount}`;
+    if (sprintTasksLeft) sprintTasksLeft.innerText = `Tasks left: ${remainingCount}`;
 
     // Update timer popup - pass only the count to avoid duplicate labeling in the timer window
     ipcRenderer.send('update-timer-window', {
@@ -246,7 +268,8 @@ function updateSprintDisplay() {
         task: taskName,
         timeLeft: formatTime(sprintState.sprintTimerSeconds),
         percent: (sprintState.sprintTimerSeconds / sprintState.sprintDurationSeconds) * 100,
-        tasksLeft: remainingCount
+        tasksLeft: remainingCount,
+        isPaused: sprintState.isSprintPaused
     });
 }
 
@@ -265,8 +288,13 @@ ipcRenderer.on('request-initial-timer-update', (type) => {
 });
 
 ipcRenderer.on('timer-event', (payload) => {
-    if (payload.type !== 'sprint') return;
+    if (payload.type !== 'sprint' || !sprintState.isSprintRunning) return;
     switch(payload.event) {
+        case 'paused':
+        case 'resumed':
+            sprintState.isSprintPaused = payload.event === 'paused';
+            setPauseState(pauseSprintBtn, sprintTimerDisplay, sprintState.isSprintPaused);
+            break;
         case 'stopped':
             sprintState.sprintTimerSeconds = 0;
             updateSprintDisplay();
@@ -275,7 +303,8 @@ ipcRenderer.on('timer-event', (payload) => {
             endStage('sprint');
             playChime('session-complete');
             showOSNotification('end');
-
+            // Nothing to pause between tasks.
+            if (pauseSprintBtn) pauseSprintBtn.disabled = true;
             
             if (sprintAutostartCheckbox && sprintAutostartCheckbox.checked) {
                 sprintAdvance = setTimeout(() => {
@@ -309,6 +338,9 @@ export function startNextSprintTask() {
     }
     if (nextSprintBtn) nextSprintBtn.style.display = 'none';
     if (skipSprintBtn) skipSprintBtn.style.display = 'block'; // Allow skipping during the sprint
+    sprintState.isSprintPaused = false;
+    if (pauseSprintBtn) pauseSprintBtn.disabled = false;
+    setPauseState(pauseSprintBtn, sprintTimerDisplay, false);
     stage('sprint', 'Task · ' + sprintState.sprintTasks[sprintState.currentSprintTaskIndex], true, sprintState.sprintDurationSeconds);
     sprintState.sprintTimerSeconds = sprintState.sprintDurationSeconds;
     updateSprintDisplay();
@@ -317,28 +349,22 @@ export function startNextSprintTask() {
 
 let sprintAdvance;
 export function stopSprintMode() {
+    if (!sprintState.isSprintRunning) return;
     endSession('sprint');
     clearTimeout(sprintAdvance);
     sprintState.isSprintRunning = false;
+    sprintState.isSprintPaused = false;
     ipcRenderer.send('stop-timer', 'sprint');
     ipcRenderer.send('close-timer-window', 'sprint');
-    if (startSprintBtn) startSprintBtn.style.display = 'block';
-    if (stopSprintBtn) stopSprintBtn.style.display = 'none';
-    setInputsLocked('config-micro-sprint', false);
+    setModeRunning('config-micro-sprint', startSprintBtn, false, pauseSprintBtn, sprintTimerDisplay);
     if (sprintTimerDisplay) sprintTimerDisplay.classList.add('hidden');
     if (nextSprintBtn) nextSprintBtn.style.display = 'none';
     if (skipSprintBtn) skipSprintBtn.style.display = 'none';
 }
 
-if (stopSprintBtn) {
-    stopSprintBtn.addEventListener('click', () => {
-        stopSprintMode();
-        if (sharedState.workflowMode === 'sprint') {
-            const stopWf = document.getElementById('stop-workflow-btn');
-            if (stopWf) stopWf.click();
-        }
-    });
-}
+pauseSprintBtn?.addEventListener('click', () => {
+    ipcRenderer.send(sprintState.isSprintPaused ? 'resume-timer' : 'pause-timer', 'sprint');
+});
 
 export function setPresetAndStart(presetKey) {
     const select = document.getElementById('sprint-presets');
@@ -350,22 +376,16 @@ export function setPresetAndStart(presetKey) {
 }
 export function startSprintMode() {
     if (!sprintState.isSprintRunning) {
+        const error = sprintDurationError();
+        if (error) return customAlert(error);
         const rawTasks = sprintTasksInput ? sprintTasksInput.value.split('\n').map(t => t.trim()).filter(Boolean) : [];
         sprintState.sprintTasks = rawTasks.length > 0 ? rawTasks : ['Unnamed Sprint'];
         sprintState.currentSprintTaskIndex = 0;
-        
-        let durationMins = 5;
-        if (sprintDurationSelect && sprintDurationSelect.value === 'custom') {
-            durationMins = customSprintDurationInput ? (parseInt(customSprintDurationInput.value, 10) || 5) : 5;
-        } else if (sprintDurationSelect) {
-            durationMins = parseInt(sprintDurationSelect.value, 10) || 5;
-        }
-        sprintState.sprintDurationSeconds = durationMins * 60;
+        sprintState.sprintDurationSeconds = sprintMinutes() * 60;
         
         sprintState.isSprintRunning = true;
-        if (startSprintBtn) startSprintBtn.style.display = 'none';
-        if (stopSprintBtn) stopSprintBtn.style.display = 'block';
-        setInputsLocked('config-micro-sprint', true);
+        sprintState.isSprintPaused = false;
+        setModeRunning('config-micro-sprint', startSprintBtn, true, pauseSprintBtn, sprintTimerDisplay);
         if (sprintTimerDisplay) sprintTimerDisplay.classList.remove('hidden');
         
         ipcRenderer.send('open-timer-window', 'sprint');
@@ -379,10 +399,7 @@ if (startSprintBtn) {
             startSprintMode();
         } else {
             stopSprintMode();
-            if (sharedState.workflowMode === 'sprint') {
-                const stopWf = document.getElementById('stop-workflow-btn');
-                if (stopWf) stopWf.click();
-            }
+            if (sharedState.workflowMode === 'sprint') sharedState.stopWorkflow?.();
         }
     });
 }

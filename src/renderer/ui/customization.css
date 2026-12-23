@@ -112,6 +112,86 @@
 #modal-customization :is(#clear-blocker-modal-btn, #delete-custom-pack-btn, #delete-custom-ambient-btn) {
     border-inline-start: 3px solid #cb483f;
 }
+#modal-customization .danger-zone {
+    border-color: color-mix(in srgb, #cb483f 45%, var(--input-border));
+}
+#modal-customization #delete-all-data-btn {
+    background: #cb483f;
+    color: #fff;
+    border-color: #b53a32;
+}
+#delete-data-confirm {
+    max-width: 28rem;
+    width: calc(100% - 2rem);
+    padding: 1.5rem;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    background: var(--drawer-bg);
+    color: var(--text-color);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    text-align: left;
+}
+#delete-data-confirm::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+}
+#delete-data-confirm h2 {
+    margin: 0 0 .75rem;
+    color: var(--heading-color);
+    font-size: 1.35rem;
+}
+#delete-data-confirm ul {
+    margin: .5rem 0 .75rem 1.25rem;
+    padding: 0;
+    line-height: 1.5;
+}
+#delete-data-confirm label {
+    display: block;
+    margin: 1rem 0 .4rem;
+    font-weight: 500;
+}
+#delete-data-confirm input[type="text"] {
+    box-sizing: border-box;
+    width: 100%;
+    padding: .55rem .7rem;
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+    background: var(--input-bg);
+    color: var(--text-color);
+    font: inherit;
+}
+#delete-data-status {
+    min-height: 1.25rem;
+    margin: .5rem 0 0;
+    font-size: .9rem;
+    color: var(--timer-subtext);
+}
+#delete-data-confirm .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .6rem;
+    margin-top: .75rem;
+}
+#delete-data-confirm .dialog-actions button {
+    margin: 0;
+    width: auto;
+    padding: .55rem 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--input-border);
+    background: var(--input-bg);
+    color: var(--text-color);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+#delete-data-confirm #delete-data-confirm-btn {
+    background: #cb483f;
+    border-color: #b53a32;
+    color: #fff;
+}
+#delete-data-confirm #delete-data-confirm-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
 #modal-customization .settings-switch {
     display: flex;
     align-items: center;

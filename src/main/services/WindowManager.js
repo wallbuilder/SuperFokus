@@ -256,11 +256,16 @@ class WindowManager {
         }
     }
 
-    showReminderPreview({ count, placement, message }) {
+    popupScale(size) {
+        return { small: 0.8, large: 1.3 }[size] || 1;
+    }
+
+    showReminderPreview({ count, size, message }) {
         this.dismissReminderPreview();
+        const scale = this.popupScale(size);
         for (let i = 0; i < count; i++) {
-            const options = { width: 500, height: 350, parent: this.mainWindow, alwaysOnTop: true, resizable: false, show: false, autoHideMenuBar: true };
-            if (placement === 'random') {
+            const options = { width: Math.round(500 * scale), height: Math.round(350 * scale), parent: this.mainWindow, alwaysOnTop: true, resizable: false, show: false, autoHideMenuBar: true };
+            if (count > 1) {
                 this.scatterPopup(options, [...this.previewWindows]);
             } else {
                 const area = screen.getPrimaryDisplay().workArea;
@@ -274,7 +279,7 @@ class WindowManager {
             this.previewWindows.add(win);
             win.webContents.once('did-finish-load', () => {
                 win.webContents.send('set-theme', this.currentThemeData);
-                win.webContents.send('display-message', { preview: true, message });
+                win.webContents.send('display-message', { preview: true, message, scale });
                 win.show();
             });
             win.on('closed', () => {
@@ -296,7 +301,7 @@ class WindowManager {
         }
     }
 
-    createPopupWindow(message, autoDismissMs = 10000, healthType = null, isAutoclose = false, healthConfig = null, popupType = null, popupIndex = 0, totalPopups = 1) {
+    createPopupWindow(message, autoDismissMs = 10000, healthType = null, isAutoclose = false, healthConfig = null, popupType = null, popupIndex = 0, totalPopups = 1, popupSize = 'medium') {
         const isBlocking = healthType && healthConfig && healthConfig.blockingMode === 'fullscreen';
         let targetWin = null;
         let shouldReuse = false;
@@ -321,9 +326,10 @@ class WindowManager {
                 this.popupWindow = null;
             }
 
+            const scale = popupType === 'Repeating Reminder' ? this.popupScale(popupSize) : 1;
             let winOptions = {
-                width: 500,
-                height: 350,
+                width: Math.round(500 * scale),
+                height: Math.round(350 * scale),
                 alwaysOnTop: true,
                 frame: true,
                 resizable: false,
@@ -382,7 +388,8 @@ class WindowManager {
                     closeDelay: autoDismissMs,
                     healthType,
                     isBlocking,
-                    isAutoclose
+                    isAutoclose,
+                    scale
                 });
             });
 
@@ -431,11 +438,11 @@ class WindowManager {
         }
     }
 
-    showReminderRound(message, duration, count) {
+    showReminderRound(message, duration, count, size = 'medium') {
         for (let index = 0; index < count; index++) {
             const timer = setTimeout(() => {
                 this.pendingReminderPopups.delete(timer);
-                this.createPopupWindow(message, duration, null, true, null, 'Repeating Reminder', index, count);
+                this.createPopupWindow(message, duration, null, true, null, 'Repeating Reminder', index, count, size);
             }, index * 300);
             this.pendingReminderPopups.add(timer);
         }
@@ -509,13 +516,11 @@ class WindowManager {
             this.timerWindow.webContents.send('init-timer', this.timerWindowType);
         });
 
+        // Closing the mini timer only hides it; the mode keeps running (flowstate guidelines).
         this.timerWindow.on('close', (e) => {
             if (!this.isQuitting) {
                 e.preventDefault();
                 this.timerWindow.hide();
-                if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-                    this.mainWindow.webContents.send('timer-popup-closed');
-                }
             }
         });
 

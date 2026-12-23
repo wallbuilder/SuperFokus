@@ -80,6 +80,5 @@
   progress::-webkit-progress-bar { background: color-mix(in srgb, var(--accent-color) 20%, var(--timer-bg)); }
   progress::-webkit-progress-value { background: var(--accent-color); }
   #repeating-quote { margin-top: 1rem; font-style: italic; overflow-wrap: anywhere; white-space: pre-wrap; }
-  #pause-repeating-btn { background: var(--header-grad-1); }
 }
 body.hide-timer-active #config-repeating-reminders :is(#repeating-progress, #repeating-caption) { display: none; }

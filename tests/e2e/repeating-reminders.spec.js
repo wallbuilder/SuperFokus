@@ -18,7 +18,7 @@ test.describe('Repeating Reminders E2E Tests', () => {
     await window.click('.home-btn[data-mode="repeating-reminders"]');
     await window.click('#repeating-options summary');
     await window.click('#reminder-popups-count label:last-child');
-    await expect(window.locator('#repeating-popup-summary')).toHaveText('5 popups · 3s');
+    await expect(window.locator('#repeating-popup-summary')).toHaveText('5 popups · Medium · 3s');
     const before = electronApp.windows().length;
     await window.click('#preview-round');
     await expect.poll(() => electronApp.windows().length).toBe(before + 5);
@@ -170,7 +170,11 @@ test.describe('Repeating Reminders E2E Tests', () => {
     await window.click('.home-btn[data-mode="repeating-reminders"]');
     await window.click('#repeating-options summary');
     await expect(toggle).toBeChecked();
-    await window.evaluate(() => window.electronAPI.send('preview-reminder', {count:1, placement:'fixed', message:'Preview'}));
+    await window.evaluate(() => window.electronAPI.send('preview-reminder', {count:1, size:'large', message:'Preview'}));
+    await expect.poll(() => electronApp.evaluate(({BrowserWindow}) => {
+      const win = BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Reminder preview');
+      return win && win.getBounds().width;
+    })).toBe(650);
     const previewExists = () => electronApp.evaluate(({BrowserWindow}) =>
       BrowserWindow.getAllWindows().some(win => win.getTitle() === 'Reminder preview'));
     await expect.poll(previewExists).toBe(true);

@@ -14,14 +14,34 @@ function cleanup() {
     session = null;
 }
 
+// Reminders due within this window of each other are shown together, so one
+// popup never overwrites another (e.g. Eye Saver + Posture Check every 3 hours).
+const MERGE_WINDOW_MS = 5000;
+
+function dueReminders(reminders, now) {
+    if (!reminders.some(reminder => now >= reminder.deadline)) return [];
+    return reminders.filter(reminder => reminder.deadline - now <= MERGE_WINDOW_MS);
+}
+
+function combine(due) {
+    return {
+        message: due.map(reminder => reminder.message).join('\n\n'),
+        duration: Math.max(...due.map(reminder => reminder.duration)),
+        type: due.length === 1 ? due[0].type : due.map(reminder => reminder.type).join('+')
+    };
+}
+
 function checkReminders() {
     if (!session || session.paused) return;
-    for (const reminder of session.reminders) {
-        if (Date.now() < reminder.deadline) continue;
-        windowManager.createPopupWindow(reminder.message, reminder.duration, reminder.type, false, session.config);
-        reminder.deadline = Date.now() + reminder.interval;
-        changed();
-    }
+    const now = Date.now();
+    const due = dueReminders(session.reminders, now);
+    if (!due.length) return;
+    const popup = combine(due);
+    windowManager.createPopupWindow(popup.message, popup.duration, popup.type, false, session.config);
+    // Reset from the same moment so reminders that fired together stay in step.
+    for (const reminder of due) reminder.deadline = now + reminder.interval;
+    session.delivered += 1;
+    changed();
 }
 
 function init() {
@@ -38,7 +58,7 @@ function init() {
         if (config.postureCheck) add('posture', 'Posture Check: Time to sit up straight and stretch for a minute.',
             Number(config.postureInterval) || 2700000, Number(config.postureBreakDuration) || 50000);
         if (reminders.length) {
-            session = { startedAt, paused: false, config, reminders };
+            session = { startedAt, paused: false, config, reminders, delivered: 0 };
             interval = setInterval(checkReminders, 1000);
         }
         changed();
@@ -65,4 +85,4 @@ function init() {
     });
 }
 
-module.exports = { init, cleanup, getSession: () => session };
+module.exports = { init, cleanup, getSession: () => session, dueReminders, combine };

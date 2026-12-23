@@ -574,4 +574,14 @@ function cleanup(callback) {
     return true;
 }
 
-module.exports = { init, cleanup, runElevated, stopProxy, setMacProxy, getBlocksApplied: () => blocksApplied, getStatus: () => pendingRules ? 'Pending' : blockerStatus };
+// Used by "Delete all data": forget every rule and undo any hosts/proxy changes.
+function resetAll(callback) {
+    blockerRules = sanitizeRules({ mode: 'block', active: false, alwaysRun: false, domains: [], urls: [] });
+    pendingRules = null;
+    cleanup(() => {
+        blockerStatus = 'Off';
+        if (callback) callback();
+    });
+}
+
+module.exports = { init, cleanup, resetAll, runElevated, stopProxy, setMacProxy, getBlocksApplied: () => blocksApplied, getStatus: () => pendingRules ? 'Pending' : blockerStatus };

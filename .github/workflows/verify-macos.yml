@@ -60,15 +60,15 @@ jobs:
               await page.locator('.home-btn[data-mode="pomo-style"]').click();
               const timer = app.waitForEvent('window', { timeout: 15000 });
               await page.locator('#start-pomo-btn').click();
-              await expect(await timer).toHaveTitle('Pomo Timer');
+              await expect(await timer).toHaveTitle('Pomo Style Timer');
               await expect.poll(() => app.evaluate(({ app }) => app.dock.getBadge())).toMatch(/m$/);
               await app.evaluate(({ app }) => app.dock.getMenu().items.find(item => item.label === 'Pause All Timers').click());
               await expect(page.locator('#pause-pomo-btn')).toHaveText('Resume');
               await expect.poll(() => app.evaluate(({ app }) => app.dock.getBadge())).toBe('');
               await app.evaluate(({ app }) => app.dock.getMenu().items.find(item => item.label === 'Start Flow State').click());
-              await expect(page.locator('#stop-flow-btn')).toBeVisible();
+              await expect(page.locator('#start-flow-btn')).toHaveText('■ Stop');
               await page.locator('#header-title').click();
-              await expect(page.locator('#quick-mode')).toHaveText('Flow State Stopwatch');
+              await expect(page.locator('#quick-mode')).toHaveText('Flow State');
               await expect(page.locator('#quick-blocker-state')).toHaveText('Off');
               await page.locator('#quick-pause').click();
               await expect(page.locator('#quick-state')).toHaveText('Paused');

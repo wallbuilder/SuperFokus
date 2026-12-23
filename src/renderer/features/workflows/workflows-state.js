@@ -6,7 +6,9 @@ import { timerState } from '../TimerService.js';
 export const workflowState = {
     isWorkflowRunning: false,
     currentBlockIndex: 0,
-    currentCycle: 0
+    currentCycle: 0,
+    // Snapshot of the stack taken at start; the running workflow reads only this.
+    runBlocks: []
 };
 
 export let workflowBlocks = [];
@@ -26,6 +28,7 @@ export async function getAvailablePresetsForType(type) {
     const presets = [];
     if (type === 'pomo') {
         const customPresets = await store.get('customPomoPresets', {});
+        presets.push({ key: 'custom', label: 'Custom' });
         presets.push({ key: 'deep-work', label: 'Deep Work - 50/10' });
         presets.push({ key: 'quick-study', label: 'Quick Study - 25/5' });
         presets.push({ key: 'homework', label: 'Homework - 45/15' });
@@ -35,6 +38,7 @@ export async function getAvailablePresetsForType(type) {
     } else if (type === 'sprint') {
         const sprintPresets = await store.get('sprintPresets', {});
         presets.push({ key: 'custom', label: 'Custom' });
+        presets.push({ key: 'quick-chores', label: 'Quick Chores' });
         Object.keys(sprintPresets).forEach(key => {
             presets.push({ key: `custom-preset-${key}`, label: `Custom: ${key}` });
         });
@@ -66,7 +70,10 @@ export async function getPresetDetails(type, presetKey) {
     if (type === 'pomo') {
         const customPresets = await store.get('customPomoPresets', {});
         let seq = null;
-        if (presetKey === 'deep-work') {
+        if (presetKey === 'custom') {
+            seq = timerState.pomo.pomoSequence;
+            details.displayName = 'Custom';
+        } else if (presetKey === 'deep-work') {
             seq = [{ type: 'work', duration: 50 }, { type: 'break', duration: 10 }];
             details.displayName = 'Deep Work - 50/10';
         } else if (presetKey === 'quick-study') {
@@ -92,14 +99,18 @@ export async function getPresetDetails(type, presetKey) {
         if (presetKey === 'custom') {
             details.displayName = 'Custom Sprint';
             const tasks = document.getElementById('sprint-tasks').value.split('\n').filter(t=>t.trim());
-            const minutes = Number(document.getElementById('sprint-duration').value) || Number(document.getElementById('custom-sprint-duration').value) || 5;
+            const select = document.getElementById('sprint-duration').value;
+            const minutes = select === 'custom' ? (Number(document.getElementById('custom-sprint-duration').value) || 5) : (Number(select) || 5);
             details.duration = Math.max(1, tasks.length) * minutes;
+        } else if (presetKey === 'quick-chores') {
+            details.displayName = 'Quick Chores';
+            details.duration = 3 * 5;
         } else if (presetKey && presetKey.startsWith('custom-preset-')) {
             const key = presetKey.replace('custom-preset-', '');
             if (sprintPresets[key]) {
                 details.displayName = `Custom: ${escapeHtml(key)}`;
                 const val = sprintPresets[key].durationVal;
-                details.duration = val === 'custom' ? (sprintPresets[key].customMins || 20) : (parseInt(val, 10) || 5);
+                details.duration = val === 'custom' ? (sprintPresets[key].customMins || 5) : (parseInt(val, 10) || 5);
                 details.duration *= Math.max(1,(sprintPresets[key].tasks || '').split('\n').filter(t=>t.trim()).length);
             }
         }

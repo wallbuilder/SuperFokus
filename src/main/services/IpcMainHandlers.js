@@ -102,6 +102,41 @@ async function init() {
         }
     });
 
+    // "Delete all data" in Customization → Advanced. Stops everything, undoes site blocks,
+    // wipes saved settings, presets, stats and custom sounds, then reloads as a fresh install.
+    ipcMain.handle('delete-all-data', async (event) => {
+        if (!windowManager.isOriginSafe(event) || event.sender !== windowManager.mainWindow?.webContents) return { ok: false };
+        try {
+            require('./TimerService').stopAll();
+            require('./HealthService').cleanup();
+            windowManager.dismissReminderPreview();
+            windowManager.closeAllPopups();
+            windowManager.forceKillFullscreen();
+            if (windowManager.timerWindow && !windowManager.timerWindow.isDestroyed()) windowManager.timerWindow.hide();
+
+            await new Promise(resolve => require('./BlockerService').resetAll(resolve));
+
+            const activeStore = store || await initStore();
+            if (activeStore) {
+                // Keep the system proxy backup so the original proxy can still be restored.
+                const proxyBackup = activeStore.get('superFokusProxyBackup');
+                activeStore.clear();
+                if (proxyBackup !== undefined) activeStore.set('superFokusProxyBackup', proxyBackup);
+            }
+            await fs.promises.rm(path.join(app.getPath('userData'), 'sounds'), { recursive: true, force: true });
+            await event.sender.session.clearStorageData({ storages: ['localstorage', 'indexdb', 'cachestorage', 'serviceworkers'] });
+
+            setTimeout(() => {
+                const win = windowManager.mainWindow;
+                if (win && !win.isDestroyed()) win.reload();
+            }, 300);
+            return { ok: true };
+        } catch (err) {
+            console.error('[IpcMainHandlers] Delete all data failed:', err);
+            return { ok: false, error: err.message };
+        }
+    });
+
     ipcMain.on('store-delete', async (event, key) => {
         if (!windowManager.isOriginSafe(event)) return;
         try {
@@ -121,7 +156,7 @@ async function init() {
     ipcMain.on('preview-reminder', (event, preview) => {
         if (!windowManager.isOriginSafe(event) || event.sender !== windowManager.mainWindow?.webContents) return;
         if (!Number.isInteger(preview?.count) || preview.count < 1 || preview.count > 5 ||
-            !['fixed', 'random'].includes(preview.placement) || typeof preview.message !== 'string') return;
+            !['small', 'medium', 'large'].includes(preview.size) || typeof preview.message !== 'string') return;
         windowManager.showReminderPreview(preview);
     });
     ipcMain.on('dismiss-reminder-preview', event => {
@@ -131,11 +166,11 @@ async function init() {
     });
 
     ipcMain.on('show-reminder-round', (event, payload) => {
-        const { message, duration, count } = payload || {};
+        const { message, duration, count, size = 'medium' } = payload || {};
         if (!windowManager.isOriginSafe(event) || event.sender !== windowManager.mainWindow?.webContents) return;
         if (typeof message !== 'string' || !Number.isFinite(duration) || duration <= 0 ||
-            !Number.isInteger(count) || count < 1 || count > 5) return;
-        windowManager.showReminderRound(message, duration, count);
+            !Number.isInteger(count) || count < 1 || count > 5 || !['small', 'medium', 'large'].includes(size)) return;
+        windowManager.showReminderRound(message, duration, count, size);
     });
 
     ipcMain.on('show-popup', (event, payload) => {

@@ -45,7 +45,7 @@ test('first launch, skip, replay, practice and everyday preview', async ({}, inf
         await expect(page.locator('#tour-footer')).toBeVisible();
         await expect(page.locator('#tour-next')).not.toHaveCSS('background-image', 'none');
         await expect(page.locator('#preview-round')).not.toHaveCSS('background-image', 'none');
-        await expect(page.locator('#preview-position')).toHaveValue('fixed');
+        await expect(page.locator('#reminder-popup-size')).toHaveValue('medium');
         await expect(page.locator('#reminder-summary')).toContainText('1 popup each time');
         await page.click('#reminder-popups-count label:last-child');
         await page.click('#tour-next');
@@ -78,7 +78,7 @@ test('first launch, skip, replay, practice and everyday preview', async ({}, inf
         await expect(page.locator('#preview-round')).toBeDisabled();
         await page.fill('#reminder-interval-seconds', '10');
         await page.click('#repeating-options summary');
-        await page.selectOption('#preview-position', 'fixed');
+        await page.selectOption('#reminder-popup-size', 'large');
         await page.evaluate(() => window.electronAPI.send('show-popup', {type: 'Repeating Reminder', message:'Real reminder', closeDelay:60000}));
         await page.click('#preview-round');
         await expect.poll(previewCount).toBe(1);
@@ -109,6 +109,7 @@ test('existing profiles can replay, exit and restart an interrupted tour', async
         await page.click('#replay-tour');
         await page.click('#replay-confirm [value=start]');
         await page.reload();
+        await expect(page.locator('#startup-screen')).toBeHidden();
         await page.click('#change-quick-start');
         await expect(page.locator('#tour-guide')).toBeHidden();
         await page.click('#settings-tab-advanced');

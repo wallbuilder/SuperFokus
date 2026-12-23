@@ -3,7 +3,6 @@
 #stats-grid strong {display:block;font-size:1.4rem;margin-top:.5rem}
 #focus-today {cursor:pointer;font:inherit;margin-bottom:1.15rem}
 #modal-focus-stats label {display:flex;align-items:center;gap:.75rem;margin:1.1rem 0 .85rem}
-#daily-goal {width:8rem;padding:.45rem .65rem}
 #stats-period {margin-bottom:1.1rem}
 #modal-focus-stats h3 {margin:1.4rem 0 .7rem}
 #focus-heat {display:grid;grid-template-columns:repeat(14,1fr);gap:5px;margin-bottom:.5rem}

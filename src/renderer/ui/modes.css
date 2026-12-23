@@ -1,0 +1,36 @@
+/* Shared look for every Fokus mode section. */
+
+/* Preset buttons */
+.config-section .btn-secondary { background: var(--header-grad-1); }
+.config-section .btn-confirm { background: var(--accent-color); }
+.config-section .btn-danger { background: var(--danger-color, #e74c3c); }
+
+/* Start/Stop + Pause row */
+.mode-controls { display: flex; gap: 10px; }
+.mode-controls .start-btn, .mode-controls .stop-btn { flex: 2; }
+.mode-controls .pause-btn { flex: 1; background: var(--header-grad-1); }
+.mode-controls .pause-btn[hidden] { display: none; }
+
+/* Fold settings away while a mode is running */
+.view-settings-btn {
+  display: block;
+  width: 100%;
+  margin-top: .75rem;
+  padding: .55rem;
+  background: transparent;
+  color: var(--accent-color);
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+.view-settings-btn[hidden] { display: none; }
+.config-section.mode-running:not(.settings-open) > .form-group,
+.config-section.mode-running:not(.settings-open) > .workflow-builder,
+.config-section.mode-running:not(.settings-open) > #save-workflow-preset-container,
+.config-section.mode-running:not(.settings-open) .mode-summary { display: none !important; }
+
+/* Status lines */
+.mode-status { margin-top: 15px; font-weight: bold; color: var(--accent-color); text-align: center; }
+.mode-status[hidden] { display: none; }
+.mode-status.paused { color: var(--timer-subtext); }

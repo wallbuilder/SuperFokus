@@ -6,7 +6,7 @@ import { sharedState } from '../utils/state.js';
 import { showOSNotification } from '../utils/notifications.js';
 import { customAlert } from '../ui/modals.js';
 import { stage, endStage, endSession } from '../utils/stats.js';
-import { formatTime, toggleStartStopButton } from '../utils/ui-helpers.js';
+import { formatTime, setStartStop, setPauseState } from '../utils/ui-helpers.js';
 
 // --- Repeating State ---
 export const repeatingState = {
@@ -28,6 +28,7 @@ const infinite = byId('infinite-rounds');
 const message = byId('reminder-message');
 const delay = byId('reminder-autoclose');
 const popupChoices = [...setup.querySelectorAll('[name="rr-popups"]')];
+const popupSize = byId('reminder-popup-size');
 const shortcuts = setup.querySelectorAll('[data-seconds]');
 const startRepeatingBtn = byId('start-repeating-btn');
 const pauseRepeatingBtn = byId('pause-repeating-btn');
@@ -56,6 +57,7 @@ function settings() {
         infinite: infinite.checked,
         message: message.value,
         popupsCount: Number(popupChoices.find(input => input.checked).value),
+        popupSize: popupSize.value,
         autoclose: delay.valueAsNumber
     };
 }
@@ -88,7 +90,7 @@ export function refresh() {
         button.setAttribute('aria-pressed', Number(button.dataset.seconds) === interval);
     }
     const popups = quantity(s.popupsCount, 'popup');
-    byId('repeating-popup-summary').textContent = popups + ' · ' + (delay.validity.valid ? s.autoclose + 's' : 'Check time');
+    byId('repeating-popup-summary').textContent = popups + ' · ' + popupSize.selectedOptions[0].text + ' · ' + (delay.validity.valid ? s.autoclose + 's' : 'Check time');
     if (repeatingState.isRepeatingRunning) {
         byId('rr-schedule').textContent = 'Every ' + duration(interval) + ' · ' + popups + ' each time';
         byId('rr-description').textContent = 'Stop reminders to edit these settings.';
@@ -123,9 +125,9 @@ for (const button of setup.querySelectorAll('[data-step]')) {
 }
 
 function showPopups() {
-    const { message, autoclose, popupsCount } = settings();
+    const { message, autoclose, popupsCount, popupSize } = settings();
     setTimeout(() => ipcRenderer.send('show-reminder-round', {
-        message, duration: autoclose * 1000, count: popupsCount
+        message, duration: autoclose * 1000, count: popupsCount, size: popupSize
     }), 0);
 }
 
@@ -145,9 +147,9 @@ function setRunning(running) {
     byId('repeating-timer-display').classList.toggle('hidden', !running);
     byId('repeating-timer-display').classList.remove('paused');
     pauseRepeatingBtn.hidden = view.hidden = !running;
-    pauseRepeatingBtn.textContent = pauseRepeatingBtn.title = 'Pause';
-    toggleStartStopButton(startRepeatingBtn);
-    if (!running) startRepeatingBtn.textContent = '▶ Start Reminders';
+    setPauseState(pauseRepeatingBtn, byId('repeating-timer-display'), false);
+    setStartStop(startRepeatingBtn, running);
+    if (!running) restoreAfterWorkflow();
     showSettings(!running);
     refresh();
 }
@@ -176,10 +178,7 @@ ipcRenderer.on('timer-event', (payload) => {
         case 'resumed':
         case 'paused':
             repeatingState.isRepeatingPaused = payload.event === 'paused';
-            if (pauseRepeatingBtn) {
-                pauseRepeatingBtn.title = repeatingState.isRepeatingPaused ? 'Resume' : 'Pause';
-                pauseRepeatingBtn.textContent = pauseRepeatingBtn.title;
-            }
+            setPauseState(pauseRepeatingBtn, null, repeatingState.isRepeatingPaused);
             document.getElementById('repeating-timer-display')?.classList.toggle('paused', repeatingState.isRepeatingPaused);
             if (repeatingState.isRepeatingPaused) repeatingState.repeatingTimer = payload.data;
             updateRepeatingDisplay();
@@ -209,7 +208,30 @@ ipcRenderer.on('timer-event', (payload) => {
     }
 });
 
+// The user's own form, saved while a workflow drives this mode and put back afterwards.
+let workflowRestore = null;
+
+function restoreAfterWorkflow() {
+    if (!workflowRestore) return;
+    const { fields, preset, active } = workflowRestore;
+    workflowRestore = null;
+    for (const [el, prop, value] of fields) el[prop] = value;
+    presets.value = preset;
+    remove.style.display = preset.startsWith(customPrefix) ? 'block' : 'none';
+    activePreset = active;
+}
+
 export function setPresetAndStart(presetKey) {
+    if (!repeatingState.isRepeatingRunning) {
+        workflowRestore = {
+            fields: [...setup.querySelectorAll('input, textarea, select')].map(el => {
+                const prop = ['checkbox', 'radio'].includes(el.type) ? 'checked' : 'value';
+                return [el, prop, el[prop]];
+            }),
+            preset: presets.value,
+            active: activePreset
+        };
+    }
     presets.value = presetKey;
     presets.dispatchEvent(new Event('change'));
     // Workflows advance one reminder at a time.
@@ -252,10 +274,7 @@ if (startRepeatingBtn) {
             startRepeatingReminders();
         } else {
             stopRepeatingReminders();
-            if (sharedState.workflowMode === 'repeating') {
-                const stopWf = document.getElementById('stop-workflow-btn');
-                if (stopWf) stopWf.click();
-            }
+            if (sharedState.workflowMode === 'repeating') sharedState.stopWorkflow?.();
         }
     });
 }
@@ -288,6 +307,7 @@ presets.addEventListener('change', () => {
         message.value = data.message || '';
         delay.value = data.autoclose || 3;
         (popupChoices[data.popupsCount - 1] || popupChoices[0]).checked = true;
+        popupSize.value = ['small', 'medium', 'large'].includes(data.popupSize) ? data.popupSize : 'medium';
     }
     activePreset = data ? settings() : null;
     refresh();
