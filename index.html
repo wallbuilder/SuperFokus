@@ -1111,6 +1111,30 @@
         <form method="dialog"><button value="cancel" autofocus>Cancel</button> <button class="action-btn" value="start">Start Tutorial</button></form>
     </dialog>
 
+    <dialog id="delete-data-confirm" aria-labelledby="delete-data-title" aria-describedby="delete-data-text">
+        <h2 id="delete-data-title">Delete all data?</h2>
+        <div id="delete-data-text">
+            <p>This permanently removes:</p>
+            <ul>
+                <li>All settings, themes and sound choices</li>
+                <li>Presets for every mode and saved workflows</li>
+                <li>Fokus Stats and session history</li>
+                <li>Site Blocker lists and collections (active blocks are turned off)</li>
+                <li>Custom uploaded sounds</li>
+            </ul>
+            <p>Any running modes stop. This can't be undone.</p>
+        </div>
+        <form method="dialog">
+            <label for="delete-data-input">Type <strong>DELETE</strong> to confirm</label>
+            <input type="text" id="delete-data-input" autocomplete="off" spellcheck="false">
+            <p id="delete-data-status" role="status"></p>
+            <div class="dialog-actions">
+                <button value="cancel" id="delete-data-cancel" autofocus>Cancel</button>
+                <button class="action-btn btn-danger" value="delete" id="delete-data-confirm-btn" disabled>Delete everything</button>
+            </div>
+        </form>
+    </dialog>
+
     <!-- Modal Overlays for Sidebar Dialogs -->
     <div id="modal-focus-stats" class="modal-overlay">
         <div class="modal-content">
@@ -1436,6 +1460,11 @@
                     <label>Failsafe:</label>
                     <button class="action-btn" id="clear-blocker-modal-btn">Clear All Site Blocks</button>
                 </div>
+                <section class="settings-section danger-zone" aria-labelledby="delete-data-heading">
+                    <h3 id="delete-data-heading">Delete all data</h3>
+                    <p>Remove every setting, preset, stat, saved website list and custom sound, and start SuperFokus fresh.</p>
+                    <button type="button" class="action-btn btn-danger" id="delete-all-data-btn">Delete all data…</button>
+                </section>
             </div>
         </div>
     </div>

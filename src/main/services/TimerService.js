@@ -158,8 +158,17 @@ function cleanup() {
     timers = {};
 }
 
+// Used by "Delete all data": drop every timer; the tick loop stops itself when none are left.
+function stopAll() {
+    for (const id of Object.keys(timers)) {
+        windowManager.broadcastToWindows('timer-event', { event: 'stopped', type: id });
+    }
+    timers = {};
+}
+
 module.exports = {
     init,
     cleanup,
+    stopAll,
     getTimers: () => timers
 };

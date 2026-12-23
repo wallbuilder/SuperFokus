@@ -183,6 +183,8 @@ if (headerTitle) {
             await initDashboard();
             const {initModeGuides} = await import('./features/mode-guides.js');
             await initModeGuides();
+            const {initDeleteAllData} = await import('./features/delete-all-data.js');
+            initDeleteAllData();
             initializeButtonListeners(repeating.initializeRepeatingButtonListeners);
             initializeCustomSoundpackListeners(
                 audio.updateCustomNotifsUI, audio.updateCustomAmbientUI, audio.updateCustomPackUI, 
