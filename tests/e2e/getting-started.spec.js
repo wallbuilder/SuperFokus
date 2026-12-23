@@ -109,6 +109,7 @@ test('existing profiles can replay, exit and restart an interrupted tour', async
         await page.click('#replay-tour');
         await page.click('#replay-confirm [value=start]');
         await page.reload();
+        await expect(page.locator('#startup-screen')).toBeHidden();
         await page.click('#change-quick-start');
         await expect(page.locator('#tour-guide')).toBeHidden();
         await page.click('#settings-tab-advanced');

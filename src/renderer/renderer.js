@@ -158,6 +158,7 @@ if (headerTitle) {
           if (loadingText) loadingText.innerText = 'Starting SuperFokus...';
 
           await runInitializationSteps(theme, stats, audio, workflows, pomo, repeating, sprint, flow, integration, siteBlocker);
+          await initGettingStarted(returnToHome, switchMode);
           if (seconds > 0) {
               const splashStart = await splashTracker.getSplashStart();
               const remaining = computeRemainingSplashMs(splashStart, seconds, performance.now());
@@ -169,7 +170,6 @@ if (headerTitle) {
               splashTracker.dispose();
           }
           startupScreen.style.display = 'none';
-          await initGettingStarted(returnToHome, switchMode);
         };
 
         const runInitializationSteps = async (theme, stats, audio, workflows, pomo, repeating, sprint, flow, integration, siteBlocker) => {
