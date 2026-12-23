@@ -77,16 +77,46 @@ const modalOverlays = document.querySelectorAll('.modal-overlay');
 const menuItems = document.querySelectorAll('.menu-item');
 const modalCloses = document.querySelectorAll('.modal-close');
 
+let lastModalTrigger = null;
+
 menuItems.forEach(item => {
     item.addEventListener('click', () => {
         const modalId = item.getAttribute('data-modal');
         const modal = document.getElementById(modalId);
         if (modal) {
+            lastModalTrigger = item;
             // Close other modals first to prevent stacking
             modalOverlays.forEach(m => m.classList.remove('active'));
             modal.classList.add('active');
             if (modal.id === 'modal-focus-stats') requestAnimationFrame(renderChart);
         }
+    });
+});
+
+// Close the active overlay modal with Escape (respecting native dialogs, customAlert, and the live tour).
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (document.querySelector('dialog[open]') || document.body.classList.contains('tour-active')) return;
+    const active = Array.from(modalOverlays).find(m => m.classList.contains('active') && m.id !== 'custom-alert-modal');
+    if (!active) return;
+    const closeBtn = active.querySelector('.modal-close');
+    if (closeBtn) closeBtn.click();
+    else active.classList.remove('active');
+    if (!active.classList.contains('active') && lastModalTrigger && typeof lastModalTrigger.focus === 'function') {
+        lastModalTrigger.focus();
+        lastModalTrigger = null;
+    }
+});
+
+modalCloses.forEach(btn => {
+    btn.addEventListener('click', () => {
+        const modal = btn.closest('.modal-overlay');
+        queueMicrotask(() => {
+            if (modal && !modal.classList.contains('active') && lastModalTrigger && typeof lastModalTrigger.focus === 'function') {
+                lastModalTrigger.focus();
+                lastModalTrigger = null;
+            }
+        });
     });
 });
 

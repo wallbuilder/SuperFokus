@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:;">
     <meta charset="UTF-8">
@@ -299,6 +299,7 @@
       #side-menu h2 { color: var(--heading-color); margin-top: 0; margin-bottom: 1.25rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.65rem;}
       
       .menu-item {
+        width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left;
         padding: 12px 14px; margin: 6px 0; border-radius: 10px; cursor: pointer; transition: 0.2s;
         display: flex; align-items: center; gap: 10px; font-weight: 500;
       }
@@ -334,7 +335,7 @@
           transform: translateY(0) scale(1);
           opacity: 1;
         }
-      .modal-close { position: absolute; top: 15px; right: 20px; font-size: 1.5rem; cursor: pointer; color: var(--text-color); }
+      .modal-close { position: absolute; top: 15px; right: 20px; font-size: 1.5rem; cursor: pointer; color: var(--text-color); border: 0; background: transparent; padding: 4px; line-height: 1; }
 
       /* Dashboard UI */
       .container {
@@ -1085,9 +1086,9 @@
     </div>
 
     <div id="modal-about" class="modal-overlay">
-        <div class="modal-content">
-            <span class="modal-close">✕</span>
-            <h2>About SuperFokus</h2>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="about-title">
+            <button type="button" class="modal-close" aria-label="Close about">&times;</button>
+            <h2 id="about-title">About SuperFokus</h2>
             <p>Plan focus sessions, set reminders and take regular breaks.</p>
             <p><span id="about-version"></span> · <a href="https://github.com/wallbuilder/superfokus" target="_blank" rel="noopener">SuperFokus on GitHub</a></p>
             <h3>Mode guides</h3>
@@ -1137,9 +1138,9 @@
 
     <!-- Modal Overlays for Sidebar Dialogs -->
     <div id="modal-focus-stats" class="modal-overlay">
-        <div class="modal-content">
-            <span class="modal-close">✕</span>
-            <h2>Fokus Stats</h2>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="focus-stats-title">
+            <button type="button" class="modal-close" aria-label="Close Fokus Stats">&times;</button>
+            <h2 id="focus-stats-title">Fokus Stats</h2>
             <p role="alert" id="stats-warning"></p>
             <div id="stats-grid">
               <div>Focus today<strong id="stat-today"></strong></div>
@@ -1158,9 +1159,9 @@
     </div>
 
     <div id="modal-session-history" class="modal-overlay">
-        <div class="modal-content">
-            <span class="modal-close">✕</span>
-            <h2>Session History</h2>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="session-history-title">
+            <button type="button" class="modal-close" aria-label="Close session history">&times;</button>
+            <h2 id="session-history-title">Session History</h2>
             <div id="session-history-log" style="max-height: 350px; overflow-y: auto; background: var(--timer-bg); border-radius: 10px; padding: 15px;">
                 <div style="color: var(--timer-subtext); text-align: center;">No history yet.</div>
             </div>
@@ -1472,9 +1473,9 @@
 
 
     <div id="modal-site-blocker" class="modal-overlay">
-        <div class="modal-content" style="background: var(--bg-grad-2);">
-            <span class="modal-close">✕</span>
-            <h2>Site Blocker</h2>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="site-blocker-title" style="background: var(--bg-grad-2);">
+            <button type="button" class="modal-close" aria-label="Close Site Blocker">&times;</button>
+            <h2 id="site-blocker-title">Site Blocker</h2>
             
             <div class="site-blocker-island">
               <div class="sb-row">
@@ -1518,9 +1519,9 @@
     </div>
 
     <div id="choose-extra-mode" class="modal-overlay">
-        <div class="modal-content">
-            <span class="modal-close">✕</span>
-            <h2>Select Another Mode</h2>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="extra-mode-title">
+            <button type="button" class="modal-close" aria-label="Close mode selector">&times;</button>
+            <h2 id="extra-mode-title">Select Another Mode</h2>
             <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;" id="extra-mode-buttons">
                 <button class="action-btn extra-mode-btn" data-switch-mode="repeating-reminders" style="margin-top: 0; background: var(--header-grad-1);">Repeating Reminders</button>
                 <button class="action-btn extra-mode-btn" data-switch-mode="pomo-style" style="margin-top: 0; background: var(--header-grad-1);">Pomo Style</button>
@@ -1533,9 +1534,9 @@
     </div>
 
     <div id="modal-credits" class="modal-overlay">
-        <div class="modal-content" style="max-width: 500px; text-align: left;">
-            <span class="modal-close">✕</span>
-            <h2 style="margin-bottom: 20px;">Credits</h2>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="credits-title" style="max-width: 500px; text-align: left;">
+            <button type="button" class="modal-close" aria-label="Close credits">&times;</button>
+            <h2 id="credits-title" style="margin-bottom: 20px;">Credits</h2>
             
             <div class="credits-section" style="margin-bottom: 20px; background: var(--timer-bg); padding: 15px; border-radius: 10px; border: 1px solid var(--border-color);">
                 <h3 style="margin-top: 0; color: var(--accent-color); border-bottom: 1px solid var(--border-color); padding-bottom: 8px;">Contributors</h3>
@@ -1622,13 +1623,13 @@
     <!-- Side Bar Selection Menu -->
     <aside id="side-menu">
         <h2>Side Bar</h2>
-        <div class="menu-item" data-modal="modal-session-history">📜 Session History</div>
-        <div class="menu-item" data-modal="modal-focus-stats">📊 Fokus Stats</div>
-        <button id="site-card" class="menu-item" data-modal="modal-site-blocker"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z"/></svg>Site Blocker<span id="site-card-state">Loading…</span></button>
+        <button type="button" class="menu-item" data-modal="modal-session-history">📜 Session History</button>
+        <button type="button" class="menu-item" data-modal="modal-focus-stats">📊 Fokus Stats</button>
+        <button type="button" id="site-card" class="menu-item" data-modal="modal-site-blocker"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z"/></svg>Site Blocker<span id="site-card-state">Loading…</span></button>
 
-        <div class="menu-item" data-modal="modal-customization">⚙️ Customization</div>
-        <div class="menu-item" data-modal="modal-about">ℹ️ About</div>
-        <div class="menu-item" id="credits-btn" data-modal="modal-credits">🏆 Credits</div>
+        <button type="button" class="menu-item" data-modal="modal-customization">⚙️ Customization</button>
+        <button type="button" class="menu-item" data-modal="modal-about">ℹ️ About</button>
+        <button type="button" class="menu-item" id="credits-btn" data-modal="modal-credits">🏆 Credits</button>
     </aside>
 
     <!-- Main Dashboard/Home Screen -->
@@ -2097,7 +2098,7 @@
 
     <!-- Custom Alert Modal for JS alert() replacement -->
     <div id="custom-alert-modal" class="modal-overlay" tabindex="-1">
-      <div class="modal-content" style="max-width: 350px; text-align: center;">
+      <div class="modal-content" role="alertdialog" aria-modal="true" aria-labelledby="custom-alert-message" style="max-width: 350px; text-align: center;">
         <div id="custom-alert-message" style="margin-bottom: 2rem; font-size: 1.1rem;"></div>
         <button id="custom-alert-ok" class="action-btn start-btn" style="width: 120px; margin: 0 auto;">OK</button>
       </div>

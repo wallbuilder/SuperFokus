@@ -34,3 +34,9 @@
 .mode-status { margin-top: 15px; font-weight: bold; color: var(--accent-color); text-align: center; }
 .mode-status[hidden] { display: none; }
 .mode-status.paused { color: var(--timer-subtext); }
+
+/* Consistent keyboard focus ring across all screens */
+:is(button, a, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
