@@ -279,6 +279,10 @@ export function setupWorkflowEventListeners() {
             });
         });
 
+        window.workflowStack.addEventListener('dragenter', (e) => {
+            if (!workflowState.isWorkflowRunning) e.preventDefault();
+        });
+
         window.workflowStack.addEventListener('dragover', (e) => {
             if (workflowState.isWorkflowRunning) return;
             e.preventDefault(); // allow drop
@@ -348,7 +352,9 @@ export function setupWorkflowEventListeners() {
                 window._draggedWorkflowItem = { type: null, index: null };
                 return;
             }
-            const data = e.dataTransfer.getData('text/plain');
+            const rawData = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+            const dragged = window._draggedWorkflowItem || { type: null, index: null };
+            const data = rawData || (dragged.index !== null ? `reorder:${dragged.index}` : (dragged.type || ''));
 
             if (data.startsWith('reorder:')) {
                 const fromIndex = parseInt(data.split(':')[1], 10);
