@@ -516,13 +516,11 @@ class WindowManager {
             this.timerWindow.webContents.send('init-timer', this.timerWindowType);
         });
 
+        // Closing the mini timer only hides it; the mode keeps running (flowstate guidelines).
         this.timerWindow.on('close', (e) => {
             if (!this.isQuitting) {
                 e.preventDefault();
                 this.timerWindow.hide();
-                if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-                    this.mainWindow.webContents.send('timer-popup-closed');
-                }
             }
         });
 

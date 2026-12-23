@@ -1,47 +1,68 @@
 import { stage, endSession } from '../utils/stats.js';
 import { ipcRenderer } from '../utils/ipc.js';
-import { setInputsLocked } from '../utils/ui-helpers.js';
+import { setModeRunning } from '../utils/ui-helpers.js';
 
-// --- Health & Posture Mode ---
+// --- Health Mode ---
 const startHealthBtn = document.getElementById('start-health-btn');
-const stopHealthBtn = document.getElementById('stop-health-btn');
+const pauseHealthBtn = document.getElementById('pause-health-btn');
 const healthEyeSaver = document.getElementById('health-eye-saver');
 const healthPostureCheck = document.getElementById('health-posture-check');
 const healthStatus = document.getElementById('health-status');
 
-let isHealthRunning = false;
+export const healthState = { isHealthRunning: false, isHealthPaused: false };
 
-if (startHealthBtn) {
-    startHealthBtn.addEventListener('click', () => {
-        if (!healthEyeSaver?.checked && !healthPostureCheck?.checked) return;
-        stage('health', [healthEyeSaver.checked && 'Eye Saver', healthPostureCheck.checked && 'Posture Check'].filter(Boolean).join(' · '), false);
-        isHealthRunning = true;
-        if (startHealthBtn) startHealthBtn.style.display = 'none';
-        if (stopHealthBtn) stopHealthBtn.style.display = 'block';
-        if (healthStatus) {
-            healthStatus.innerText = 'Health mode started';
-            healthStatus.style.display = 'block';
-            healthStatus.style.color = '#27ae60';
-        }
-        setInputsLocked('config-health-mode', true);
+export const HEALTH_STATUS = {
+    running: 'Health Mode is running in the background.',
+    paused: 'Health Mode is paused.'
+};
 
-        ipcRenderer.send('start-health-mode', {
-            eyeSaver: healthEyeSaver ? healthEyeSaver.checked : false,
-            postureCheck: healthPostureCheck ? healthPostureCheck.checked : false,
-            blockingMode: 'popup' // Default for now
-        });
+function showStatus() {
+    if (!healthStatus) return;
+    healthStatus.hidden = !healthState.isHealthRunning;
+    healthStatus.textContent = healthState.isHealthPaused ? HEALTH_STATUS.paused : HEALTH_STATUS.running;
+    healthStatus.classList.toggle('paused', healthState.isHealthPaused);
+    if (pauseHealthBtn) pauseHealthBtn.textContent = pauseHealthBtn.title = healthState.isHealthPaused ? 'Resume' : 'Pause';
+}
+
+export function startHealthMode() {
+    if (healthState.isHealthRunning || (!healthEyeSaver?.checked && !healthPostureCheck?.checked)) return;
+    stage('health', [healthEyeSaver.checked && 'Eye Saver', healthPostureCheck.checked && 'Posture Check'].filter(Boolean).join(' · '), false);
+    healthState.isHealthRunning = true;
+    healthState.isHealthPaused = false;
+    setModeRunning('config-health-mode', startHealthBtn, true, pauseHealthBtn);
+    showStatus();
+    ipcRenderer.send('start-health-mode', {
+        eyeSaver: healthEyeSaver.checked,
+        postureCheck: healthPostureCheck.checked,
+        blockingMode: 'popup'
     });
 }
 
-if (stopHealthBtn) {
-    stopHealthBtn.addEventListener('click', () => {
-        endSession('health',true);
-        isHealthRunning = false;
-        if (startHealthBtn) startHealthBtn.style.display = 'block';
-        if (stopHealthBtn) stopHealthBtn.style.display = 'none';
-        if (healthStatus) healthStatus.style.display = 'none';
-        setInputsLocked('config-health-mode', false);
-
-        ipcRenderer.send('stop-health-mode');
-    });
+export async function stopHealthMode() {
+    if (!healthState.isHealthRunning) return;
+    healthState.isHealthRunning = false;
+    healthState.isHealthPaused = false;
+    // Health Mode has no natural end: it counts as completed once a reminder was delivered.
+    const snapshot = await ipcRenderer.invoke('quick-look-get').catch(() => null);
+    endSession('health', (snapshot?.health?.delivered || 0) > 0);
+    ipcRenderer.send('stop-health-mode');
+    setModeRunning('config-health-mode', startHealthBtn, false, pauseHealthBtn);
+    showStatus();
 }
+
+startHealthBtn?.addEventListener('click', () => {
+    if (healthState.isHealthRunning) stopHealthMode();
+    else startHealthMode();
+});
+pauseHealthBtn?.addEventListener('click', () => {
+    ipcRenderer.send(healthState.isHealthPaused ? 'resume-health-mode' : 'pause-health-mode');
+});
+
+// Pause/resume can also come from Quick Look, so follow the main-process session.
+ipcRenderer.on('quick-look-changed', async () => {
+    if (!healthState.isHealthRunning) return;
+    const snapshot = await ipcRenderer.invoke('quick-look-get').catch(() => null);
+    if (!snapshot?.health || !healthState.isHealthRunning) return;
+    healthState.isHealthPaused = Boolean(snapshot.health.paused);
+    showStatus();
+});

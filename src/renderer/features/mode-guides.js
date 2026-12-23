@@ -1,5 +1,6 @@
 import { store } from '../utils/storage.js';
 import { workflowBlocks } from './workflows/workflows-state.js';
+import { sprintState, sprintDurationError, sprintMinutes } from './micro-sprint.js';
 
 const el = id => document.getElementById(id);
 const num = id => Number(el(id).value) || 0;
@@ -32,8 +33,11 @@ export async function initModeGuides() {
         return units(work*cycles,'focus block')+' · '+units((rows.length-work)*cycles,'break')+' · '+time(seconds*cycles)+(infinite?' per cycle · Until stopped':' total');
     });
     summary('sprint', () => {
+        const error = sprintDurationError();
+        if (!sprintState.isSprintRunning) el('start-sprint-btn').disabled = Boolean(error);
+        if (error) return error;
         const count = el('sprint-tasks').value.split('\n').filter(t=>t.trim()).length || 1;
-        const minutes = num('sprint-duration') || num('custom-sprint-duration') || 5;
+        const minutes = sprintMinutes();
         return units(count,'task')+' · '+time(minutes*60)+' each · '+time(count*minutes*60)+' total';
     });
     summary('flow', () => {

@@ -39,14 +39,14 @@ test('selection, health deadlines and theme changes preserve independent session
   await page.click('.home-btn[data-mode="health-mode"]');
   await page.click('#start-health-btn');
   await expect(page.locator('#health-status')).toBeVisible();
-  await expect(page.locator('#health-status')).toContainText('Health mode started');
+  await expect(page.locator('#health-status')).toContainText('Health Mode is running');
   await home();
   await expect(tile('detail')).toContainText('eye break');
   await tile('pause').click();
   await expect(tile('state')).toHaveText('Paused');
   const frozen = await tile('clock').textContent();
   await start('flow-state', '#start-flow-btn');
-  await expect(tile('mode')).toHaveText('Flow State Stopwatch');
+  await expect(tile('mode')).toHaveText('Flow State');
   await tile('picker').selectOption('health');
   await expect(tile('clock')).toHaveText(frozen);
   await start('micro-sprint', '#start-sprint-btn');
@@ -56,7 +56,7 @@ test('selection, health deadlines and theme changes preserve independent session
   await tile('stop').click();
   await expect(tile('mode')).toHaveText('Micro-Task Sprint');
   await tile('stop').click();
-  await expect(tile('mode')).toHaveText('Flow State Stopwatch');
+  await expect(tile('mode')).toHaveText('Flow State');
   await expect(tile('state')).toHaveText('In progress');
   await tile('stop').click();
   await expect(tile('picker')).toBeHidden();
@@ -71,7 +71,7 @@ test('completed reminders disappear and expose the remaining session', async () 
   await page.click('#start-repeating-btn');
   await home();
   await expect(tile('mode')).toHaveText('Repeating Reminders');
-  await expect(tile('mode')).toHaveText('Flow State Stopwatch', { timeout: 8000 });
+  await expect(tile('mode')).toHaveText('Flow State', { timeout: 8000 });
   await expect(tile('picker')).toBeHidden();
 });
 
@@ -92,7 +92,7 @@ test('workflow transitions and stopping leave a separate session running', async
   await expect(tile('detail')).toContainText('Step 2 of 2', { timeout: 10000 });
   await home();
   await tile('stop').click();
-  await expect(tile('mode')).toHaveText('Flow State Stopwatch');
+  await expect(tile('mode')).toHaveText('Flow State');
   await expect(tile('picker')).toBeHidden();
 });
 
@@ -158,7 +158,7 @@ test('tile placement and colors follow window width and theme', async ({}, info)
         .map(animation => animation.finished.catch(() => {})));
     }, mode);
     colors.add(await panel.evaluate(el => getComputedStyle(el).backgroundColor));
-    await expect(tile('mode')).toHaveText('Flow State Stopwatch');
+    await expect(tile('mode')).toHaveText('Flow State');
     await panel.screenshot({ path: info.outputPath(mode + '.png') });
   }
   expect(colors.size).toBeGreaterThanOrEqual(3);

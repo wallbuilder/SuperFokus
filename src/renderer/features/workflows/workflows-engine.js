@@ -4,7 +4,7 @@ import { sharedState } from '../../utils/state.js';
 import { customAlert } from '../../ui/modals.js';
 import { playChime } from '../../utils/audio.js';
 import { setPresetAndStart } from '../TimerService.js';
-import { formatTime } from '../../utils/ui-helpers.js';
+import { formatTime, setModeRunning } from '../../utils/ui-helpers.js';
 import { showOSNotification } from '../../utils/notifications.js';
 import { workflowState, workflowBlocks } from './workflows-state.js';
 import { stopPomoStyle } from '../pomo-timer.js';
@@ -13,7 +13,6 @@ import { stopRepeatingReminders } from '../repeating.js';
 import { switchMode } from '../../renderer.js';
 
 const startWorkflowBtn = document.getElementById('start-workflow-btn');
-const stopWorkflowBtn = document.getElementById('stop-workflow-btn');
 
 let nextStepTimeout;
 
@@ -26,8 +25,8 @@ export function resetWorkflowState(completed = false) {
     sharedState.isWorkflowRunning = false;
     workflowState.currentBlockIndex = 0;
     workflowState.currentCycle = 0;
-    if (startWorkflowBtn) startWorkflowBtn.style.display = 'block';
-    if (stopWorkflowBtn) stopWorkflowBtn.style.display = 'none';
+    workflowState.runBlocks = [];
+    setModeRunning('config-workflows', startWorkflowBtn, false);
     window.dispatchEvent(new Event('workflow-session-changed'));
 }
 
@@ -47,15 +46,16 @@ export function stopWorkflow() {
 
 export function startNextWorkflowBlock() {
     if (!workflowState.isWorkflowRunning) return;
+    const blocks = workflowState.runBlocks;
 
-    if (workflowState.currentBlockIndex >= workflowBlocks.length) {
-        customAlert('Workflow Complete!');
+    if (workflowState.currentBlockIndex >= blocks.length) {
+        customAlert('Workflow complete.');
         resetWorkflowState(true);
         if (document.getElementById('dashboard-layout').style.display === 'none') switchMode('workflows');
         return;
     }
 
-    const currentBlock = workflowBlocks[workflowState.currentBlockIndex];
+    const currentBlock = blocks[workflowState.currentBlockIndex];
 
     if (workflowState.currentCycle >= currentBlock.cycles) {
         workflowState.currentBlockIndex++;
@@ -87,7 +87,7 @@ export function startNextWorkflowBlock() {
             ipcRenderer.send('open-timer-window', 'workflow-break');
             ipcRenderer.send('update-timer-window', {
                 type: 'workflow-break',
-                phase: 'Break Time',
+                phase: 'Break',
                 timeLeft: formatTime(durationSecs),
                 percent: 100
             });
@@ -120,12 +120,24 @@ export function setupEngineListeners() {
         return;
     }
 
+    sharedState.stopWorkflow = () => {
+        if (!workflowState.isWorkflowRunning) return;
+        stopWorkflow();
+        switchMode('workflows');
+    };
+
     if (startWorkflowBtn) {
         startWorkflowBtn.addEventListener('click', () => {
-            if (workflowBlocks.length === 0) {
-                customAlert('Please add blocks to your Building Stack first.');
+            if (workflowState.isWorkflowRunning) {
+                sharedState.stopWorkflow();
                 return;
             }
+            if (workflowBlocks.length === 0) {
+                customAlert('Add at least one block to the building stack first.');
+                return;
+            }
+            // Run from a copy so edits to the builder can't change a running workflow.
+            workflowState.runBlocks = structuredClone(workflowBlocks);
             workflowState.startedAt = Date.now();
             workflowState.isWorkflowRunning = true;
             sharedState.isWorkflowRunning = true;
@@ -136,26 +148,19 @@ export function setupEngineListeners() {
             };
             workflowState.currentBlockIndex = 0;
             workflowState.currentCycle = 0;
-            startWorkflowBtn.style.display = 'none';
-            if (stopWorkflowBtn) stopWorkflowBtn.style.display = 'block';
+            setModeRunning('config-workflows', startWorkflowBtn, true);
             startNextWorkflowBlock();
         });
     }
 
-    if (stopWorkflowBtn) {
-        stopWorkflowBtn.addEventListener('click', () => {
-            stopWorkflow();
-            switchMode('workflows');
-        });
-    }
     cleanupTimerTick = ipcRenderer.on('timer-tick', (batchedTicks) => {
         const data = batchedTicks.find(t => t.id === 'workflow-break');
         if (data) {
-            const currentBlock = workflowBlocks[workflowState.currentBlockIndex];
+            const currentBlock = workflowState.runBlocks[workflowState.currentBlockIndex];
             if (currentBlock && currentBlock.type === 'break') {
                 ipcRenderer.send('update-timer-window', {
                     type: 'workflow-break',
-                    phase: 'Break Time',
+                    phase: 'Break',
                     timeLeft: formatTime(data.remaining),
                     percent: data.total > 0 ? (data.remaining / data.total) * 100 : 0
                 });

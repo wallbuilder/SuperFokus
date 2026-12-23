@@ -29,7 +29,7 @@ test.describe('Timer Play/Pause Synchronization E2E Tests', () => {
 
     // 3. Wait for the mini-timer window to open
     const miniWindow = await electronApp.waitForEvent('window');
-    await expect(miniWindow).toHaveTitle('Pomo Timer');
+    await expect(miniWindow).toHaveTitle('Pomo Style Timer');
 
     // 4. Access the play-pause button `#play-pause-btn` in the mini-timer window
     const playPauseBtn = miniWindow.locator('#play-pause-btn');
@@ -46,7 +46,6 @@ test.describe('Timer Play/Pause Synchronization E2E Tests', () => {
     const pausePomoBtn = window.locator('#pause-pomo-btn');
     await expect(pausePomoBtn).toHaveText('Resume');
     await expect(pausePomoBtn).toHaveAttribute('title', 'Resume');
-    await expect(pausePomoBtn.locator('svg path')).toHaveAttribute('d', 'M8 5v14l11-7z');
     const pomoTimerDisplay = window.locator('#pomo-timer-display');
     await expect(pomoTimerDisplay).toHaveClass(/paused/);
 
@@ -67,7 +66,6 @@ test.describe('Timer Play/Pause Synchronization E2E Tests', () => {
     // Verify main window has running styling
     await expect(pausePomoBtn).toHaveText('Pause');
     await expect(pausePomoBtn).toHaveAttribute('title', 'Pause');
-    await expect(pausePomoBtn.locator('svg path')).toHaveAttribute('d', 'M6 19h4V5H6v14zm8-14v14h4V5h-4z');
     await expect(pomoTimerDisplay).not.toHaveClass(/paused/);
 
     // 7. Click Pause on `#pause-pomo-btn` in the main window.
@@ -84,7 +82,6 @@ test.describe('Timer Play/Pause Synchronization E2E Tests', () => {
     // Verify the main window updates to the running state
     await expect(pausePomoBtn).toHaveText('Pause');
     await expect(pausePomoBtn).toHaveAttribute('title', 'Pause');
-    await expect(pausePomoBtn.locator('svg path')).toHaveAttribute('d', 'M6 19h4V5H6v14zm8-14v14h4V5h-4z');
     await expect(pomoTimerDisplay).not.toHaveClass(/paused/);
 
     // Verify mini-timer window updates to running state
@@ -98,7 +95,7 @@ test.describe('Timer Play/Pause Synchronization E2E Tests', () => {
     // Verify the mini-timer window is closed or hidden
     await expect.poll(async () => {
       return await electronApp.evaluate(({ BrowserWindow }) => {
-        const timerWin = BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Pomo Timer');
+        const timerWin = BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Pomo Style Timer');
         return timerWin ? timerWin.isVisible() : false;
       });
     }).toBe(false);

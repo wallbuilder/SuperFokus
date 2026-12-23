@@ -1057,6 +1057,7 @@
     </style>
     <link rel="stylesheet" href="./src/renderer/ui/customization.css">
     <link rel="stylesheet" href="./src/renderer/ui/repeating.css">
+    <link rel="stylesheet" href="./src/renderer/ui/modes.css">
     <link rel="stylesheet" href="./src/renderer/ui/stats.css">
     <link rel="stylesheet" href="./src/renderer/ui/mode-guides.css">
     <link rel="stylesheet" href="./src/renderer/ui/blocker.css">
@@ -1660,8 +1661,8 @@
           <span class="icon mask-icon" style="-webkit-mask-image: url('assets/micro-sprint.png'); mask-image: url('assets/micro-sprint.png'); height: 1em; width: 1em;"></span> Micro-Task Sprint
           <span class="mode-description">Give each task its own countdown.</span>
         </button>
-        <button class="home-btn" data-mode="flow-state" data-title="Flow State Stopwatch">
-          <span class="icon mask-icon" style="-webkit-mask-image: url('assets/flow-state.png'); mask-image: url('assets/flow-state.png'); height: 1em; width: 1em;"></span> Flow State Stopwatch
+        <button class="home-btn" data-mode="flow-state" data-title="Flow State">
+          <span class="icon mask-icon" style="-webkit-mask-image: url('assets/flow-state.png'); mask-image: url('assets/flow-state.png'); height: 1em; width: 1em;"></span> Flow State
           <span class="mode-description">Work at your own pace and track your focus time.</span>
         </button>
         <button class="home-btn" data-mode="health-mode" data-title="Health Mode">
@@ -1697,32 +1698,32 @@
       </div>
       <!-- Flow State Config -->
       <div id="config-flow-state" class="config-section">
-        <h3>Flow State Stopwatch</h3>
+        <h3>Flow State</h3>
         <div class="form-group" style="display: flex; gap: 10px;">
           <div style="flex: 1;">
-            <label for="flow-chime-interval">Periodic Chimes (minutes):</label>
+            <label for="flow-chime-interval">Chime every (min)</label>
             <input type="number" id="flow-chime-interval" placeholder="e.g. 15" min="0" value="0">
           </div>
           <div style="flex: 1;">
-            <label for="flow-chime-interval-seconds">Periodic Chimes (seconds):</label>
+            <label for="flow-chime-interval-seconds">Chime every (sec)</label>
             <input type="number" id="flow-chime-interval-seconds" placeholder="e.g. 0" min="0" max="59" value="0">
           </div>
         </div>
         
         <div id="flow-timer-display" class="hidden timer-display">
-          <div style="font-size: 1.4rem; font-weight: 500; color: var(--accent-color);">Elapsed Time</div>
+          <div style="font-size: 1.4rem; font-weight: 500; color: var(--accent-color);">Elapsed time</div>
           <div id="flow-time-elapsed" style="font-size: 3rem; font-weight: 700; color: var(--timer-text);">00:00:00</div>
         </div>
 
-        <div style="display: flex; gap: 10px;">
-          <button class="action-btn start-btn" id="start-flow-btn" style="flex: 2;">Start Stopwatch ➤</button>
-          <button class="action-btn" id="stop-flow-btn" style="flex: 1; background: #e74c3c; display: none;">Stop ⏹</button>
+        <div class="mode-controls">
+          <button class="action-btn start-btn" id="start-flow-btn" data-label="Start Flow State">▶ Start Flow State</button>
+          <button class="action-btn pause-btn" id="pause-flow-btn" hidden>Pause</button>
         </div>
       </div>
 
       <!-- Health reminders -->
       <div id="config-health-mode" class="config-section">
-        <h3>Health Mode Config</h3>
+        <h3>Health Mode</h3>
             <div class="form-group">
                 <svg class="health-picture" viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5" aria-hidden="true"><rect x="7" y="31" width="30" height="23" rx="2"/><path d="M22 54v8m-9 0h18M83 40l14-23 17 23zM99 40v16"/><path d="M37 22Q56 2 75 22Q56 42 37 22Z"/><circle class="gaze" cx="56" cy="22" r="6" fill="currentColor"/></svg>
                 <div><label class="toggle-switch">
@@ -1739,11 +1740,11 @@
                 </label> Posture Check</div>
                 <small style="color: var(--timer-subtext); display: block; margin-top: 5px;">Every 45 minutes, pause to stretch and sit upright.</small>
             </div>
-            <div style="display: flex; gap: 10px;">
-              <button class="action-btn start-btn" id="start-health-btn" style="flex: 2;">Start Health Mode ➤</button>
-              <button class="action-btn" id="stop-health-btn" style="flex: 1; background: #e74c3c; display: none;">Stop ⏹</button>
+            <div id="health-status" class="mode-status" role="status" hidden></div>
+            <div class="mode-controls">
+              <button class="action-btn start-btn" id="start-health-btn" data-label="Start Health Mode">▶ Start Health Mode</button>
+              <button class="action-btn pause-btn" id="pause-health-btn" hidden>Pause</button>
             </div>
-            <div id="health-status" style="margin-top: 15px; font-weight: bold; color: #27ae60; display: none; text-align: center;">Health Mode is active! Running in background.</div>
       </div>
 
       <!-- Repeating Reminders Config -->
@@ -1837,19 +1838,19 @@
             <div id="rr-description"></div>
           </div>
         </fieldset>
-        <div class="rr-row">
-          <button class="action-btn" id="pause-repeating-btn" hidden>Pause</button>
-          <button class="action-btn start-btn" id="start-repeating-btn">▶ Start Reminders</button>
+        <div class="mode-controls">
+          <button class="action-btn start-btn" id="start-repeating-btn" data-label="Start Reminders">▶ Start Reminders</button>
+          <button class="action-btn pause-btn" id="pause-repeating-btn" hidden>Pause</button>
         </div>
         <button id="repeating-view" aria-expanded="false" aria-controls="repeating-setup" hidden>View settings</button>
       </div>
 
       <!-- Pomo Style Config -->
       <div id="config-pomo-style" class="config-section">
-        <h3>Dynamic Pomo Config</h3>
+        <h3>Pomo Style</h3>
         
         <div class="form-group">
-          <label for="pomo-presets">Pomo Presets:</label>
+          <label for="pomo-presets">Preset</label>
           <div style="display: flex; gap: 10px;">
             <select id="pomo-presets" style="flex: 1;">
               <option value="custom">Custom</option>
@@ -1857,24 +1858,24 @@
               <option value="quick-study">Quick Study - 25/5</option>
               <option value="homework">Homework - 45/15</option>
             </select>
-            <button class="action-btn" id="delete-pomo-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c; display: none;">Delete</button>
-            <button class="action-btn" id="save-pomo-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: var(--header-grad-1);">Save Preset</button>
+            <button class="action-btn btn-danger" id="delete-pomo-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; display: none;">Delete</button>
+            <button class="action-btn btn-secondary" id="save-pomo-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem;">Save preset</button>
           </div>
           <div id="save-preset-container" style="display: none; gap: 10px; margin-top: 10px;">
-             <input type="text" id="preset-name-input" placeholder="Preset name..." style="flex: 1;">
-             <button class="action-btn" id="confirm-save-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #27ae60;">Save</button>
-             <button class="action-btn" id="cancel-save-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c;">Cancel</button>
+             <input type="text" id="preset-name-input" placeholder="Preset name" style="flex: 1;">
+             <button class="action-btn btn-confirm" id="confirm-save-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem;">Save</button>
+             <button class="action-btn btn-danger" id="cancel-save-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem;">Cancel</button>
           </div>
         </div>
 
         <div class="form-group">
-          <label>Action at end of phase:</label>
-          <label class="inline-label"><input type="radio" name="pomo-action" value="remind" checked> Remind to take a break</label><br>
-          <label class="inline-label"><input type="radio" name="pomo-action" value="block"> Block screen AND remind</label>
+          <label>At the end of each phase</label>
+          <label class="inline-label"><input type="radio" name="pomo-action" value="remind" checked> Remind me to take a break</label><br>
+          <label class="inline-label"><input type="radio" name="pomo-action" value="block"> Block the screen and remind me</label>
         </div>
 
         <div class="form-group">
-            <label>Phase Sequence:</label>
+            <label>Phase sequence</label>
             <div id="pomo-sequence-list">
                 <!-- Dynamically populated -->
             </div>
@@ -1885,16 +1886,16 @@
         </div>
 
         <div class="form-group" id="pomo-cycles-container">
-            <label for="pomo-repeats">Repeat Configuration (Cycles):</label>
+            <label for="pomo-repeats">Cycles</label>
             <input type="number" id="pomo-repeats" placeholder="e.g. 4" min="1">
         </div>
         <div class="form-group">
              <label class="toggle-switch">
               <input type="checkbox" id="pomo-infinite">
               <span class="slider"></span>
-            </label> Infinite Rounds
-            <div id="pomo-infinite-status" style="display: none; color: #27ae60; font-weight: bold; margin-top: 0.5rem;">
-              Infinite rounds selected
+            </label> Repeat until stopped
+            <div id="pomo-infinite-status" class="mode-status" style="display: none; text-align: left; margin-top: 0.5rem;">
+              Cycles repeat until you stop
             </div>
         </div>
 
@@ -1902,21 +1903,19 @@
             <label class="toggle-switch">
               <input type="checkbox" id="pomo-autostart" checked>
               <span class="slider"></span>
-            </label> Auto-Start Next Phase
+            </label> Autostart next phase
         </div>
 
         <div id="pomo-timer-display" class="hidden timer-display">
           <div id="pomo-status-text" style="font-size: 1.4rem; font-weight: 500; color: var(--accent-color);">Work Session</div>
           <div id="pomo-time-left" style="font-size: 3rem; font-weight: 700; color: var(--timer-text);">00:00</div>
           <div id="pomo-rounds-left" style="font-size: 1rem; color: var(--timer-subtext); margin-top: 0.5rem;">Next: --</div>
-          <button class="action-btn continue-btn" id="continue-pomo-btn">Continue to Next Phase</button>
+          <button class="action-btn continue-btn" id="continue-pomo-btn">Continue to next phase</button>
         </div>
 
-        <div style="display: flex; gap: 10px;">
-          <button class="action-btn start-btn" id="start-pomo-btn" style="flex: 2;">Start ▶</button>
-          <button class="action-btn" id="pause-pomo-btn" style="flex: 1; background: #f39c12; display: none;" title="Pause">
-            Pause <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-          </button>
+        <div class="mode-controls">
+          <button class="action-btn start-btn" id="start-pomo-btn" data-label="Start Pomo Style">▶ Start Pomo Style</button>
+          <button class="action-btn pause-btn" id="pause-pomo-btn" title="Pause" hidden>Pause</button>
         </div>
       </div>
 
@@ -1924,37 +1923,37 @@
 
       <!-- Micro-Task Sprint Config -->
       <div id="config-micro-sprint" class="config-section">
-        <h3>Micro-Task Sprint Mode</h3>
+        <h3>Micro-Task Sprint</h3>
         <div class="form-group">
-          <label for="sprint-presets">Sprint Presets:</label>
+          <label for="sprint-presets">Preset</label>
           <div style="display: flex; gap: 10px;">
             <select id="sprint-presets" style="flex: 1;">
               <option value="custom">Custom</option>
               <option value="quick-chores">Quick Chores</option>
             </select>
-            <button class="action-btn" id="delete-sprint-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c; display: none;">Delete</button>
-            <button class="action-btn" id="save-sprint-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: var(--header-grad-1);">Save Preset</button>
+            <button class="action-btn btn-danger" id="delete-sprint-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; display: none;">Delete</button>
+            <button class="action-btn btn-secondary" id="save-sprint-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem;">Save preset</button>
           </div>
           <div id="save-sprint-preset-container" style="display: none; gap: 10px; margin-top: 10px;">
-             <input type="text" id="sprint-preset-name-input" placeholder="Preset name..." style="flex: 1;">
-             <button class="action-btn" id="confirm-save-sprint-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #27ae60;">Save</button>
-             <button class="action-btn" id="cancel-save-sprint-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem; background: #e74c3c;">Cancel</button>
+             <input type="text" id="sprint-preset-name-input" placeholder="Preset name" style="flex: 1;">
+             <button class="action-btn btn-confirm" id="confirm-save-sprint-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem;">Save</button>
+             <button class="action-btn btn-danger" id="cancel-save-sprint-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem;">Cancel</button>
           </div>
         </div>
         <div class="form-group">
-          <label for="sprint-duration">Sprint Duration (minutes):</label>
+          <label for="sprint-duration">Time per task</label>
           <select id="sprint-duration">
-            <option value="5">5 Minutes</option>
-            <option value="10">10 Minutes</option>
-            <option value="15">15 Minutes</option>
+            <option value="5">5 min</option>
+            <option value="10">10 min</option>
+            <option value="15">15 min</option>
             <option value="custom">Custom</option>
           </select>
           <div id="custom-sprint-duration-container" style="display: none; margin-top: 10px;">
-             <input type="number" id="custom-sprint-duration" placeholder="e.g. 20" min="1">
+             <input type="number" id="custom-sprint-duration" placeholder="Minutes, e.g. 20" min="1" step="1" aria-label="Custom minutes per task">
           </div>
         </div>
         <div class="form-group">
-          <label for="sprint-tasks">Tasks (one per line):</label>
+          <label for="sprint-tasks">Tasks (one per line)</label>
           <textarea id="sprint-tasks" placeholder="e.g. Reply to emails&#10;Organize desk"></textarea>
         </div>
         <div class="form-group">
@@ -1967,16 +1966,16 @@
         <div id="sprint-timer-display" class="hidden timer-display">
           <div id="sprint-current-task" style="font-size: 1.4rem; font-weight: 500; color: var(--accent-color);">Task</div>
           <div id="sprint-time-left" style="font-size: 3rem; font-weight: 700; color: var(--timer-text);">00:00</div>
-          <div id="sprint-tasks-left" style="font-size: 1rem; color: var(--timer-subtext); margin-top: 0.5rem;">Remaining Tasks: 0</div>
+          <div id="sprint-tasks-left" style="font-size: 1rem; color: var(--timer-subtext); margin-top: 0.5rem;">Tasks left: 0</div>
           <div style="display: flex; gap: 10px; margin-top: 10px;">
-            <button class="action-btn continue-btn" id="next-sprint-btn" style="display: none; flex: 1; margin-top: 0;">Next Task</button>
-            <button class="action-btn continue-btn" id="skip-sprint-btn" style="display: none; flex: 1; margin-top: 0; background: #f39c12;">Skip Task</button>
+            <button class="action-btn continue-btn" id="next-sprint-btn" style="display: none; flex: 1; margin-top: 0;">Next task</button>
+            <button class="action-btn continue-btn btn-secondary" id="skip-sprint-btn" style="display: none; flex: 1; margin-top: 0;">Skip task</button>
           </div>
         </div>
 
-        <div style="display: flex; gap: 10px;">
-          <button class="action-btn start-btn" id="start-sprint-btn" style="flex: 2;">Start ▶</button>
-          <button class="action-btn" id="stop-sprint-btn" style="flex: 1; background: #e74c3c; display: none;">Stop ⏹</button>
+        <div class="mode-controls">
+          <button class="action-btn start-btn" id="start-sprint-btn" data-label="Start Sprint">▶ Start Sprint</button>
+          <button class="action-btn pause-btn" id="pause-sprint-btn" hidden>Pause</button>
         </div>
       </div>
 
@@ -1988,12 +1987,12 @@
             <h3 style="margin: 0; color: white;">Workflows</h3>
             <div style="display: flex; align-items: center; gap: 15px; flex: 1;">
               <div style="flex: 1;">
-                <label style="color: rgba(255,255,255,0.8); font-size: 0.85rem;">Current Preset:</label>
+                <label style="color: rgba(255,255,255,0.8); font-size: 0.85rem;">Current preset</label>
                 <div id="workflow-current-preset" style="color: white; font-weight: 500; font-size: 1.05rem; margin-top: 3px;">Custom</div>
               </div>
               <div style="display: flex; gap: 8px;">
                 <button class="action-btn" id="delete-workflow-preset-btn" style="margin: 0; width: auto; padding: 0.5rem 0.8rem; background: rgba(255,255,255,0.2); color: white; display: none; font-size: 0.9rem; border: 1px solid rgba(255,255,255,0.3);">Delete</button>
-                <button class="action-btn" id="save-workflow-preset-btn" style="margin: 0; width: auto; padding: 0.5rem 0.8rem; background: rgba(255,255,255,0.25); color: white; font-size: 0.9rem; border: 1px solid rgba(255,255,255,0.3);">Save Preset</button>
+                <button class="action-btn" id="save-workflow-preset-btn" style="margin: 0; width: auto; padding: 0.5rem 0.8rem; background: rgba(255,255,255,0.25); color: white; font-size: 0.9rem; border: 1px solid rgba(255,255,255,0.3);">Save preset</button>
               </div>
             </div>
           </div>
@@ -2001,14 +2000,14 @@
 
         <!-- Save Preset Container -->
         <div id="save-workflow-preset-container" style="display: none; gap: 10px; margin: 15px 0; padding: 15px; background: var(--timer-bg); border-radius: 10px; border: 1px solid var(--border-color);">
-          <input type="text" id="workflow-preset-name-input" placeholder="Preset name..." style="flex: 1;">
-          <button class="action-btn" id="confirm-save-workflow-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem 1.2rem; background: #27ae60;">Save</button>
-          <button class="action-btn" id="cancel-save-workflow-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem 1.2rem; background: #e74c3c;">Cancel</button>
+          <input type="text" id="workflow-preset-name-input" placeholder="Preset name" style="flex: 1;">
+          <button class="action-btn btn-confirm" id="confirm-save-workflow-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem 1.2rem;">Save</button>
+          <button class="action-btn btn-danger" id="cancel-save-workflow-preset-btn" style="margin-top: 0; width: auto; padding: 0.85rem 1.2rem;">Cancel</button>
         </div>
 
         <!-- Saved Presets Selector -->
         <div class="form-group" style="margin-top: 15px;">
-          <label for="workflow-presets">Saved Presets:</label>
+          <label for="workflow-presets">Preset</label>
           <div style="display: flex; gap: 10px;">
             <select id="workflow-presets" style="flex: 1;">
               <option value="custom">Custom</option>
@@ -2020,7 +2019,7 @@
         <div class="workflow-builder">
           <!-- Presets Palette -->
           <div class="workflow-palette-section">
-            <h4 style="margin: 0 0 12px 0; color: var(--heading-color); font-size: 1rem;">Presets Palette</h4>
+            <h4 style="margin: 0 0 12px 0; color: var(--heading-color); font-size: 1rem;">Modes palette</h4>
             <div id="workflow-palette" style="display: flex; flex-direction: column; gap: 10px;">
               <div class="workflow-palette-item" draggable="true" data-type="pomo">
                 <strong>Pomo Style</strong><br>
@@ -2043,7 +2042,7 @@
 
           <!-- Workflow Stack -->
           <div class="workflow-stack-section">
-            <h4 style="margin: 0 0 12px 0; color: var(--heading-color); font-size: 1rem;">Building Stack</h4>
+            <h4 style="margin: 0 0 12px 0; color: var(--heading-color); font-size: 1rem;">Building stack</h4>
             <div id="workflow-stack" class="workflow-stack-container">
               <div id="workflow-stack-placeholder" class="workflow-stack-placeholder">Drag presets here to build a workflow</div>
             </div>
@@ -2055,9 +2054,8 @@
         </div>
 
         <!-- Start Workflow Button -->
-        <div style="display: flex; gap: 10px; margin-top: 15px;">
-          <button class="action-btn start-btn" id="start-workflow-btn" style="flex: 2;">Start Workflow ➤</button>
-          <button class="action-btn" id="stop-workflow-btn" style="flex: 1; background: #e74c3c; display: none;">Stop ⏹</button>
+        <div class="mode-controls" style="margin-top: 15px;">
+          <button class="action-btn start-btn" id="start-workflow-btn" data-label="Start Workflow">▶ Start Workflow</button>
         </div>
       </div>
     </div>

@@ -9,11 +9,16 @@ const extraInfoDisplay = document.getElementById('extra-info');
 let currentType = 'pomo';
 let totalDuration = 0;
 
-function setThemeColor(type) {
+function setThemeColor(type, phaseType = null) {
     let color = '#6a11cb';
     let color2 = '#2575fc';
     
-    if (type === 'pomo') {
+    if (type === 'pomo' && phaseType === 'break') {
+        // Pomo breaks use the break colours so the phase is visible at a glance.
+        color = '#f1c40f';
+        color2 = '#f39c12';
+        progressContainer.style.display = 'block';
+    } else if (type === 'pomo') {
         color = '#6a11cb';
         color2 = '#2575fc';
         progressContainer.style.display = 'block';
@@ -56,7 +61,8 @@ ipcRenderer.on('timer-tick', (batchedTicks) => {
     const data = batchedTicks.find(t => t.id === currentType);
     if (data) {
         if (currentType === 'flow') {
-            timerDisplay.innerText = formatTime(data.total - data.remaining);
+            // Flow sends its own elapsed time (it can run past one 24 h timer).
+            return;
         } else {
             timerDisplay.innerText = formatTime(data.remaining);
             if (data.total > 0) {
@@ -110,10 +116,10 @@ ipcRenderer.on('init-timer', (type) => {
     updateControlVisibility();
     if (type === 'pomo') {
         labelDisplay.innerText = 'Work Session';
-        document.title = 'Pomo Timer';
+        document.title = 'Pomo Style Timer';
     } else if (type === 'sprint') {
         labelDisplay.innerText = 'Sprint Task';
-        document.title = 'Micro-Sprint Timer';
+        document.title = 'Micro-Task Sprint Timer';
     } else if (type === 'flow') {
         labelDisplay.innerText = 'Flow State';
         document.title = 'Flow State Timer';
@@ -129,7 +135,8 @@ ipcRenderer.on('update-timer-window', (data) => {
     if (data.phase || data.task) labelDisplay.innerText = data.phase || data.task;
     if (data.timeLeft) timerDisplay.innerText = data.timeLeft;
     if (data.percent !== undefined) progressBar.style.width = `${data.percent}%`;
-    if (data.tasksLeft !== undefined) extraInfoDisplay.innerText = `Remaining Tasks: ${data.tasksLeft}`;
+    if (data.tasksLeft !== undefined) extraInfoDisplay.innerText = `Tasks left: ${data.tasksLeft}`;
+    if (data.phaseType && currentType === 'pomo') setThemeColor('pomo', data.phaseType);
     if (data.isPaused !== undefined) {
         isPaused = data.isPaused;
         updateControlButtons();

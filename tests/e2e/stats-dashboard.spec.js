@@ -56,7 +56,7 @@ test('Fokus Stats Dashboard rendering and metrics update after focus session com
     let timerWindowClosed = false;
     try {
       const timerWindow = await electronApp.waitForEvent('window', { timeout: 5000 });
-      await expect(timerWindow).toHaveTitle('Pomo Timer');
+      await expect(timerWindow).toHaveTitle('Pomo Style Timer');
       await timerWindow.waitForEvent('close', { timeout: 15000 });
       timerWindowClosed = true;
     } catch (e) {

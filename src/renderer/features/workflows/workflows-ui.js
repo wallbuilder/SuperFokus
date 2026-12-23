@@ -1,6 +1,8 @@
 import { store } from '../../utils/storage.js';
 import { escapeHtml } from '../../utils/ui-helpers.js';
+import { MODE_NAMES } from '../../utils/modes.js';
 import { 
+    workflowState,
     workflowBlocks, 
     workflowPresets, 
     workflowPresetsSelect, 
@@ -116,9 +118,9 @@ function createWorkflowBlockElement(block, index, dur, availablePresets, presetD
  */
 function getBlockTypeConfig(type) {
     const configs = {
-        'pomo': { icon: '✓', color: '#6a11cb', label: 'Pomo Style' },
-        'sprint': { icon: '☑', color: '#3498db', label: 'Micro-Task Sprint' },
-        'repeating': { icon: '⟳', color: '#27ae60', label: 'Repeating Reminders' },
+        'pomo': { icon: '✓', color: '#6a11cb', label: MODE_NAMES.pomo },
+        'sprint': { icon: '☑', color: '#3498db', label: MODE_NAMES.sprint },
+        'repeating': { icon: '⟳', color: '#27ae60', label: MODE_NAMES.repeating },
         'break': { icon: '⛾', color: '#f1c40f', label: 'Break Block' }
     };
     return configs[type] || { icon: '', color: '#6a11cb', label: 'Block' };
@@ -156,13 +158,13 @@ function getBlockContentHtml(block, index, availablePresets, presetDetailsHtml) 
             <div style="display: flex; flex-direction: column; gap: 12px;">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                     <div style="display: flex; flex-direction: column; gap: 6px;">
-                        <label style="font-size: 0.75rem; color: var(--timer-subtext); text-transform: uppercase; font-weight: 500;">Duration (mins)</label>
+                        <label style="font-size: 0.75rem; color: var(--timer-subtext); text-transform: uppercase; font-weight: 500;">Duration (min)</label>
                         <input type="number" class="block-break-duration" data-index="${index}" value="${block.duration || 5}" min="1" style="padding: 8px; text-align: center; border: 1px solid var(--input-border); border-radius: 6px; background: var(--input-bg); font-weight: 600; color: var(--heading-color);">
                     </div>
                     <div style="display: flex; flex-direction: column; gap: 6px; justify-content: center; align-items: center; background: var(--timer-bg); border-radius: 6px; border: 1px solid var(--border-color);">
                         <label style="font-size: 0.75rem; color: var(--timer-subtext); text-transform: uppercase; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 8px;">
                             <input type="checkbox" class="block-break-screen" data-index="${index}" ${block.blocksScreen ? 'checked' : ''} style="width: 16px; height: 16px; cursor: pointer;">
-                            Block Screen
+                            Block screen
                         </label>
                     </div>
                 </div>
@@ -202,7 +204,7 @@ function getCyclesHtml(block, index, dur) {
                     <input type="number" class="block-cycles-input" value="${block.cycles}" min="1" data-index="${index}" style="${inputStyle}">
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 6px;">
-                    <label style="${labelStyle}">Total Duration</label>
+                    <label style="${labelStyle}">Total duration</label>
                     <div class="block-duration-display" style="${displayStyle}">${dur}m</div>
                 </div>
             </div>
@@ -211,7 +213,7 @@ function getCyclesHtml(block, index, dur) {
     
     return `
         <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px;">
-            <label style="${labelStyle}">Total Duration</label>
+            <label style="${labelStyle}">Total duration</label>
             <div class="block-duration-display" style="${displayStyle}">${dur}m</div>
         </div>
     `;
@@ -278,6 +280,7 @@ export function setupWorkflowEventListeners() {
         });
 
         window.workflowStack.addEventListener('dragover', (e) => {
+            if (workflowState.isWorkflowRunning) return;
             e.preventDefault(); // allow drop
             window.workflowStack.style.backgroundColor = 'rgba(255, 255, 255, 0.05)';
 
@@ -285,9 +288,9 @@ export function setupWorkflowEventListeners() {
             const isReorder = window._draggedWorkflowItem.index !== null;
             if (window._draggedWorkflowItem.type) {
                 const labels = {
-                    'pomo': 'Pomo Style',
-                    'sprint': 'Micro-Task Sprint',
-                    'repeating': 'Repeating Reminders',
+                    'pomo': MODE_NAMES.pomo,
+                    'sprint': MODE_NAMES.sprint,
+                    'repeating': MODE_NAMES.repeating,
                     'break': 'Break Block'
                 };
                 ph.style.border = '2px dashed var(--accent-color)';
@@ -338,6 +341,12 @@ export function setupWorkflowEventListeners() {
             e.preventDefault();
             window.workflowStack.style.backgroundColor = '';
             const ph = document.getElementById('workflow-drop-placeholder');
+            // The stack is locked while a workflow runs.
+            if (workflowState.isWorkflowRunning) {
+                ph?.remove();
+                window._draggedWorkflowItem = { type: null, index: null };
+                return;
+            }
             const data = e.dataTransfer.getData('text/plain');
 
             if (data.startsWith('reorder:')) {
@@ -391,7 +400,7 @@ export function setupWorkflowEventListeners() {
                     block = {
                         id: 'block-' + Date.now(),
                         type: type,
-                        name: type === 'pomo' ? 'Pomo Session' : (type === 'sprint' ? 'Micro-Sprint' : 'Repeating Reminder'),
+                        name: MODE_NAMES[type],
                         cycles: 1,
                         presetKey: defaultPresetKey
                     };
@@ -405,6 +414,7 @@ export function setupWorkflowEventListeners() {
 
         // Event delegation for workflow stack interactions
         window.workflowStack.addEventListener('click', async (e) => {
+            if (workflowState.isWorkflowRunning) return;
             if (e.target.classList.contains('remove-block-btn')) {
                 const index = parseInt(e.target.dataset.index, 10);
                 if (!isNaN(index)) {
@@ -416,7 +426,7 @@ export function setupWorkflowEventListeners() {
 
         window.workflowStack.addEventListener('change', async (e) => {
             const index = parseInt(e.target.dataset.index, 10);
-            if (isNaN(index)) return;
+            if (isNaN(index) || workflowState.isWorkflowRunning) return;
 
             if (e.target.classList.contains('block-preset-input')) {
                 workflowBlocks[index].presetKey = e.target.value;

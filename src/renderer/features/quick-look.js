@@ -2,14 +2,15 @@ import { ipcRenderer } from '../utils/ipc.js';
 import { pomoState, stopPomoStyle } from './pomo-timer.js';
 import { sprintState, stopSprintMode } from './micro-sprint.js';
 import { stopRepeatingReminders } from './repeating.js';
-import { stopFlowState } from './flow-state.js';
-import { workflowState, workflowBlocks } from './workflows/workflows-state.js';
+import { stopFlowState, flowState } from './flow-state.js';
+import { stopHealthMode } from './health-mode.js';
+import { workflowState } from './workflows/workflows-state.js';
 import { stopWorkflow } from './workflows/workflows-engine.js';
+import { MODE_NAMES } from '../utils/modes.js';
 
-const names = { pomo: 'Pomo Style', sprint: 'Micro-Task Sprint', repeating: 'Repeating Reminders',
-    flow: 'Flow State Stopwatch', workflow: 'Workflows', health: 'Health Mode' };
+const names = MODE_NAMES;
 const stops = { pomo: stopPomoStyle, sprint: stopSprintMode, repeating: stopRepeatingReminders,
-    flow: stopFlowState, workflow: stopWorkflow, health: () => document.getElementById('stop-health-btn').click() };
+    flow: stopFlowState, workflow: stopWorkflow, health: stopHealthMode };
 const field = id => document.getElementById('quick-' + id);
 const picker = field('picker');
 const pause = field('pause');
@@ -33,6 +34,7 @@ function details(id) {
 
 function sessions() {
     const entries = [];
+    const workflowBlocks = workflowState.runBlocks;
     const block = workflowState.isWorkflowRunning && workflowBlocks[workflowState.currentBlockIndex];
     const workflowTimer = block?.type === 'break' ? 'workflow-break' : block?.type;
     const timers = snapshot.timers;
@@ -52,7 +54,7 @@ function sessions() {
             ? 'Step ' + (workflowState.currentBlockIndex + 1) + ' of ' + workflowBlocks.length + ' · ' + (names[id] || 'Break')
             : details(id);
         entries.push({ key, id, paused: timer && !timer.isRunning, waiting: !timer, detail,
-            seconds: id === 'flow' && timer ? timer.totalSeconds - remaining : remaining,
+            seconds: id === 'flow' && timer ? flowState.completedSegmentsSeconds + timer.totalSeconds - remaining : remaining,
             startedAt: started.get(key) });
     }
     const health = snapshot.health;
@@ -90,8 +92,6 @@ function render() {
     pause.classList.toggle('resume', Boolean(selected?.paused));
     pause.title = selected?.paused ? 'Resume session' : 'Pause session';
     pause.setAttribute('aria-label', pause.title);
-    const healthLabel = document.getElementById('health-status');
-    healthLabel.textContent = snapshot.health?.paused ? 'Health Mode is paused.' : 'Health mode started. Running in the background.';
 }
 
 async function refresh() {

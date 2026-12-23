@@ -60,15 +60,15 @@ for (const upgrade of [false,true]) {
                         await page.click('.home-btn[data-mode="workflows"]');
                         await page.selectOption('#workflow-presets','custom-preset-Short');
                         await page.click('#start-workflow-btn');
-                        await expect(page.locator('#stop-workflow-btn')).toBeVisible();
-                        await expect(page.locator('#stop-workflow-btn')).toBeHidden({timeout:12000});
+                        await expect(page.locator('#start-workflow-btn')).toHaveText('■ Stop');
+                        await expect(page.locator('#start-workflow-btn')).toHaveText('▶ Start Workflow', {timeout:12000});
                         await page.click('#custom-alert-ok');
                         await page.click('#header-title');
                         await page.click('#quick-start');
                         await expect(page.locator('#repeating-time-left')).toHaveText(/00:(30|29)/);
                     }
                     await expect.poll(async () => Object.values(await read('focusRunsV2') || {})
-                        .some(run => run.mode === 'Workflow' && run.completed && run.seconds === 0)).toBe(true);
+                        .some(run => run.mode === 'Workflows' && run.completed && run.seconds === 0)).toBe(true);
                 }
             } finally { await app.close(); }
         }
