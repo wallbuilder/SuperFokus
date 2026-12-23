@@ -10,18 +10,27 @@ Each new edit to the file that documents new changes should also list the date a
 [DO NOT DELETE THIS TEXT, DELETE TEXT |BELOW| THIS LINE] >
 
 
-{6/21/2026 at 16:30}
-    [UI Fixes]
-     - Enlarged the timer pause/play button in the timer window for better visibility.
-    [Health Mode]
-     - Added visible confirmation text for when Health Mode starts.
-     - Fixed the renderer startup module loading so `health-mode.js` is imported and initialized correctly.
-    [Site Blocker]
-     - Added explicit failure feedback: now sends "Failed to apply changes" when the site blocker update fails.
-
-{6/23/2026 at 10:05}
-    [Repository]
-     - Recreated commit after accidental deletion; re-committed the UI and backend fixes for Health Mode and Site Blocker.
+{12/23/2026 at 14:15}
+    [Security & Packaging]
+     - Configured NSIS installer in `package.json` with `perMachine: true`, `allowElevation: true`, and `allowToChangeInstallationDirectory: false` so `SuperFokus.exe` and unpacked `fokus-sb-helper.js` install into admin-protected `C:\Program Files\SuperFokus`.
+     - Configured Electron binary fuses (`runAsNode: true`, `enableCookieEncryption: true`, `enableNodeOptionsEnvironmentVariable: false`, `enableNodeCliInspectArguments: true` for Playwright packaged smoke tests, `enableEmbeddedAsarIntegrityValidation: true`, `onlyLoadAppFromAsar: true`, `resetAdHocDarwinSignature: true`).
+     - Eliminated the `userData/fokus_domains.json` TOCTOU window for typical domain lists by passing validated domains via inline base64 CLI args (`apply`), and hardened `apply-file` in `fokus-sb-helper.js` with `lstat` symlink/file checks, a 256 KB size cap, and generic JSON parse errors.
+     - Updated `fokus-sb-helper.js` hosts updates to write via a sibling temporary file + atomic `fs.rename` (with fallback on Windows lock contention).
+     - Hardened the local HTTP/CONNECT proxy in `BlockerService.js` and `proxy-rules.js`: rejected self-tunneling to port 8080 (`127.0.0.1`, `localhost`, `[::1]`), restricted `CONNECT` ports to `443`, fixed IPv6 authority/host parsing, normalized `www.` host variants, and enforced path-segment boundaries (`/app` no longer matches `/apple`).
+     - Replaced `timers = {}` in `TimerService.js` with `Object.create(null)` and validated timer IDs against `__proto__`, `constructor`, and `prototype`.
+     - Clamped `HealthService.js` reminder intervals and durations to finite values >= 1000 ms (capped at 24h).
+     - Added sender and schema/bounds validation on `theme-changed`, `show-popup`, and `app-version` IPC handlers, plus safe default destructuring `({ mode } = {})` in `popup.js`, `timer-window.js`, and `fullscreen-popup.js`.
+     - Coerced numeric preset/block fields with `Number(...)` before HTML template interpolation in `pomo-timer.js` and `workflows-ui.js`.
+     - Fixed `electronAPI.off()` in `preload.js` using a per-channel `WeakMap`, gated `toggleDevTools` on `!app.isPackaged` in `WindowManager.js`, and bundled Roboto `.woff2` fonts locally under `assets/fonts/` with `'self'` CSP across all 4 HTML windows.
+    [Fixed Bugs]
+     - Fixed macOS system proxy connectivity leak (`FUNC-01`): added `mac-proxy.js`, `needsAsyncCleanup()` in `main.js` `will-quit`, synchronous crash cleanup in `uncaughtException`, and orphaned `127.0.0.1:8080` proxy detection/restoration on macOS startup.
+     - Persisted all Sound Settings (`selectedSoundPack`, `selectedNotificationSound`, `selectedAmbientNoise`, `chimeVolume`, `ambientVolume`, and alert trigger checkboxes) across restarts and switched custom ambient audio uploads to `save-audio-file` / `delete-audio-file` (15 MB disk storage instead of 1 MB base64 store limit).
+     - Fixed Workflows stalling forever on custom Pomo presets with `infinite: true` (snapshotting/restoring user Pomo form state and forcing finite execution during workflow runs) and fixed `#workflow-current-preset` double-escaping special characters.
+     - Removed placeholder tester entry `"NoTesterYet"` from Credits and removed unwired `#github-browser-toggle` from Customization -> Advanced.
+    [Accessibility, Polish & Repository Hygiene]
+     - Added `lang="en"`, `:focus-visible` outlines, and `prefers-reduced-motion` rules to `popup.html`, `timer-window.html`, and `fullscreen-popup.html`.
+     - Centralized `openModal`/`closeModal` in `modals.js` with focus move, Tab focus trapping, background `inert` synchronization, and focus return; made `#header-title`, `#select-another-mode-btn`, and `.workflow-palette-item` keyboard operable; updated `body.cyber-blue-mode` text contrast to WCAG AA (`#699aff` / `#5c8df6`).
+     - Untracked `.vs/` and `.agents/` scratch files from git, updated `package.json` metadata/scripts and `verify-macos.yml` CI triggers, and updated `README.md` unsigned SmartScreen/Gatekeeper installation instructions.
 
 < [DO NOT DELETE THIS TEXT, DELETE TEXT |ABOVE| THIS LINE]
 

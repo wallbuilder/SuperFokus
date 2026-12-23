@@ -88,6 +88,17 @@ function sandboxSafeNormalizeHost(value) {
     return hostname;
 }
 
+const channelListeners = new Map();
+
+function getChannelMap(channel) {
+    let map = channelListeners.get(channel);
+    if (!map) {
+        map = new WeakMap();
+        channelListeners.set(channel, map);
+    }
+    return map;
+}
+
 contextBridge.exposeInMainWorld('electronAPI', {
     send: (channel, data) => {
         if (ALLOWED_SEND_CHANNELS.includes(channel)) {
@@ -98,20 +109,33 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     on: (channel, func) => {
         if (ALLOWED_ON_CHANNELS.includes(channel)) {
+            if (typeof func !== 'function') return () => {};
+            const map = getChannelMap(channel);
+            const prev = map.get(func);
+            if (prev) ipcRenderer.removeListener(channel, prev);
             const listener = (event, ...args) => func(...args);
+            map.set(func, listener);
             ipcRenderer.on(channel, listener);
             return () => {
                 ipcRenderer.removeListener(channel, listener);
+                if (map.get(func) === listener) map.delete(func);
             };
         } else {
             console.warn(`Blocked unauthorized IPC listener registration on channel: ${channel}`);
             return () => {};
         }
     },
-    off: (channel, wrappedFunc) => {
+    off: (channel, func) => {
         if (ALLOWED_ON_CHANNELS.includes(channel)) {
-            if (wrappedFunc) {
-                ipcRenderer.removeListener(channel, wrappedFunc);
+            if (typeof func === 'function') {
+                const map = channelListeners.get(channel);
+                const listener = map?.get(func);
+                if (listener) {
+                    ipcRenderer.removeListener(channel, listener);
+                    map.delete(func);
+                } else {
+                    ipcRenderer.removeListener(channel, func);
+                }
             }
         } else {
             console.warn(`Blocked unauthorized IPC listener removal on channel: ${channel}`);

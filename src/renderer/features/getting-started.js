@@ -1,5 +1,6 @@
 import { store } from '../utils/storage.js';
 import { ipcRenderer } from '../utils/ipc.js';
+import { openModal, closeModal } from '../ui/modals.js';
 import { repeatingState } from './repeating.js';
 import { workflowState } from './workflows/workflows-state.js';
 import { initReminderPreview } from './reminder-preview.js';
@@ -203,7 +204,7 @@ export async function initGettingStarted(returnToHome, switchMode) {
         byId('tour-busy').hidden = !busy;
         if (busy) {
             if (!replay) {
-                byId('modal-customization').classList.add('active');
+                openModal('modal-customization', byId('take-tour'));
                 document.querySelector('[data-tab="tab-advanced"]').click();
                 byId('replay-tour').focus();
             }
@@ -212,7 +213,7 @@ export async function initGettingStarted(returnToHome, switchMode) {
         previousMode = document.querySelector('.config-section.active')?.id.slice(7);
         fromSettings = replay;
         invitation.hidden = true;
-        byId('modal-customization').classList.remove('active');
+        closeModal('modal-customization', { restoreFocus: false });
         wasOpen = options.open;
         options.open = true;
         const originalInfinite = byId('infinite-rounds').checked;
@@ -249,7 +250,7 @@ export async function initGettingStarted(returnToHome, switchMode) {
         if (previousMode) switchMode(previousMode);
         else returnToHome();
         if (fromSettings) {
-            byId('modal-customization').classList.add('active');
+            openModal('modal-customization', byId('replay-tour'));
             byId('replay-tour').focus();
         } else tile.focus();
     }

@@ -1,4 +1,5 @@
 import { store } from '../utils/storage.js';
+import { openModal } from '../ui/modals.js';
 import { timerState } from './TimerService.js';
 import { workflowState, workflowBlocks, workflowPresets } from './workflows/workflows-state.js';
 import { MODE_NAMES } from '../utils/modes.js';
@@ -72,8 +73,9 @@ export async function initDashboard() {
         store.set('dashboardQuickStart', pin);
         renderShortcut();
     });
-    document.getElementById('change-quick-start').addEventListener('click', () => {
-        document.querySelector('[data-modal="modal-customization"]').click();
+    const changeBtn = document.getElementById('change-quick-start');
+    changeBtn.addEventListener('click', () => {
+        openModal('modal-customization', changeBtn);
         document.querySelector('[data-tab="tab-dashboard"]').click();
         selector.focus();
     });

@@ -1,4 +1,5 @@
 import { ipcRenderer } from '../utils/ipc.js';
+import { openModal } from '../ui/modals.js';
 import { pomoState, stopPomoStyle } from './pomo-timer.js';
 import { sprintState, stopSprintMode } from './micro-sprint.js';
 import { stopRepeatingReminders } from './repeating.js';
@@ -110,7 +111,7 @@ pause.addEventListener('click', () => {
     else ipcRenderer.send(action + '-timer', selected.id);
 });
 stop.addEventListener('click', () => { if (selected) stops[selected.key](); });
-field('blocker').addEventListener('click', () => document.querySelector('[data-modal="modal-site-blocker"]').click());
+field('blocker').addEventListener('click', () => openModal('modal-site-blocker', field('blocker')));
 window.addEventListener('workflow-session-changed', render);
 ipcRenderer.on('timer-event', refresh);
 ipcRenderer.on('quick-look-changed', refresh);

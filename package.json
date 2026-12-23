@@ -1,11 +1,12 @@
 {
-  "name": "fokus",
+  "name": "superfokus",
   "version": "1.0.0",
-  "description": "Fokus is an Electron application designed to help regulate computer and homework time while minimizing distractions.",
+  "description": "SuperFokus is an Electron application designed to help regulate computer and homework time while minimizing distractions.",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "playwright test tests/e2e --workers=1",
+    "test:unit": "node --test \"tests/*.test.mjs\" \"tests/*.test.cjs\"",
+    "test": "npm run test:unit && playwright test tests/e2e --workers=1",
     "dist": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
     "build": "electron-builder --dir",
@@ -35,10 +36,21 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
+      "perMachine": true,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": false,
       "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
+    },
+    "electronFuses": {
+      "runAsNode": true,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": true,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "resetAdHocDarwinSignature": true
     },
     "asar": true,
     "asarUnpack": [

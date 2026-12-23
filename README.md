@@ -12,9 +12,9 @@ reminders, SuperFokus provides a comprehensive environment for deep work and min
 
   1. Multi-Mode Workflows (The Engine)
   The ultimate productivity architect. Build complex, automated sessions by stacking different Fokus modes.
-   - Drag-and-Drop Builder: Intuitively sequence Pomo phases, Sprints, and Repeating Reminders.
+   - Drag-and-Drop or Keyboard Builder: Sequence Pomo phases, Sprints, Repeating Reminders, and Break blocks via drag-and-drop or keyboard activation.
    - Automated Transitions: SuperFokus handles the hand-off between different modes seamlessly.
-   - Cycle Management: Run your entire custom workflow once or loop it indefinitely.
+   - Cycle Management: Configure how many cycles each block runs in your custom workflow sequence.
 
   2. Pomo Style (Structured Rhythm)
   A refined implementation of the Pomodoro Technique for balanced work and recovery.
@@ -50,7 +50,7 @@ reminders, SuperFokus provides a comprehensive environment for deep work and min
        - 20-20-20 Eye Saver: Automated reminders to rest your eyes every 20 minutes.
        - Posture Alignment: Periodic prompts to stretch and correct your seating position.
    - ⚙️ Deep Customization:
-       - Theme Engine: Switch between Light, Dark, and Custom themes with smooth CSS variable transitions.
+       - Theme Engine: Switch between Light, Dark, Ice, Minimalist, and Cyber themes with configurable view transitions.
        - Acoustic Environments: Select between "Classic", "Nature (Zen)", and "Mechanical" sound packs, or upload your own notification
          and ambient sounds.
 
@@ -68,9 +68,10 @@ reminders, SuperFokus provides a comprehensive environment for deep work and min
  ### Installation
 
    1. Download the latest SuperFokus release for your operating system (**.exe** for Windows, **.dmg** for macOS) from the Releases (https://github.com/wallbuilder/SuperFokus/releases) page.
-   2. Run the installer 
-    - If the installer doesn't work, (_it shows that the app isn't verified on the Microsoft/Apple app store or anything similar_) open the app through your terminal, (search "how to open files using terminal on (OS name)" if you don't know how) and follow the prompts. **(WE DO NOT HAVE A CERTIFICATE FROM MICROSOFT OR APPLE)**
-   3. (Optional) Run as Administrator if you intend to use the Site Blocker feature.
+   2. Install and open SuperFokus *(v1.0.0 binaries are intentionally unsigned — no Microsoft Authenticode or Apple Developer ID certificate)*:
+      - **Windows (SmartScreen):** Run `SuperFokus Setup 1.0.0.exe`. When Windows SmartScreen shows *"Windows protected your PC"*, click **More info**, then click **Run anyway**, and approve the Administrator prompt to install into `C:\Program Files\SuperFokus`.
+      - **macOS (Gatekeeper):** Open the `.dmg`, drag **SuperFokus.app** to `/Applications`, and attempt to open it once. When macOS reports that SuperFokus cannot be verified, open **System Settings → Privacy & Security**, scroll down to Security, and click **Open Anyway**.
+   3. **Site Blocker Note:** Launch SuperFokus normally as a standard user (do **not** use "Run as Administrator"). SuperFokus automatically prompts for elevation only when applying or clearing system hosts or proxy rules.
 
  ## Development Setup (FOR NEW CONTRIBUTORS ONLY)
 

@@ -1,12 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'self' data:;">
     <meta charset="UTF-8">
     <title>SuperFokus Dashboard</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./assets/fonts/roboto.css">
     <style>
       /* Smooth Theme Variable Transitions */
       @property --bg-grad-1 { syntax: '<color>'; initial-value: #f5f7fa; inherits: true; }
@@ -920,29 +918,29 @@
         background-color: var(--container-bg);
         --bg-grad-1: #000000;
         --bg-grad-2: #000000;
-        --text-color: #0066ff;
+        --text-color: #699aff;
         --header-grad-1: #000000;
         --header-grad-2: #000000;
         --container-bg: #121212;
-        --heading-color: #0066ff;
-        --header-title-color: #0066ff;
-        --h1-color: #0066ff;
-        --h2-color: #0066ff;
-        --h3-color: #0066ff;
-        --border-color: #0066ff;
-        --input-border: #0066ff;
+        --heading-color: #699aff;
+        --header-title-color: #699aff;
+        --h1-color: #699aff;
+        --h2-color: #699aff;
+        --h3-color: #699aff;
+        --border-color: #699aff;
+        --input-border: #699aff;
         --input-bg: #000000;
         --timer-bg: #000000;
-        --timer-text: #0066ff;
-        --timer-subtext: #0044cc;
+        --timer-text: #699aff;
+        --timer-subtext: #5c8df6;
         --drawer-bg: #121212;
         --overlay-bg: rgba(0, 0, 0, 0.95);
-        --accent-color: #0066ff;
+        --accent-color: #699aff;
       }
 
       body.cyber-blue-mode * {
-        color: #0066ff !important;
-        border-color: #0066ff !important;
+        color: #699aff !important;
+        border-color: #699aff !important;
       }
 
       body.cyber-blue-mode button,
@@ -951,16 +949,16 @@
       body.cyber-blue-mode .tab-btn {
         background: #000000 !important;
         background-color: #000000 !important;
-        color: #0066ff !important;
+        color: #699aff !important;
         border: none !important;
-        box-shadow: inset 0 0 0 2px #0066ff !important;
+        box-shadow: inset 0 0 0 2px #699aff !important;
       }
 
       body.cyber-blue-mode button:hover,
       body.cyber-blue-mode .action-btn:hover,
       body.cyber-blue-mode .home-btn:hover,
       body.cyber-blue-mode .tab-btn:hover {
-        box-shadow: inset 0 0 0 2px #0066ff, 0 0 10px rgba(0, 102, 255, 0.5) !important;
+        box-shadow: inset 0 0 0 2px #699aff, 0 0 10px rgba(105, 154, 255, 0.5) !important;
         transform: translateY(-2px);
       }
 
@@ -971,7 +969,7 @@
       }
 
       body.cyber-blue-mode .hamburger-btn:hover {
-        background: rgba(0, 102, 255, 0.1) !important;
+        background: rgba(105, 154, 255, 0.1) !important;
         box-shadow: none !important;
         transform: scale(1.1) !important;
       }
@@ -979,18 +977,18 @@
       body.cyber-blue-mode .slider {
         box-sizing: border-box !important;
         background: #000000 !important;
-        border: 2px solid #0066ff !important;
+        border: 2px solid #699aff !important;
       }
 
       body.cyber-blue-mode .slider:before {
         box-sizing: border-box !important;
-        background: #0066ff !important;
+        background: #699aff !important;
         left: 1px !important;
         bottom: 1px !important;
       }
 
       body.cyber-blue-mode .toggle-switch input:checked + .slider {
-        background: #0066ff !important;
+        background: #699aff !important;
       }
 
       body.cyber-blue-mode .toggle-switch input:checked + .slider:before {
@@ -998,7 +996,7 @@
       }
 
       body.cyber-blue-mode .pomo-icon {
-        background: #0066ff !important;
+        background: #699aff !important;
         color: #000000 !important;
       }
 
@@ -1006,12 +1004,12 @@
       body.cyber-blue-mode select,
       body.cyber-blue-mode textarea {
         background-color: #000000 !important;
-        border: 1px solid #0066ff !important;
-        color: #0066ff !important;
+        border: 1px solid #699aff !important;
+        color: #699aff !important;
       }
 
       body.cyber-blue-mode ::placeholder {
-        color: #0044cc !important;
+        color: #5c8df6 !important;
       }
       #quick-start-tile { display:flex; flex-direction:column; min-width:0; border:1px solid var(--input-border); border-radius:15px; background:var(--timer-bg); color:var(--timer-text); overflow-wrap:anywhere; }
       #quick-start { flex:1; background:transparent; color:inherit; box-shadow:none; padding:1rem .8rem .5rem; }
@@ -1019,7 +1017,7 @@
       #quick-start:disabled { opacity:.7; cursor:default; transform:none; }
       #change-quick-start { background:transparent; color:inherit; border:0; font:inherit; text-decoration:underline; text-underline-offset:.2em; cursor:pointer; }
       #change-quick-start { align-self:center; padding:.4rem .75rem .65rem; font-size:.85rem; }
-      #quick-start, #change-quick-start { border:none !important; box-shadow:none !important; background:transparent !important; color:inherit !important; }
+      #quick-start, #change-quick-start, #select-another-mode-btn { border:none !important; box-shadow:none !important; background:transparent !important; color:inherit !important; }
       #quick-start-name { font-size: .85rem; font-weight: normal; }
       .guide-card { margin:1rem 0; padding:1rem; border:1px solid var(--input-border); border-radius:12px; text-align:left; color:var(--text-color); background:var(--bg-grad-2); }
       #dashboard-layout { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(190px,1fr); gap:15px; margin-top:10px; }
@@ -1445,12 +1443,6 @@
                         <option value="5">5 seconds</option>
                     </select>
                 </div>
-                <div class="form-group">
-                    <label class="toggle-switch">
-                      <input type="checkbox" id="github-browser-toggle" checked>
-                      <span class="slider"></span>
-                    </label> Open GitHub links in external browser
-                </div>
                 <div class="form-group" style="margin-top: 1.5rem;">
                     <label class="toggle-switch">
                       <input type="checkbox" id="hide-timer-toggle">
@@ -1581,7 +1573,6 @@
                 <h3 style="margin-top: 0; color: var(--accent-color); border-bottom: 1px solid var(--border-color); padding-bottom: 8px;">Testers</h3>
                 <ul style="list-style: none; padding-left: 0; margin-top: 10px; margin-bottom: 0;">
                     <li style="padding: 5px 0;">cat2d430</li>
-                    <li style="padding: 5px 0;">NoTesterYet (Edit this code in line 1052 in index.html)</li>
                 </ul>
             </div>
 
@@ -1638,7 +1629,7 @@
           <button class="hamburger-btn" id="menu-toggle" aria-label="Open sidebar" aria-expanded="false">
             <span class="icon">☰</span>
           </button>
-          <h1 id="header-title" style="cursor: pointer; transition: opacity 0.2s; color: var(--header-title-color);">SuperFokus</h1>
+          <h1 id="header-title" tabindex="0" role="button" aria-label="SuperFokus — Return to Dashboard" style="cursor: pointer; transition: opacity 0.2s; color: var(--header-title-color);">SuperFokus</h1>
       </div>
       <div class="header-right">
           <time hidden id="header-clock"><span id="clock-date"></span><span id="clock-time"></span></time>
@@ -2051,21 +2042,21 @@
           <div class="workflow-palette-section">
             <h4 style="margin: 0 0 12px 0; color: var(--heading-color); font-size: 1rem;">Modes palette</h4>
             <div id="workflow-palette" style="display: flex; flex-direction: column; gap: 10px;">
-              <div class="workflow-palette-item" draggable="true" data-type="pomo">
+              <div class="workflow-palette-item" draggable="true" tabindex="0" role="button" aria-label="Add Pomo Style block to workflow" data-type="pomo">
                 <strong>Pomo Style</strong><br>
-                <small>Drag to add</small>
+                <small>Drag or press Enter to add</small>
               </div>
-              <div class="workflow-palette-item" draggable="true" data-type="sprint">
+              <div class="workflow-palette-item" draggable="true" tabindex="0" role="button" aria-label="Add Micro-Task Sprint block to workflow" data-type="sprint">
                 <strong>Micro-Task Sprint</strong><br>
-                <small>Drag to add</small>
+                <small>Drag or press Enter to add</small>
               </div>
-              <div class="workflow-palette-item" draggable="true" data-type="repeating">
+              <div class="workflow-palette-item" draggable="true" tabindex="0" role="button" aria-label="Add Repeating Reminders block to workflow" data-type="repeating">
                 <strong>Repeating Reminders</strong><br>
-                <small>Drag to add</small>
+                <small>Drag or press Enter to add</small>
               </div>
-              <div class="workflow-palette-item" draggable="true" data-type="break">
+              <div class="workflow-palette-item" draggable="true" tabindex="0" role="button" aria-label="Add Break block to workflow" data-type="break">
                 <strong>Break</strong><br>
-                <small>Drag to add</small>
+                <small>Drag or press Enter to add</small>
               </div>
             </div>
           </div>

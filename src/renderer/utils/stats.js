@@ -1,6 +1,7 @@
 import { store } from './storage.js';
 import { ipcRenderer } from './ipc.js';
 import { sharedState } from './state.js';
+import { openModal } from '../ui/modals.js';
 import { createRun, resume, pause, finish, secondsIn, archiveLegacy, dayKey, byDay } from './session-clock.mjs';
 import { MODE_NAMES, LEGACY_MODE_NAMES } from './modes.js';
 
@@ -97,12 +98,10 @@ export async function initStats() {
     }
     el('stats-period').onchange = renderChart;
     el('history-link').onclick = () => {
-        el('modal-focus-stats').classList.remove('active');
-        el('modal-session-history').classList.add('active');
+        openModal('modal-session-history', el('history-link'));
     };
     el('focus-today').onclick = () => {
-        el('modal-focus-stats').classList.add('active');
-        requestAnimationFrame(renderChart);
+        openModal('modal-focus-stats', el('focus-today'));
     };
     let today = dayKey(new Date());
     setInterval(() => {

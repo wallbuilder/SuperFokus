@@ -1,32 +1,53 @@
 import { renderChart } from '../utils/stats.js';
 
+const FOCUSABLE_SELECTOR = [
+    'button:not([disabled])',
+    'a[href]',
+    'input:not([disabled]):not([type="hidden"])',
+    'select:not([disabled])',
+    'textarea:not([disabled])',
+    'summary',
+    '[tabindex]:not([tabindex="-1"])'
+].join(', ');
+
+function getVisibleFocusable(container) {
+    if (!container) return [];
+    return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(el => {
+        if (el.inert || el.closest('[hidden]')) return false;
+        const style = window.getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+    });
+}
+
 // --- Custom Modal Alert Replacement ---
 const customAlertModal = document.getElementById('custom-alert-modal');
 const customAlertMsgEl = document.getElementById('custom-alert-message');
 const customAlertOkBtn = document.getElementById('custom-alert-ok');
 
-function customAlert(message, options = {}) {
+function customAlert(message) {
     return new Promise((resolve) => {
         const modal = customAlertModal || document.getElementById('custom-alert-modal');
         const msgEl = customAlertMsgEl || document.getElementById('custom-alert-message');
         const okBtn = customAlertOkBtn || document.getElementById('custom-alert-ok');
-        let previousActive = document.activeElement;
+        const previousActive = document.activeElement;
         msgEl.textContent = message;
         modal.classList.add('active');
         modal.style.display = 'flex';
+        syncModalInertState();
         okBtn.focus();
-        function closeModal() {
+        function finishAlert() {
             modal.classList.remove('active');
+            syncModalInertState();
             setTimeout(() => { modal.style.display = 'none'; }, 300);
             okBtn.removeEventListener('click', onOk);
             modal.removeEventListener('keydown', onKey);
-            if (previousActive && typeof previousActive.focus === 'function') {
+            if (previousActive && previousActive.isConnected && typeof previousActive.focus === 'function') {
                 previousActive.focus();
             }
             resolve();
         }
-        function onOk() { closeModal(); }
-        function onKey(e) { if (e.key === 'Enter' || e.key === 'Escape') closeModal(); }
+        function onOk() { finishAlert(); }
+        function onKey(e) { if (e.key === 'Enter' || e.key === 'Escape') finishAlert(); }
         okBtn.addEventListener('click', onOk);
         modal.addEventListener('keydown', onKey);
     });
@@ -50,12 +71,121 @@ function toggleSidebar() {
 
 function closeSidebar() {
     if (sideMenu.classList.contains('open')) {
+        const hadFocusInside = sideMenu.contains(document.activeElement);
         toggleSidebar();
+        if (hadFocusInside) {
+            menuToggleBtn?.focus();
+        }
     }
 }
 
-
 menuToggleBtn.addEventListener('click', toggleSidebar);
+
+// Modal Logic
+const modalOverlays = document.querySelectorAll('.modal-overlay');
+const menuItems = document.querySelectorAll('.menu-item');
+const modalCloses = document.querySelectorAll('.modal-close');
+const modalInertElements = new Set();
+let lastModalTrigger = null;
+
+function getBackgroundTargets() {
+    return [
+        sideMenu,
+        document.querySelector('header'),
+        document.querySelector('.container'),
+        document.getElementById('github-link'),
+        document.getElementById('version')
+    ].filter(Boolean);
+}
+
+function syncModalInertState() {
+    const anyActive = Array.from(modalOverlays).some(m => m.classList.contains('active'));
+    if (anyActive && !document.body.classList.contains('tour-active')) {
+        for (const target of getBackgroundTargets()) {
+            if (!target.inert) {
+                target.inert = true;
+                modalInertElements.add(target);
+            }
+        }
+    } else if (!anyActive && modalInertElements.size > 0) {
+        if (!document.body.classList.contains('tour-active')) {
+            for (const target of modalInertElements) {
+                target.inert = false;
+            }
+        }
+        modalInertElements.clear();
+    }
+}
+
+function openModal(modalOrId, trigger = document.activeElement) {
+    const modal = typeof modalOrId === 'string' ? document.getElementById(modalOrId) : modalOrId;
+    if (!modal) return;
+
+    if (trigger && trigger instanceof HTMLElement) {
+        const triggerInsideModal = trigger.closest('.modal-overlay');
+        if (!triggerInsideModal || !lastModalTrigger) {
+            lastModalTrigger = trigger;
+        }
+    }
+
+    // Close other standard modals first to prevent stacking
+    modalOverlays.forEach(m => {
+        if (m !== modal && m.id !== 'custom-alert-modal') {
+            m.classList.remove('active');
+        }
+    });
+
+    modal.classList.add('active');
+    syncModalInertState();
+
+    if (modal.id === 'modal-focus-stats') {
+        requestAnimationFrame(renderChart);
+    }
+
+    const dialog = modal.querySelector('.modal-content') || modal;
+    const focusables = getVisibleFocusable(dialog);
+    const initial = focusables[0] || modal.querySelector('.modal-close') || dialog;
+    if (initial && typeof initial.focus === 'function') {
+        if (initial === dialog && !dialog.hasAttribute('tabindex')) {
+            dialog.setAttribute('tabindex', '-1');
+        }
+        initial.focus({ preventScroll: true });
+    }
+}
+
+function closeModal(modalOrId, { restoreFocus = true } = {}) {
+    const modal = typeof modalOrId === 'string' ? document.getElementById(modalOrId) : modalOrId;
+    if (!modal) return;
+    const wasActive = modal.classList.contains('active');
+    modal.classList.remove('active');
+    syncModalInertState();
+
+    if (!wasActive) return;
+    const trigger = lastModalTrigger;
+    const anyRemaining = Array.from(modalOverlays).some(m => m.classList.contains('active') && m.id !== 'custom-alert-modal');
+    if (anyRemaining) return;
+
+    lastModalTrigger = null;
+    if (restoreFocus && trigger && trigger.isConnected && typeof trigger.focus === 'function') {
+        if (sideMenu && sideMenu.contains(trigger) && !sideMenu.classList.contains('open')) {
+            menuToggleBtn?.focus();
+        } else {
+            trigger.focus();
+        }
+    }
+}
+
+const modalClassObserver = new MutationObserver(syncModalInertState);
+modalOverlays.forEach(m => {
+    modalClassObserver.observe(m, { attributes: true, attributeFilter: ['class'] });
+    if (m.id !== 'custom-alert-modal') {
+        m.addEventListener('click', (e) => {
+            if (e.target === m) {
+                closeModal(m);
+            }
+        });
+    }
+});
 
 // Smart sidebar closing logic:
 // Closes sidebar when clicking outside, UNLESS a modal menu is currently active.
@@ -72,52 +202,58 @@ document.addEventListener('click', (e) => {
     }
 });
 
-// Modal Logic
-const modalOverlays = document.querySelectorAll('.modal-overlay');
-const menuItems = document.querySelectorAll('.menu-item');
-const modalCloses = document.querySelectorAll('.modal-close');
-
-let lastModalTrigger = null;
-
 menuItems.forEach(item => {
     item.addEventListener('click', () => {
         const modalId = item.getAttribute('data-modal');
-        const modal = document.getElementById(modalId);
-        if (modal) {
-            lastModalTrigger = item;
-            // Close other modals first to prevent stacking
-            modalOverlays.forEach(m => m.classList.remove('active'));
-            modal.classList.add('active');
-            if (modal.id === 'modal-focus-stats') requestAnimationFrame(renderChart);
-        }
+        if (modalId) openModal(modalId, item);
     });
-});
-
-// Close the active overlay modal with Escape (respecting native dialogs, customAlert, and the live tour).
-document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (document.querySelector('dialog[open]') || document.body.classList.contains('tour-active')) return;
-    const active = Array.from(modalOverlays).find(m => m.classList.contains('active') && m.id !== 'custom-alert-modal');
-    if (!active) return;
-    const closeBtn = active.querySelector('.modal-close');
-    if (closeBtn) closeBtn.click();
-    else active.classList.remove('active');
-    if (!active.classList.contains('active') && lastModalTrigger && typeof lastModalTrigger.focus === 'function') {
-        lastModalTrigger.focus();
-        lastModalTrigger = null;
-    }
 });
 
 modalCloses.forEach(btn => {
     btn.addEventListener('click', () => {
         const modal = btn.closest('.modal-overlay');
-        queueMicrotask(() => {
-            if (modal && !modal.classList.contains('active') && lastModalTrigger && typeof lastModalTrigger.focus === 'function') {
-                lastModalTrigger.focus();
-                lastModalTrigger = null;
-            }
-        });
+        if (modal) closeModal(modal);
     });
+});
+
+// Close the active overlay modal with Escape and trap Tab focus within active modal dialogs.
+document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]') || document.body.classList.contains('tour-active')) return;
+
+    if (e.key === 'Escape') {
+        const active = Array.from(modalOverlays).find(m => m.classList.contains('active') && m.id !== 'custom-alert-modal');
+        if (!active) return;
+        const closeBtn = active.querySelector('.modal-close');
+        if (closeBtn) closeBtn.click();
+        else closeModal(active);
+        return;
+    }
+
+    if (e.key === 'Tab') {
+        const alertModal = document.getElementById('custom-alert-modal');
+        const active = (alertModal && alertModal.classList.contains('active'))
+            ? alertModal
+            : Array.from(modalOverlays).find(m => m.classList.contains('active'));
+        if (!active) return;
+
+        const container = active.querySelector('.modal-content') || active;
+        const focusables = getVisibleFocusable(container);
+        if (!focusables.length) {
+            e.preventDefault();
+            return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey) {
+            if (document.activeElement === first || !container.contains(document.activeElement)) {
+                e.preventDefault();
+                last.focus();
+            }
+        } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+        }
+    }
 });
 
 // Tab Logic
@@ -145,7 +281,7 @@ tabBtns.forEach(btn => {
             c.classList.remove('active');
             c.style.display = 'none';
         });
-        
+
         const targetId = btn.getAttribute('data-tab');
         const targetContent = document.getElementById(targetId);
         if (targetContent) {
@@ -155,4 +291,4 @@ tabBtns.forEach(btn => {
     });
 });
 
-export { customAlert, closeSidebar, toggleSidebar };
+export { customAlert, closeSidebar, toggleSidebar, openModal, closeModal };

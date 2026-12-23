@@ -8,10 +8,11 @@ out/
 .cache/
 electron-data/
 
-# IDEs and editors
+# IDEs, editors, and agent scratch
 .vs/
 .vscode/
 .idea/
+.agents/
 *.swp
 *.swo
 

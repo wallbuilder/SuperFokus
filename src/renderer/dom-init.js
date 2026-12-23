@@ -22,7 +22,10 @@ export function initializeDomElements(setupWorkflowEventListeners, setupWorkflow
             breakItem.className = 'workflow-palette-item';
             breakItem.dataset.type = 'break';
             breakItem.draggable = true;
-            breakItem.innerHTML = '<strong>Break ⛾</strong><br><small>Drag to add</small>';
+            breakItem.tabIndex = 0;
+            breakItem.setAttribute('role', 'button');
+            breakItem.setAttribute('aria-label', 'Add Break block to workflow');
+            breakItem.innerHTML = '<strong>Break ⛾</strong><br><small>Drag or press Enter to add</small>';
             paletteContainer.appendChild(breakItem);
             window.workflowPaletteItems = document.querySelectorAll('.workflow-palette-item');
         }

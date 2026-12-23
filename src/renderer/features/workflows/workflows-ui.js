@@ -135,16 +135,20 @@ function getPresetDetailsHtml(block, presetDetails) {
         presetDetails.sequence.forEach(phase => {
             const phaseType = phase.type === 'work' ? 'Work' : 'Break';
             const phaseColor = phase.type === 'work' ? '#27ae60' : '#f39c12';
-            const phaseDuration = phase.unit === 'secs' ? `${phase.duration}s` : `${phase.duration}m`;
+            const durVal = Math.max(1, Number(phase.duration) || 1);
+            const phaseDuration = phase.unit === 'secs' ? `${durVal}s` : `${durVal}m`;
             html += `<div style="display: flex; justify-content: space-between; margin-bottom: 4px;"><span style="color: ${phaseColor};">${phaseType}:</span><span>${phaseDuration}</span></div>`;
         });
         return html + '</div>';
     } else if (block.type === 'sprint') {
-        return `<div style="font-size: 0.85rem; color: var(--text-color); margin-top: 8px; padding: 8px; background: var(--timer-bg); border-radius: 6px; border: 1px solid var(--border-color);"><div style="display: flex; justify-content: space-between;"><span>Duration:</span><span>${presetDetails.duration}m</span></div></div>`;
+        const sprintDur = Number(presetDetails.duration) || 0;
+        return `<div style="font-size: 0.85rem; color: var(--text-color); margin-top: 8px; padding: 8px; background: var(--timer-bg); border-radius: 6px; border: 1px solid var(--border-color);"><div style="display: flex; justify-content: space-between;"><span>Duration:</span><span>${sprintDur}m</span></div></div>`;
     } else if (block.type === 'repeating') {
         const interval = presetDetails.interval || { mins: 0, secs: 0 };
-        const rounds = presetDetails.rounds || 0;
-        return `<div style="font-size: 0.85rem; color: var(--text-color); margin-top: 8px; padding: 8px; background: var(--timer-bg); border-radius: 6px; border: 1px solid var(--border-color);"><div style="display: flex; justify-content: space-between; margin-bottom: 4px;"><span>Interval:</span><span>${interval.mins}m ${interval.secs}s</span></div><div style="display: flex; justify-content: space-between;"><span>Rounds:</span><span>${rounds}</span></div></div>`;
+        const mins = Number(interval.mins) || 0;
+        const secs = Number(interval.secs) || 0;
+        const rounds = Number(presetDetails.rounds) || 0;
+        return `<div style="font-size: 0.85rem; color: var(--text-color); margin-top: 8px; padding: 8px; background: var(--timer-bg); border-radius: 6px; border: 1px solid var(--border-color);"><div style="display: flex; justify-content: space-between; margin-bottom: 4px;"><span>Interval:</span><span>${mins}m ${secs}s</span></div><div style="display: flex; justify-content: space-between;"><span>Rounds:</span><span>${rounds}</span></div></div>`;
     }
     return '';
 }
@@ -154,12 +158,13 @@ function getPresetDetailsHtml(block, presetDetails) {
  */
 function getBlockContentHtml(block, index, availablePresets, presetDetailsHtml) {
     if (block.type === 'break') {
+        const breakDur = Math.max(1, Number(block.duration) || 5);
         return `
             <div style="display: flex; flex-direction: column; gap: 12px;">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                     <div style="display: flex; flex-direction: column; gap: 6px;">
                         <label style="font-size: 0.75rem; color: var(--timer-subtext); text-transform: uppercase; font-weight: 500;">Duration (min)</label>
-                        <input type="number" class="block-break-duration" data-index="${index}" value="${block.duration || 5}" min="1" style="padding: 8px; text-align: center; border: 1px solid var(--input-border); border-radius: 6px; background: var(--input-bg); font-weight: 600; color: var(--heading-color);">
+                        <input type="number" class="block-break-duration" data-index="${index}" value="${breakDur}" min="1" style="padding: 8px; text-align: center; border: 1px solid var(--input-border); border-radius: 6px; background: var(--input-bg); font-weight: 600; color: var(--heading-color);">
                     </div>
                     <div style="display: flex; flex-direction: column; gap: 6px; justify-content: center; align-items: center; background: var(--timer-bg); border-radius: 6px; border: 1px solid var(--border-color);">
                         <label style="font-size: 0.75rem; color: var(--timer-subtext); text-transform: uppercase; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 8px;">
@@ -195,17 +200,19 @@ function getCyclesHtml(block, index, dur) {
     const labelStyle = 'font-size: 0.75rem; color: var(--timer-subtext); text-transform: uppercase; font-weight: 500;';
     const displayStyle = 'padding: 8px; text-align: center; font-weight: 600; color: var(--accent-color); background: var(--timer-bg); border-radius: 6px; border: 1px solid var(--border-color);';
     const inputStyle = 'padding: 8px; text-align: center; border: 1px solid var(--input-border); border-radius: 6px; background: var(--input-bg); font-weight: 600; color: var(--heading-color);';
+    const safeCycles = Math.max(1, Number(block.cycles) || 1);
+    const safeDur = Number(dur) || 0;
 
     if (block.type !== 'break') {
         return `
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px;">
                 <div style="display: flex; flex-direction: column; gap: 6px;">
                     <label style="${labelStyle}">Cycles</label>
-                    <input type="number" class="block-cycles-input" value="${block.cycles}" min="1" data-index="${index}" style="${inputStyle}">
+                    <input type="number" class="block-cycles-input" value="${safeCycles}" min="1" data-index="${index}" style="${inputStyle}">
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 6px;">
                     <label style="${labelStyle}">Total duration</label>
-                    <div class="block-duration-display" style="${displayStyle}">${dur}m</div>
+                    <div class="block-duration-display" style="${displayStyle}">${safeDur}m</div>
                 </div>
             </div>
         `;
@@ -214,7 +221,7 @@ function getCyclesHtml(block, index, dur) {
     return `
         <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px;">
             <label style="${labelStyle}">Total duration</label>
-            <div class="block-duration-display" style="${displayStyle}">${dur}m</div>
+            <div class="block-duration-display" style="${displayStyle}">${safeDur}m</div>
         </div>
     `;
 }
@@ -265,17 +272,51 @@ export function setupWorkflowEventListeners() {
             return ph;
         }
 
+        async function addPaletteBlock(type, targetIndex = workflowBlocks.length) {
+            if (workflowState.isWorkflowRunning) return;
+            if (!type || !['pomo', 'sprint', 'repeating', 'break'].includes(type)) return;
+            let block;
+            if (type === 'break') {
+                block = {
+                    id: 'block-' + Date.now(),
+                    type: 'break',
+                    name: 'Break Block',
+                    cycles: 1,
+                    duration: 5,
+                    blocksScreen: false
+                };
+            } else {
+                const availablePresets = await getAvailablePresetsForType(type);
+                const defaultPresetKey = availablePresets.length > 0 ? availablePresets[0].key : 'custom';
+                block = {
+                    id: 'block-' + Date.now(),
+                    type: type,
+                    name: MODE_NAMES[type],
+                    cycles: 1,
+                    presetKey: defaultPresetKey
+                };
+            }
+            workflowBlocks.splice(targetIndex, 0, block);
+            await renderWorkflowStack();
+        }
+
         window.workflowPaletteItems.forEach(item => {
             item.addEventListener('dragstart', (e) => {
                 e.dataTransfer.setData('text/plain', item.dataset.type);
                 item.style.opacity = '0.5';
                 window._draggedWorkflowItem = { type: item.dataset.type, index: null };
             });
-            item.addEventListener('dragend', (e) => {
+            item.addEventListener('dragend', () => {
                 item.style.opacity = '1';
                 window._draggedWorkflowItem = { type: null, index: null };
                 const ph = document.getElementById('workflow-drop-placeholder');
                 if (ph) ph.remove();
+            });
+            item.addEventListener('keydown', async (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    await addPaletteBlock(item.dataset.type);
+                }
             });
         });
 
@@ -389,32 +430,7 @@ export function setupWorkflowEventListeners() {
 
             const type = data;
             if (type && ['pomo', 'sprint', 'repeating', 'break'].includes(type)) {
-                // Insert at target index
-                let block;
-                if (type === 'break') {
-                    block = {
-                        id: 'block-' + Date.now(),
-                        type: 'break',
-                        name: 'Break Block',
-                        cycles: 1,
-                        duration: 5,
-                        blocksScreen: false
-                    };
-                } else {
-                    const availablePresets = await getAvailablePresetsForType(type);
-                    const defaultPresetKey = availablePresets.length > 0 ? availablePresets[0].key : 'custom';
-                
-                    block = {
-                        id: 'block-' + Date.now(),
-                        type: type,
-                        name: MODE_NAMES[type],
-                        cycles: 1,
-                        presetKey: defaultPresetKey
-                    };
-                }
-                workflowBlocks.splice(targetIndex, 0, block);
-                await renderWorkflowStack();
-
+                await addPaletteBlock(type, targetIndex);
             }
             window._draggedWorkflowItem = { type: null, index: null };
         });
@@ -462,11 +478,11 @@ export function updateWorkflowCurrentPresetDisplay() {
     
     const val = workflowPresetsSelect.value;
     if (val === 'custom') {
-        presetDisplay.innerText = 'Custom';
+        presetDisplay.textContent = 'Custom';
     } else if (val.startsWith('custom-preset-')) {
         const key = val.replace('custom-preset-', '');
-        presetDisplay.innerText = escapeHtml(key);
+        presetDisplay.textContent = key;
     } else {
-        presetDisplay.innerText = 'Custom';
+        presetDisplay.textContent = 'Custom';
     }
 }

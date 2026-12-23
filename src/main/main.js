@@ -12,10 +12,13 @@ else if (!app.isPackaged) {
     app.setPath('userData', path.join(__dirname, profile));
 }
 
-ipcMain.handle('app-version', () => app.isPackaged ? app.getVersion() : require('../../package.json').version);
-
 // Services
 const windowManager = require('./services/WindowManager');
+
+ipcMain.handle('app-version', (event) => {
+    if (!windowManager.isOriginSafe(event)) return null;
+    return app.isPackaged ? app.getVersion() : require('../../package.json').version;
+});
 let blockerService;
 let timerService;
 let healthService;
@@ -115,15 +118,9 @@ app.whenReady().then(async () => {
 
     process.on('uncaughtException', (err) => {
         console.error('CRITICAL UNCAUGHT EXCEPTION:', err);
-        // Do not use runElevated with UAC prompt on crash.
-        // If possible, clear blocks un-elevated or just exit to prevent zombie processes.
+        // Do not use runElevated with interactive prompt on crash; perform synchronous best-effort recovery.
         if (blockerService) {
-            try { blockerService.stopProxy(); } catch (e) {}
-            try { 
-                if (process.platform === 'darwin') {
-                    blockerService.setMacProxy(false); 
-                }
-            } catch (e) {}
+            try { blockerService.emergencyCleanupSync(); } catch (e) {}
         }
         process.exit(1);
     });
@@ -158,7 +155,7 @@ app.on('will-quit', (e) => {
     if (timerService) timerService.cleanup();
     if (healthService) healthService.cleanup();
 
-    if (blockerService && blockerService.getBlocksApplied() && !isClearingOnQuit) {
+    if (blockerService && blockerService.needsAsyncCleanup() && !isClearingOnQuit) {
         e.preventDefault();
         isClearingOnQuit = true;
         blockerService.cleanup(() => {

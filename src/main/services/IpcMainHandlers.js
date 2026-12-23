@@ -26,7 +26,7 @@ async function initStore() {
 }
 
 const MAX_STORE_VALUE_SIZE = 1024 * 1024; // 1MB limit
-const FORBIDDEN_STORE_KEYS = new Set(['superFokusProxyBackup', '__proto__', 'prototype', 'constructor']);
+const FORBIDDEN_STORE_KEYS = new Set(['superFokusProxyBackup', 'superFokusMacProxyBackup', '__proto__', 'prototype', 'constructor']);
 const ALLOWED_AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.webm']);
 const MAX_AUDIO_FILE_SIZE = 15 * 1024 * 1024; // 15MB limit
 
@@ -118,10 +118,12 @@ async function init() {
 
             const activeStore = store || await initStore();
             if (activeStore) {
-                // Keep the system proxy backup so the original proxy can still be restored.
+                // Keep system proxy backups so the original proxy can still be restored.
                 const proxyBackup = activeStore.get('superFokusProxyBackup');
+                const macProxyBackup = activeStore.get('superFokusMacProxyBackup');
                 activeStore.clear();
                 if (proxyBackup !== undefined) activeStore.set('superFokusProxyBackup', proxyBackup);
+                if (macProxyBackup !== undefined) activeStore.set('superFokusMacProxyBackup', macProxyBackup);
             }
             await fs.promises.rm(path.join(app.getPath('userData'), 'sounds'), { recursive: true, force: true });
             await event.sender.session.clearStorageData({ storages: ['localstorage', 'indexdb', 'cachestorage', 'serviceworkers'] });
@@ -150,7 +152,8 @@ async function init() {
 
     ipcMain.on('theme-changed', (event, themeData) => {
         if (!windowManager.isOriginSafe(event)) return;
-        windowManager.setTheme(themeData);
+        if (!themeData || typeof themeData !== 'object' || typeof themeData.mode !== 'string' || !themeData.mode || themeData.mode.length > 32) return;
+        windowManager.setTheme({ mode: themeData.mode, isDark: Boolean(themeData.isDark) });
     });
 
     ipcMain.on('preview-reminder', (event, preview) => {
@@ -174,20 +177,28 @@ async function init() {
     });
 
     ipcMain.on('show-popup', (event, payload) => {
-        if (!windowManager.isOriginSafe(event)) return;
-        if (typeof payload === 'object' && payload !== null) {
+        if (!windowManager.isOriginSafe(event) || event.sender !== windowManager.mainWindow?.webContents) return;
+        if (typeof payload === 'string') {
+            windowManager.createPopupWindow(payload.slice(0, 2000), 10000, null, true);
+        } else if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+            const message = typeof payload.message === 'string' ? payload.message.slice(0, 2000) : '';
+            const rawDelay = Number(payload.closeDelay);
+            const closeDelay = Number.isFinite(rawDelay) && rawDelay >= 1000 && rawDelay <= 3600000 ? Math.round(rawDelay) : 10000;
+            const healthType = typeof payload.healthType === 'string' && payload.healthType.length <= 32 ? payload.healthType : null;
+            const isAutoclose = Boolean(payload.isAutoclose);
+            const type = typeof payload.type === 'string' && payload.type.length <= 64 ? payload.type : null;
+            const popupIndex = Number.isInteger(payload.popupIndex) && payload.popupIndex >= 0 && payload.popupIndex < 5 ? payload.popupIndex : 0;
+            const totalPopups = Number.isInteger(payload.totalPopups) && payload.totalPopups >= 1 && payload.totalPopups <= 5 ? payload.totalPopups : 1;
             windowManager.createPopupWindow(
-                payload.message,
-                payload.closeDelay || 10000,
-                payload.healthType || null,
-                payload.isAutoclose || false,
+                message,
+                closeDelay,
+                healthType,
+                isAutoclose,
                 null,
-                payload.type || null,
-                payload.popupIndex ?? 0,
-                payload.totalPopups ?? 1
+                type,
+                popupIndex,
+                totalPopups
             );
-        } else {
-            windowManager.createPopupWindow(payload, 10000, null, true);
         }
     });
 
