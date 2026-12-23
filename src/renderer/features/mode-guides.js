@@ -25,12 +25,12 @@ function summary(mode, compute) {
 export async function initModeGuides() {
     summary('pomo', () => {
         const rows = [...el('pomo-sequence-list').querySelectorAll('.sequence-item')];
-        if (!rows.length) return 'Add a focus block or a break.';
+        if (!rows.length) return 'Add a work or break phase.';
         const infinite = el('pomo-infinite').checked;
         const cycles = infinite ? 1 : Math.max(1,num('pomo-repeats'));
         const seconds = rows.reduce((sum,row)=>sum+Number(row.querySelector('input').value)*(row.querySelector('select').value==='secs'?1:60),0);
         const work = rows.filter(row=>row.dataset.kind==='work').length;
-        return units(work*cycles,'focus block')+' · '+units((rows.length-work)*cycles,'break')+' · '+time(seconds*cycles)+(infinite?' per cycle · Until stopped':' total');
+        return units(work*cycles,'work block')+' · '+units((rows.length-work)*cycles,'break')+' · '+time(seconds*cycles)+(infinite?' per cycle · Until stopped':' total');
     });
     summary('sprint', () => {
         const error = sprintDurationError();

@@ -274,7 +274,7 @@ function renderSequence() {
         const div = document.createElement('div');
         div.className = 'sequence-item';
         div.innerHTML = `
-            <span>${item.type === 'work' ? 'Work' : 'Break'} Phase</span>
+            <span>${item.type === 'work' ? 'Work' : 'Break'}</span>
             <div style="display: flex; align-items: center;">
                 <input type="number" min="1" value="${item.duration}" data-index="${index}" style="width: 90px;">
                 <select data-index="${index}" style="margin-left: 5px; width: 70px; padding: 5px;">
@@ -415,7 +415,7 @@ function formatPhaseDuration(totalSeconds) {
 function updatePomoDisplay(notifyWindow = false) {
     if (pomoTimeLeft) pomoTimeLeft.innerText = formatTime(pomoState.pomoTimer);
     const currentPhase = pomoState.isPomoRunning ? pomoState.activePomoSequence[pomoState.currentPhaseIndex] : pomoState.pomoSequence[0];
-    if (pomoStatusText) pomoStatusText.innerText = currentPhase ? (currentPhase.type === 'work' ? 'Work Session' : 'Break Time') : 'Finished';
+    if (pomoStatusText) pomoStatusText.innerText = currentPhase ? (currentPhase.type === 'work' ? 'Work' : 'Break') : 'Finished';
     
     const nextPhaseIdx = pomoState.currentPhaseIndex + 1;
     let nextText = '--';
@@ -442,7 +442,7 @@ function updatePomoDisplay(notifyWindow = false) {
     if (notifyWindow) {
         const totalSecs = currentPhase ? getPhaseSecs(currentPhase) : 1;
         const percent = currentPhase ? (pomoState.pomoTimer / totalSecs) * 100 : 0;
-        const phaseName = currentPhase ? (currentPhase.type === 'work' ? 'Work Session' : 'Break Time') : 'Finished';
+        const phaseName = currentPhase ? (currentPhase.type === 'work' ? 'Work' : 'Break') : 'Finished';
         
         ipcRenderer.send('update-timer-window', {
             type: 'pomo',
@@ -510,7 +510,7 @@ function startPomoPhase() {
     
     if (continuePomoBtn) continuePomoBtn.style.display = 'none';
     const currentPhase = pomoState.activePomoSequence[pomoState.currentPhaseIndex];
-    stage('pomo', currentPhase.type === 'work' ? 'Pomo Work' : 'Pomo Break', currentPhase.type === 'work', currentPhase.totalSeconds);
+    stage('pomo', currentPhase.type === 'work' ? 'Work' : 'Break', currentPhase.type === 'work', currentPhase.totalSeconds);
     pomoState.pomoTimer = currentPhase.totalSeconds;
     updatePomoDisplay();
 

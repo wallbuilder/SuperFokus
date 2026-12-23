@@ -115,7 +115,7 @@ ipcRenderer.on('init-timer', (type) => {
     setThemeColor(type);
     updateControlVisibility();
     if (type === 'pomo') {
-        labelDisplay.innerText = 'Work Session';
+        labelDisplay.innerText = 'Work';
         document.title = 'Pomo Style Timer';
     } else if (type === 'sprint') {
         labelDisplay.innerText = 'Sprint Task';
@@ -124,7 +124,7 @@ ipcRenderer.on('init-timer', (type) => {
         labelDisplay.innerText = 'Flow State';
         document.title = 'Flow State Timer';
     } else if (type === 'break' || type === 'workflow-break') {
-        labelDisplay.innerText = 'Break Time';
+        labelDisplay.innerText = 'Break';
         document.title = 'Break Timer';
     }
     

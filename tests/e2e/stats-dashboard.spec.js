@@ -77,7 +77,7 @@ test('Fokus Stats Dashboard rendering and metrics update after focus session com
     expect(finalRounds).toBe(initialRounds + 1);
 
     const sessionHistoryLog = window.locator('#session-history-log');
-    await expect(sessionHistoryLog).toContainText('Pomo Work');
+    await expect(sessionHistoryLog).toContainText('Work · ');
 
     // 10. Close the Fokus Stats panel
     await window.click('#modal-focus-stats .modal-close');
@@ -144,7 +144,7 @@ test('interrupted workflow and history beyond fifty records', async ({}, info) =
       }
       sharedState.isWorkflowRunning = true;
       sharedState.workflowMode = 'pomo';
-      stage('pomo','Pomo Work');
+      stage('pomo','Work');
       clock += 5000;
       endStage('pomo');
       sharedState.workflowMode = 'sprint';
