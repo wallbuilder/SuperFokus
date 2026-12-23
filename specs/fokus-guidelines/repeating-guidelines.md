@@ -17,7 +17,7 @@ Repeating Reminders mode is designed to provide periodic "nudges" or alerts to t
 
 3. **User Alerts:**
    - Upon completion of an interval, the application must trigger a visual popup.
-   - The user can configure "Popups per Cycle" (1 to 4) to spawn multiple popups upon completion. These must be staggered slightly (e.g., 300ms delays) to prevent UI overlap.
+   - The user can configure "Popups per reminder" (1 to 5) to spawn multiple popups upon completion. These must be staggered slightly (e.g., 300ms delays) to prevent UI overlap.
    - The popup should display a user-configurable message (e.g., "Time to check your posture!").
    - An optional audible chime should play alongside the popup, adhering to the user's sound pack settings.
 
@@ -34,7 +34,7 @@ Repeating Reminders mode is designed to provide periodic "nudges" or alerts to t
   - Trigger `show-popup` when the timer reaches zero.
 
 ## User Experience (UX) Standards
-- The start button should clearly toggle to a "Stop" state while a session is active.
+- The start button follows the shared mode pattern: "▶ Start Reminders" switches to "■ Stop", with a Pause/Resume button while running. Multiple popups always appear in random spots; a single popup is centred. Popup size (Small/Medium/Large) is set in Popup settings.
 - Configuration inputs (interval, rounds) must be disabled while the timer is running to prevent mid-session logic conflicts.
 - Visual progress (e.g., a countdown or progress bar) should be visible in the main dashboard. There should be no specified timer window that exists for this mode. (If there is one found, remove it!)
 

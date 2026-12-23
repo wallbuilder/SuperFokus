@@ -30,7 +30,7 @@ Pomo Style mode is a sophisticated implementation of the Pomodoro Technique, all
 - **Handshake Mechanism:** The timer window must request initial data upon opening to ensure the first phase displays correctly without race conditions.
 
 ## User Experience (UX) Standards
-- The "Start" button must toggle to "Stop" once a session begins.
+- The "▶ Start Pomo Style" button must toggle to "■ Stop" once a session begins, with a Pause/Resume button beside it.
 - Clicking "Stop" should immediately terminate the session and close the timer window.
 - The progress bar in the timer window should transition smoothly and accurately reflect the completion percentage of the *current phase*.
 - Header colors should change based on the phase: typically a focus-oriented color for Work and a calming color for Breaks.
