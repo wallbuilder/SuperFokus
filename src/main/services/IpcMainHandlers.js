@@ -121,7 +121,7 @@ async function init() {
     ipcMain.on('preview-reminder', (event, preview) => {
         if (!windowManager.isOriginSafe(event) || event.sender !== windowManager.mainWindow?.webContents) return;
         if (!Number.isInteger(preview?.count) || preview.count < 1 || preview.count > 5 ||
-            !['fixed', 'random'].includes(preview.placement) || typeof preview.message !== 'string') return;
+            !['small', 'medium', 'large'].includes(preview.size) || typeof preview.message !== 'string') return;
         windowManager.showReminderPreview(preview);
     });
     ipcMain.on('dismiss-reminder-preview', event => {
@@ -131,11 +131,11 @@ async function init() {
     });
 
     ipcMain.on('show-reminder-round', (event, payload) => {
-        const { message, duration, count } = payload || {};
+        const { message, duration, count, size = 'medium' } = payload || {};
         if (!windowManager.isOriginSafe(event) || event.sender !== windowManager.mainWindow?.webContents) return;
         if (typeof message !== 'string' || !Number.isFinite(duration) || duration <= 0 ||
-            !Number.isInteger(count) || count < 1 || count > 5) return;
-        windowManager.showReminderRound(message, duration, count);
+            !Number.isInteger(count) || count < 1 || count > 5 || !['small', 'medium', 'large'].includes(size)) return;
+        windowManager.showReminderRound(message, duration, count, size);
     });
 
     ipcMain.on('show-popup', (event, payload) => {

@@ -220,7 +220,7 @@ export async function initGettingStarted(returnToHome, switchMode) {
         const values = {
             'repeating-presets': 'custom', 'reminder-interval': '0', 'reminder-interval-seconds': '30',
             'reminder-rounds': '3', 'finite-rounds': true, 'reminder-autoclose': '10',
-            'reminder-message': 'Take a breath and check your focus.', 'preview-position': 'fixed', 'preview-sound': false
+            'reminder-message': 'Take a breath and check your focus.', 'reminder-popup-size': 'medium', 'preview-sound': false
         };
         snapshot = Object.entries(values).map(([id, sample]) => {
             const el = byId(id);

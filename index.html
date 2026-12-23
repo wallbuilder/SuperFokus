@@ -1120,9 +1120,7 @@
               <div>Focus today<strong id="stat-today"></strong></div>
               <div>Completed sessions<strong id="stat-rounds"></strong></div>
               <div>Current streak<strong id="stat-streak"></strong></div>
-              <div>Daily progress<strong id="stat-goal"></strong></div>
             </div>
-            <label>Daily goal (minutes) <input type="number" id="daily-goal" placeholder="Optional" min="1"></label>
             <select aria-label="Chart range" id="stats-period"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
             <div style="height:180px;position:relative"><canvas id="statsChart"></canvas></div>
             <h3>Activity · 12 weeks</h3>
@@ -1826,9 +1824,10 @@
             <label class="rr-delay">Close automatically after <input type="number" id="reminder-autoclose" min="1" required value="3"> seconds</label>
             <label><input type="checkbox" id="close-all-reminders" data-editable-while-running> Close all reminder popups together</label>
             <small>Close all dismisses open repeating reminders together. Other popups stay open.</small>
+            <label for="reminder-popup-size">Popup size</label>
+            <select id="reminder-popup-size"><option value="small">Small</option><option value="medium" selected>Medium</option><option value="large">Large</option></select>
+            <small>Multiple popups always appear in random spots.</small>
         <section id="reminder-preview" class="guide-card" aria-label="Reminder preview">
-          <label for="preview-position">Preview placement</label>
-          <select id="preview-position"><option value="random">Random positions</option><option value="fixed">Fixed position</option></select>
           <label><input id="preview-sound" type="checkbox"> Play preview sound</label>
           <button id="preview-round" class="action-btn">Preview one round</button>
         </section>

@@ -28,6 +28,7 @@ const infinite = byId('infinite-rounds');
 const message = byId('reminder-message');
 const delay = byId('reminder-autoclose');
 const popupChoices = [...setup.querySelectorAll('[name="rr-popups"]')];
+const popupSize = byId('reminder-popup-size');
 const shortcuts = setup.querySelectorAll('[data-seconds]');
 const startRepeatingBtn = byId('start-repeating-btn');
 const pauseRepeatingBtn = byId('pause-repeating-btn');
@@ -56,6 +57,7 @@ function settings() {
         infinite: infinite.checked,
         message: message.value,
         popupsCount: Number(popupChoices.find(input => input.checked).value),
+        popupSize: popupSize.value,
         autoclose: delay.valueAsNumber
     };
 }
@@ -88,7 +90,7 @@ export function refresh() {
         button.setAttribute('aria-pressed', Number(button.dataset.seconds) === interval);
     }
     const popups = quantity(s.popupsCount, 'popup');
-    byId('repeating-popup-summary').textContent = popups + ' · ' + (delay.validity.valid ? s.autoclose + 's' : 'Check time');
+    byId('repeating-popup-summary').textContent = popups + ' · ' + popupSize.selectedOptions[0].text + ' · ' + (delay.validity.valid ? s.autoclose + 's' : 'Check time');
     if (repeatingState.isRepeatingRunning) {
         byId('rr-schedule').textContent = 'Every ' + duration(interval) + ' · ' + popups + ' each time';
         byId('rr-description').textContent = 'Stop reminders to edit these settings.';
@@ -123,9 +125,9 @@ for (const button of setup.querySelectorAll('[data-step]')) {
 }
 
 function showPopups() {
-    const { message, autoclose, popupsCount } = settings();
+    const { message, autoclose, popupsCount, popupSize } = settings();
     setTimeout(() => ipcRenderer.send('show-reminder-round', {
-        message, duration: autoclose * 1000, count: popupsCount
+        message, duration: autoclose * 1000, count: popupsCount, size: popupSize
     }), 0);
 }
 
@@ -288,6 +290,7 @@ presets.addEventListener('change', () => {
         message.value = data.message || '';
         delay.value = data.autoclose || 3;
         (popupChoices[data.popupsCount - 1] || popupChoices[0]).checked = true;
+        popupSize.value = ['small', 'medium', 'large'].includes(data.popupSize) ? data.popupSize : 'medium';
     }
     activePreset = data ? settings() : null;
     refresh();

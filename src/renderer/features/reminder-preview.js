@@ -12,7 +12,7 @@ export function initReminderPreview() {
         if (byId('preview-sound').checked) playChime();
         ipcRenderer.send('preview-reminder', {
             count: Number(document.querySelector('[name=rr-popups]:checked').value),
-            placement: byId('preview-position').value,
+            size: byId('reminder-popup-size').value,
             message: byId('reminder-message').value || 'Time for a reminder.'
         });
     });

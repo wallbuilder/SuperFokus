@@ -88,13 +88,6 @@ export async function initStats() {
         el('stats-warning').textContent = 'Could not verify the stats archive. Previous data is intact. New activity is only available until exit.';
         console.error(error);
     }
-    const goal = el('daily-goal');
-    goal.value = await store.get('focusGoalMinutes', '');
-    goal.onchange = () => {
-        if (!goal.reportValidity()) return;
-        store.set('focusGoalMinutes', goal.value);
-        updateStatsUI();
-    };
     el('stats-period').onchange = renderChart;
     el('history-link').onclick = () => {
         el('modal-focus-stats').classList.remove('active');
@@ -162,12 +155,10 @@ export function updateStatsUI() {
     let streak = 0;
     const offset = today ? 0 : 1;
     while (days[dayKey(dateAgo(streak + offset))]) streak++;
-    const goal = Number(el('daily-goal').value) * 60;
     el('stat-today').textContent = duration(today);
     el('focus-today').textContent = duration(today) + ' focused today';
     el('stat-rounds').textContent = count;
     el('stat-streak').textContent = streak + (streak === 1 ? ' day' : ' days');
-    el('stat-goal').textContent = goal ? Math.floor(today/goal*100) + '%' : 'Set a goal';
     el('stat-total-time').textContent = duration(secondsIn(intervals));
     const breakdown = el('mode-breakdown');
     breakdown.replaceChildren();

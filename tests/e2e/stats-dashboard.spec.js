@@ -126,13 +126,11 @@ test('archive is isolated and accurate sessions survive two restarts', async ({}
   }
 });
 
-test('goal, interrupted workflow and history beyond fifty records', async ({}, info) => {
+test('interrupted workflow and history beyond fifty records', async ({}, info) => {
   const app = await electron.launch({args:['src/main/main.js','--no-single-instance','--test-profile='+info.outputPath('profile')]});
   try {
     const page = await app.firstWindow();
     await page.click('#focus-today');
-    await page.fill('#daily-goal','1');
-    await page.press('#daily-goal','Tab');
     await page.evaluate(async () => {
       const {stage,endSession,endStage} = await import('./src/renderer/utils/stats.js');
       const {sharedState} = await import('./src/renderer/utils/state.js');
@@ -156,7 +154,7 @@ test('goal, interrupted workflow and history beyond fifty records', async ({}, i
       sharedState.isWorkflowRunning = false;
       Date.now = original;
     });
-    await expect(page.locator('#stat-goal')).toHaveText('100%');
+    await expect(page.locator('#stat-goal, #daily-goal')).toHaveCount(0);
     await expect(page.locator('#stat-rounds')).toHaveText('51');
     await expect(page.locator('#session-history-log details')).toHaveCount(52);
     await expect(page.locator('#session-history-log details').first()).toContainText('Interrupted');
