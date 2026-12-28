@@ -140,26 +140,3 @@ test('accept the first-launch tour and keep an active reminder running during re
         await expect(page.locator('#repeating-timer-display')).toBeVisible();
     } finally { await app.close(); }
 });
-
-test('About offers keyboard guides and Credits opens separately', async ({}, info) => {
-    const app = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + info.outputPath('profile')] });
-    try {
-        const page = await app.firstWindow();
-        await page.emulateMedia({ reducedMotion:'reduce' });
-        await page.click('#menu-toggle');
-        await page.click('[data-modal="modal-about"]');
-        await expect(page.locator('#about-version')).toContainText(require('../../package.json').version);
-        await expect(page.locator('#modal-about a')).toHaveAttribute('href','https://github.com/wallbuilder/superfokus');
-        const guides = page.locator('#modal-about details:has(ol)');
-        await expect(guides).toHaveCount(6);
-        for (const guide of await guides.all()) {
-            await guide.locator('summary').press('Enter');
-            await expect(guide.locator('ol')).toBeVisible();
-        }
-        await page.click('#modal-about .modal-close');
-        await page.click('#menu-toggle');
-        await page.click('#credits-btn');
-        await expect(page.locator('#modal-credits')).toBeVisible();
-        await expect(page.locator('#modal-about')).toBeHidden();
-    } finally { await app.close(); }
-});

@@ -115,9 +115,9 @@ test('blocker row follows confirmed changes and reports a failed apply', async (
   await expect(tile('blocker-state')).toHaveText('Off');
 });
 
-test('dashboard quick look height and sidebar controls stay legible', async () => {
-  const panel = await page.locator('#quick-look').boundingBox();
-  expect(panel.height).toBeGreaterThanOrEqual(224);
+test('tile placement, legibility, sidebar controls, and colors follow window width and theme', async () => {
+  const initialPanel = await page.locator('#quick-look').boundingBox();
+  expect(initialPanel.height).toBeGreaterThanOrEqual(224);
 
   const titleLines = await page.locator('#site-card').evaluate(element => {
     const title = Array.from(element.childNodes).find(node =>
@@ -130,16 +130,13 @@ test('dashboard quick look height and sidebar controls stay legible', async () =
   expect(titleLines).toBe(1);
 
   const toggle = page.locator('#menu-toggle');
-  const icon = toggle.locator('.icon');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(toggle).toHaveText('×');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(toggle).toHaveText('☰');
-});
 
-test('tile placement and colors follow window width and theme', async ({}, info) => {
   await start('flow-state', '#start-flow-btn');
   await page.setViewportSize({ width: 980, height: 800 });
   const grid = await page.locator('#home-menu').boundingBox();
@@ -159,14 +156,12 @@ test('tile placement and colors follow window width and theme', async ({}, info)
     }, mode);
     colors.add(await panel.evaluate(el => getComputedStyle(el).backgroundColor));
     await expect(tile('mode')).toHaveText('Flow State');
-    await panel.screenshot({ path: info.outputPath(mode + '.png') });
   }
   expect(colors.size).toBeGreaterThanOrEqual(3);
   await page.setViewportSize({ width: 480, height: 800 });
   const narrow = await page.locator('#home-menu').boundingBox();
   expect(narrow.x).toBeGreaterThanOrEqual(0);
   expect(narrow.x + narrow.width).toBeLessThanOrEqual(480);
-  await page.screenshot({ path: info.outputPath('narrow.png'), fullPage: true });
   expect((await panel.boundingBox()).y).toBeGreaterThanOrEqual(narrow.y + narrow.height);
   await expect(tile('pause')).toHaveText('');
   await expect(tile('stop')).toHaveText('');

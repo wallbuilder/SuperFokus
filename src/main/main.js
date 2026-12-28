@@ -14,6 +14,7 @@ else if (!app.isPackaged) {
 
 // Services
 const windowManager = require('./services/WindowManager');
+const testWindowMode = require('./services/TestWindowMode');
 
 ipcMain.handle('app-version', (event) => {
     if (!windowManager.isOriginSafe(event)) return null;
@@ -71,6 +72,7 @@ app.whenReady().then(async () => {
     }
     
     ipcMain.on('show-os-notification', (event, payload) => {
+        if (testWindowMode.isEnabled()) return;
         if (!windowManager.isOriginSafe(event)) return;
         if (!payload || typeof payload !== 'object') return;
         const title = typeof payload.title === 'string' ? payload.title.slice(0, 200) : 'SuperFokus';
@@ -112,7 +114,11 @@ app.whenReady().then(async () => {
     windowManager.createApplicationMenu();
 
     if (process.platform === 'darwin') {
-        try { app.dock.setIcon(path.join(__dirname, '../../assets/fokusicon.png')); } catch (e) {}
+        if (testWindowMode.isEnabled()) {
+            try { app.dock?.hide(); } catch (e) {}
+        } else {
+            try { app.dock.setIcon(path.join(__dirname, '../../assets/fokusicon.png')); } catch (e) {}
+        }
         require('./services/MacOptimizationService').init(windowManager.mainWindow);
     }
 

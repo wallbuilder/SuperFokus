@@ -82,6 +82,25 @@ test('sound settings and >800KB custom ambient audio persist across app restart'
         await page.click('#delete-custom-ambient-btn');
         await expect(page.locator('#custom-ambient-container')).toBeHidden();
         await expect(page.locator('#ambient-noise-selector')).toHaveValue('none');
+
+        // Switching back to classic updates notification options
+        await page.selectOption('#sound-pack-selector', 'classic');
+        const notifSelector = page.locator('#notification-sound-selector');
+        await expect(notifSelector.locator('option[value="classic-notif-1"]')).toHaveText('Classic Notification 1');
+
+        // Custom chime upload and deletion
+        const chimePath = path.resolve(__dirname, '../../assets/sounds/nature-notif-1.mp3');
+        const chimeChooserPromise = page.waitForEvent('filechooser');
+        await page.click('#upload-chime-btn');
+        const chimeChooser = await chimeChooserPromise;
+        await chimeChooser.setFiles(chimePath);
+
+        const customNotifs = page.locator('#custom-notifs-container');
+        await expect(customNotifs).toContainText('Custom Notification 1');
+        await expect(notifSelector).toHaveValue('custom-notif-0');
+
+        await page.click('#custom-notifs-container button');
+        await expect(customNotifs).not.toContainText('Custom Notification 1');
     } finally {
         await app.close();
     }
@@ -185,11 +204,26 @@ test('modal focus management, Credits/Advanced cleanup, local CSP, and cyber-blu
         await expect(page.locator('#choose-extra-mode')).not.toHaveClass(/active/);
         await expect(anotherBtn).toBeFocused();
 
-        // Credits has no NoTesterYet placeholder
+        // About modal shows version, repo link, and keyboard-accessible mode guides
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.click('#menu-toggle');
+        await page.click('[data-modal="modal-about"]');
+        await expect(page.locator('#about-version')).toContainText(require('../../package.json').version);
+        await expect(page.locator('#modal-about a')).toHaveAttribute('href', 'https://github.com/wallbuilder/superfokus');
+        const guides = page.locator('#modal-about details:has(ol)');
+        await expect(guides).toHaveCount(6);
+        for (const guide of await guides.all()) {
+            await guide.locator('summary').press('Enter');
+            await expect(guide.locator('ol')).toBeVisible();
+        }
+        await page.click('#modal-about .modal-close');
+
+        // Credits opens separately and has no NoTesterYet placeholder
         await page.click('#menu-toggle');
         await page.click('#credits-btn');
         await expect(page.locator('#modal-credits')).toContainText('cat2d430');
         await expect(page.locator('#modal-credits')).not.toContainText('NoTesterYet');
+        await expect(page.locator('#modal-about')).toBeHidden();
         await page.click('#modal-credits .modal-close');
 
         // Cyber-blue uses WCAG AA #699aff -> rgb(105, 154, 255)

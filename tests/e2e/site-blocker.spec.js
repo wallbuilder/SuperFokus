@@ -28,7 +28,7 @@ test.describe('Site Blocker E2E Tests', () => {
     await expect(window.locator('#save-blocker-btn')).toBeEnabled();
   });
 
-  test('Site Blocker activates without errors on first turn-on after app start', async () => {
+  test('Site Blocker activates on first turn-on and resets after restart without alwaysRun', async ({}, info) => {
     // Open the sidebar
     await window.click('#menu-toggle');
 
@@ -52,30 +52,27 @@ test.describe('Site Blocker E2E Tests', () => {
     // Assertion that the status display contains 'Domains blocked'
     const statusDisplay = window.locator('#blocker-status-display');
     await expect(statusDisplay).toContainText('Domains blocked');
-  });
 
-  test('Site Blocker works on first turn-on after app restart even if previously active without alwaysRun', async () => {
-    // Restart app after previous test left blocker active (with alwaysRun = false)
+    // Restart app with the same profile after leaving blocker active (with alwaysRun = false)
     await electronApp.close();
-    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + test.info().outputPath('profile')] });
+    electronApp = await electron.launch({ args: ['src/main/main.js', '--no-single-instance', '--test-profile=' + info.outputPath('profile')] });
     window = await electronApp.firstWindow();
 
     await window.click('#menu-toggle');
     await window.click('[data-modal="modal-site-blocker"]');
 
-    const checkbox = window.locator('#site-blocker-enabled');
+    const checkboxAfterRestart = window.locator('#site-blocker-enabled');
     // Must reset to unchecked on startup since alwaysRun was false
-    await expect(checkbox).not.toBeChecked();
+    await expect(checkboxAfterRestart).not.toBeChecked();
 
-    // Turn on the site blocker for the first time upon starting the app
+    // Turn on the site blocker for the first time upon restarting the app
     await window.click('label.toggle-switch:has(#site-blocker-enabled) .slider');
-    await expect(checkbox).toBeChecked();
+    await expect(checkboxAfterRestart).toBeChecked();
 
-    await window.fill('#domain-list', 'example.com\nyoutube.com');
+    await window.fill('#domain-list', 'youtube.com');
     await window.click('#save-blocker-btn');
 
-    const statusDisplay = window.locator('#blocker-status-display');
-    await expect(statusDisplay).toContainText('Domains blocked');
+    await expect(window.locator('#blocker-status-display')).toContainText('Domains blocked');
   });
 });
 

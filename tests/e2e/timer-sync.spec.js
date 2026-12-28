@@ -99,5 +99,27 @@ test.describe('Timer Play/Pause Synchronization E2E Tests', () => {
         return timerWin ? timerWin.isVisible() : false;
       });
     }).toBe(false);
+
+    // Enable hide-timer setting and verify restarting Pomo does not open or reveal the mini-timer window
+    await window.click('#menu-toggle');
+    await window.click('[data-modal="modal-customization"]');
+    await window.click('.tab-btn[data-tab="tab-advanced"]');
+    const hideToggle = window.locator('#hide-timer-toggle');
+    if (!(await hideToggle.isChecked())) {
+      await window.click('label.toggle-switch:has(#hide-timer-toggle) .slider');
+    }
+    await window.click('#modal-customization .modal-close');
+    await window.click('#menu-toggle');
+
+    let windowOpened = false;
+    electronApp.once('window', () => { windowOpened = true; });
+    await window.click('#start-pomo-btn');
+    await window.waitForTimeout(800);
+    expect(windowOpened).toBe(false);
+    const timerStillHidden = await electronApp.evaluate(({ BrowserWindow }) => {
+      const timerWin = BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Pomo Style Timer');
+      return timerWin ? !timerWin.isVisible() : true;
+    });
+    expect(timerStillHidden).toBe(true);
   });
 });

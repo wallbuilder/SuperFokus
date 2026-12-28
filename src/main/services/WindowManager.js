@@ -1,6 +1,7 @@
 const { BrowserWindow, screen, Menu, app, shell, Tray } = require('electron');
 const path = require('path');
 const { fileURLToPath } = require('url');
+const testWindowMode = require('./TestWindowMode');
 
 const APP_ROOT = path.resolve(__dirname, '../../..');
 
@@ -93,7 +94,9 @@ class WindowManager {
             },
         };
 
-        const win = new BrowserWindow({ ...defaultOptions, ...options });
+        const winOptions = testWindowMode.sanitizeWindowOptions({ ...defaultOptions, ...options });
+        const win = new BrowserWindow(winOptions);
+        testWindowMode.configureWindow(win, { initiallyVisible: options.show !== false });
         this.setupNavigationHandlers(win);
         return win;
     }
@@ -134,7 +137,7 @@ class WindowManager {
     }
 
     createTray() {
-        if (this.tray) return;
+        if (this.tray || testWindowMode.isEnabled()) return;
 
         const iconPath = path.join(__dirname, '../../../assets/fokusicon.png');
         try {
