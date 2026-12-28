@@ -155,6 +155,8 @@ export function updateCustomNotifsUI() {
             store.set('customNotifsData', customNotifs);
             updateCustomNotifsUI();
             updateSoundSelectors();
+            const notifSelector = document.getElementById('notification-sound-selector');
+            if (notifSelector) store.set('selectedNotificationSound', notifSelector.value);
         };
 
         div.appendChild(label);

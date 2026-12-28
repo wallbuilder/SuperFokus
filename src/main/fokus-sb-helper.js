@@ -1,11 +1,13 @@
 const fs = require('fs').promises;
 const fsSync = require('fs');
 const path = require('path');
-const os = require('os');
 const { execFile, exec } = require('child_process');
 
 const DOMAIN_REGEX = /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9]$/;
 const IP_REGEX = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$|^((([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}:){6}:[0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}:){5}:([0-9A-Fa-f]{1,4}:)?)[0-9A-Fa-f]{1,4}|(([0-9A-Fa-f]{1,4}:){4}:([0-9A-Fa-f]{1,4}:){0,2})[0-9A-Fa-f]{1,4}|(([0-9A-Fa-f]{1,4}:){3}:([0-9A-Fa-f]{1,4}:){0,3})[0-9A-Fa-f]{1,4}|(([0-9A-Fa-f]{1,4}:){2}:([0-9A-Fa-f]{1,4}:){0,4})[0-9A-Fa-f]{1,4}|(([0-9A-Fa-f]{1,4}:){1}:([0-9A-Fa-f]{1,4}:){0,5})[0-9A-Fa-f]{1,4}|(::([0-9A-Fa-f]{1,4}:){0,6}[0-9A-Fa-f]{1,4})|(::[0-9A-Fa-f]{1,4})|([0-9A-Fa-f]{1,4}::)|(::))(\/([0-9]|[1-9][0-9]|1[0-1][0-9]|12[0-8]))?$/;
+
+const MAX_DOMAINS_FILE_BYTES = 256 * 1024; // 256 KB cap
+const SAFE_SERVICE_RE = /^[a-zA-Z0-9 _.-]+$/;
 
 // Determine hosts file path based on platform
 function getHostsFilePath() {
@@ -35,7 +37,7 @@ function flushDnsCache() {
     return new Promise((resolve) => {
         const platform = process.platform;
         if (platform === 'darwin') {
-            execFile('dscacheutil', ['-flushcache'], (err) => {
+            execFile('dscacheutil', ['-flushcache'], () => {
                 execFile('killall', ['-HUP', 'mDNSResponder'], () => resolve());
             });
         } else if (platform === 'win32') {
@@ -46,25 +48,48 @@ function flushDnsCache() {
     });
 }
 
-async function backupHostsFile() {
+async function backupHostsFile(hostsPath = HOSTS_FILE) {
     try {
-        await fs.copyFile(HOSTS_FILE, HOSTS_FILE + '.fokus.bak', fsSync.constants.COPYFILE_EXCL);
+        await fs.copyFile(hostsPath, hostsPath + '.fokus.bak', fsSync.constants.COPYFILE_EXCL);
     } catch (error) {
         if (error.code !== 'EEXIST') throw error;
     }
 }
 
-async function setMacProxyAsync(enable, service = 'Wi-Fi') {
+function runNetworkSetupAsync(args) {
     return new Promise((resolve, reject) => {
-        const cmd = enable 
-            ? `networksetup -setwebproxy "${service}" 127.0.0.1 8080 && networksetup -setwebproxystate "${service}" on && networksetup -setsecurewebproxy "${service}" 127.0.0.1 8080 && networksetup -setsecurewebproxystate "${service}" on`
-            : `networksetup -setwebproxystate "${service}" off && networksetup -setsecurewebproxystate "${service}" off`;
-        
-        exec(cmd, (error) => {
+        execFile('networksetup', args, (error) => {
             if (error) reject(error);
             else resolve();
         });
     });
+}
+
+async function setMacProxyAsync(enable, service = 'Wi-Fi', restoreEntry = null) {
+    if (!SAFE_SERVICE_RE.test(service)) throw new Error('Invalid network service name');
+    if (enable) {
+        await runNetworkSetupAsync(['-setwebproxy', service, '127.0.0.1', '8080']);
+        await runNetworkSetupAsync(['-setwebproxystate', service, 'on']);
+        await runNetworkSetupAsync(['-setsecurewebproxy', service, '127.0.0.1', '8080']);
+        await runNetworkSetupAsync(['-setsecurewebproxystate', service, 'on']);
+    } else {
+        await runNetworkSetupAsync(['-setwebproxystate', service, 'off']);
+        await runNetworkSetupAsync(['-setsecurewebproxystate', service, 'off']);
+        if (restoreEntry && typeof restoreEntry === 'object') {
+            const webServer = typeof restoreEntry.web?.server === 'string' ? restoreEntry.web.server.trim() : '';
+            const webPort = String(Number(restoreEntry.web?.port) || 0);
+            if (webServer && /^[a-zA-Z0-9._:-]+$/.test(webServer) && Number(webPort) > 0 && Number(webPort) <= 65535) {
+                await runNetworkSetupAsync(['-setwebproxy', service, webServer, webPort]);
+                await runNetworkSetupAsync(['-setwebproxystate', service, 'off']);
+            }
+            const secServer = typeof restoreEntry.secure?.server === 'string' ? restoreEntry.secure.server.trim() : '';
+            const secPort = String(Number(restoreEntry.secure?.port) || 0);
+            if (secServer && /^[a-zA-Z0-9._:-]+$/.test(secServer) && Number(secPort) > 0 && Number(secPort) <= 65535) {
+                await runNetworkSetupAsync(['-setsecurewebproxy', service, secServer, secPort]);
+                await runNetworkSetupAsync(['-setsecurewebproxystate', service, 'off']);
+            }
+        }
+    }
 }
 
 // Preserve unrelated lines, including comments, blank lines and line endings.
@@ -85,6 +110,49 @@ function updateHosts(original, domains) {
     if (content && !content.endsWith('\n')) content += nl;
     const entries = domains.flatMap(d => ['127.0.0.1 ' + d, '0.0.0.0 ' + d, '::1 ' + d]);
     return content + [START_MARKER, ...entries, END_MARKER, ''].join(nl);
+}
+
+async function writeHostsAtomic(hostsPath, content) {
+    const dir = path.dirname(hostsPath);
+    const tempPath = path.join(dir, `.hosts.superfokus.${process.pid}.${Date.now()}.tmp`);
+    await fs.writeFile(tempPath, content, { encoding: 'latin1', mode: 0o644 });
+    try {
+        await fs.rename(tempPath, hostsPath);
+    } catch (err) {
+        await fs.unlink(tempPath).catch(() => {});
+        if (err && (err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES' || err.code === 'EXDEV')) {
+            await fs.writeFile(hostsPath, content, 'latin1');
+        } else {
+            throw err;
+        }
+    }
+}
+
+async function readDomainsFile(rawPath) {
+    const filePath = path.resolve(String(rawPath || ''));
+    let stat;
+    try {
+        stat = await fs.lstat(filePath);
+    } catch {
+        throw new Error('Domain list file not found');
+    }
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+        throw new Error('Invalid domain list file');
+    }
+    if (stat.size > MAX_DOMAINS_FILE_BYTES) {
+        throw new Error('Domain list file exceeds maximum size');
+    }
+    const raw = await fs.readFile(filePath, 'utf-8');
+    let parsed;
+    try {
+        parsed = JSON.parse(raw);
+    } catch {
+        throw new Error('Invalid domain list JSON');
+    }
+    if (!Array.isArray(parsed)) {
+        throw new Error('Invalid domain list format');
+    }
+    return parsed;
 }
 
 async function applyBlocksAsync(domains, retries = 3) {
@@ -110,9 +178,9 @@ async function applyBlocksAsync(domains, retries = 3) {
             const original = await fs.readFile(HOSTS_FILE, 'latin1');
             const content = updateHosts(original, validatedDomains);
             if (content !== original) {
-                await backupHostsFile();
+                await backupHostsFile(HOSTS_FILE);
                 if (await fs.readFile(HOSTS_FILE, 'latin1') !== original) throw Error('Hosts file changed');
-                await fs.writeFile(HOSTS_FILE, content, 'latin1');
+                await writeHostsAtomic(HOSTS_FILE, content);
             }
             await flushDnsCache();
             return { success: true, count: validatedDomains.length };
@@ -124,7 +192,7 @@ async function applyBlocksAsync(domains, retries = 3) {
     }
 }
 
-module.exports = { updateHosts };
+module.exports = { updateHosts, readDomainsFile, writeHostsAtomic, MAX_DOMAINS_FILE_BYTES };
 if (require.main === module) (async () => {
     // Immediately write to stdout so @vscode/sudo-prompt on Windows detects an active stdout file on cold start
     process.stdout.write('SuperFokus Helper Ready\n');
@@ -140,18 +208,23 @@ if (require.main === module) (async () => {
     }
     try {
         if (action === 'clear') { await applyBlocksAsync([]); }
-        else if (action === 'apply') { await applyBlocksAsync(commandArgs[0]?.split(',').filter(Boolean) || []); }
+        else if (action === 'apply') {
+            const list = Array.isArray(commandArgs[0])
+                ? commandArgs[0]
+                : (typeof commandArgs[0] === 'string' ? commandArgs[0].split(',').filter(Boolean) : []);
+            await applyBlocksAsync(list);
+        }
         else if (action === 'apply-file') {
-            const filePath = path.resolve(String(commandArgs[0] || ''));
-            const domains = JSON.parse(await fs.readFile(filePath, 'utf-8'));
+            const domains = await readDomainsFile(commandArgs[0]);
             await applyBlocksAsync(domains);
         }
         else if (action === 'set-mac-proxy') {
-            const { enable, services } = commandArgs[0] || {};
+            const { enable, services, restore } = commandArgs[0] || {};
             if (Array.isArray(services)) {
                 for (const service of services) {
-                    if (typeof service === 'string' && /^[a-zA-Z0-9 _-]+$/.test(service)) {
-                        await setMacProxyAsync(Boolean(enable), service);
+                    if (typeof service === 'string' && SAFE_SERVICE_RE.test(service)) {
+                        const restoreEntry = restore && typeof restore === 'object' ? restore[service] : null;
+                        await setMacProxyAsync(Boolean(enable), service, restoreEntry);
                     }
                 }
             }

@@ -1,5 +1,6 @@
 import { initGettingStarted } from './features/getting-started.js';
 import { initDashboard } from './features/dashboard.js';
+import { openModal, closeModal } from './ui/modals.js';
 import { store, migrateStore } from './utils/storage.js';
 import {
     DEFAULT_STARTUP_SPLASH_SECONDS,
@@ -37,20 +38,6 @@ export function returnToHome(isManualUserAction = false) {
     }
 }
 
-// Initial Setup
-const modalCloses = document.querySelectorAll('.modal-close');
-modalCloses.forEach(close => {
-    close.addEventListener('click', () => {
-        close.closest('.modal-overlay').classList.remove('active');
-    });
-});
-
-window.addEventListener('click', (e) => {
-    if (e.target.classList.contains('modal-overlay')) {
-        e.target.classList.remove('active');
-    }
-});
-
 export function switchMode(mode) {
   if (homeMenu) homeMenu.style.display = 'none';
   Object.values(configSections).forEach(section => {
@@ -67,12 +54,11 @@ export function switchMode(mode) {
 
   const dashboardSubtitle = document.getElementById('dashboard-subtitle');
   if (dashboardSubtitle) {
-      dashboardSubtitle.innerHTML = '<span id="select-another-mode-btn" style="text-decoration: underline; cursor: pointer; color: var(--accent-color);">Select another Fokus Mode</span>';
+      dashboardSubtitle.innerHTML = '<button type="button" id="select-another-mode-btn" style="background: transparent; border: none; padding: 0; margin: 0; font: inherit; text-decoration: underline; cursor: pointer; color: var(--accent-color); box-shadow: none;">Select another Fokus Mode</button>';
       const selectAnotherBtn = document.getElementById('select-another-mode-btn');
       if (selectAnotherBtn) {
           selectAnotherBtn.addEventListener('click', () => {
-              const modal = document.getElementById('choose-extra-mode');
-              if (modal) modal.classList.add('active');
+              openModal('choose-extra-mode', selectAnotherBtn);
           });
       }
   }
@@ -88,8 +74,7 @@ document.querySelectorAll('.home-btn[data-mode]').forEach(btn => {
 document.querySelectorAll('.extra-mode-btn').forEach(btn => {
     btn.addEventListener('click', () => {
         const mode = btn.getAttribute('data-switch-mode');
-        const modal = document.getElementById('choose-extra-mode');
-        if (modal) modal.classList.remove('active');
+        closeModal('choose-extra-mode', { restoreFocus: false });
         const targetHomeBtn = document.querySelector(`.home-btn[data-mode="${mode}"]`);
         if (targetHomeBtn) targetHomeBtn.click();
     });
@@ -97,6 +82,12 @@ document.querySelectorAll('.extra-mode-btn').forEach(btn => {
 
 if (headerTitle) {
     headerTitle.addEventListener('click', () => returnToHome(true));
+    headerTitle.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            returnToHome(true);
+        }
+    });
 }
 
 // Startup Logic

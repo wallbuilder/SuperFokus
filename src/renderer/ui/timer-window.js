@@ -81,9 +81,11 @@ function updateControlButtons() {
     if (isPaused) {
         playPauseBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
         playPauseBtn.title = 'Resume';
+        playPauseBtn.setAttribute('aria-label', 'Resume');
     } else {
         playPauseBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
         playPauseBtn.title = 'Pause';
+        playPauseBtn.setAttribute('aria-label', 'Pause');
     }
 }
 
@@ -165,7 +167,8 @@ ipcRenderer.on('timer-event', (payload) => {
     }
 });
 
-ipcRenderer.on('set-theme', ({mode}) => {
+ipcRenderer.on('set-theme', ({ mode } = {}) => {
+    if (typeof mode !== 'string') return;
     document.body.dataset.theme = mode;
     for (const theme of ['dark','cyber-green','cyber-blue','cyber-lightblue','cyber-white','ice','minimalist']) {
         document.body.classList.toggle(theme+'-mode', theme === mode);

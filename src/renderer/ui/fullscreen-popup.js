@@ -14,7 +14,8 @@ function formatTime(seconds) {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 }
 
-ipcRenderer.on('set-theme', ({mode}) => {
+ipcRenderer.on('set-theme', ({ mode } = {}) => {
+    if (typeof mode !== 'string') return;
     document.body.dataset.theme = mode;
     for (const theme of ['dark','cyber-green','cyber-blue','cyber-lightblue','cyber-white','ice','minimalist']) {
         document.body.classList.toggle(theme+'-mode', theme === mode);

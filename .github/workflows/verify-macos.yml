@@ -2,7 +2,9 @@ name: Verify macOS without Rust
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/verify-macos-rust-free-*']
+    branches: ['master', 'codex/verify-macos-rust-free-*']
+  pull_request:
+    branches: ['master']
 
 permissions:
   contents: read

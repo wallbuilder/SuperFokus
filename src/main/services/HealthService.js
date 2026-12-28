@@ -17,6 +17,14 @@ function cleanup() {
 // Reminders due within this window of each other are shown together, so one
 // popup never overwrites another (e.g. Eye Saver + Posture Check every 3 hours).
 const MERGE_WINDOW_MS = 5000;
+const MIN_DURATION_MS = 1000;
+const MAX_DURATION_MS = 24 * 60 * 60 * 1000;
+
+function sanitizeDurationMs(value, fallback) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < MIN_DURATION_MS) return fallback;
+    return Math.min(Math.round(n), MAX_DURATION_MS);
+}
 
 function dueReminders(reminders, now) {
     if (!reminders.some(reminder => now >= reminder.deadline)) return [];
@@ -54,9 +62,9 @@ function init() {
             reminders.push({ type, message, interval, duration, deadline: startedAt + interval });
         }
         if (config.eyeSaver) add('eye', 'Eye Saver: Look at something 20 feet away for 20 seconds.',
-            Number(config.eyeSaverInterval) || 1200000, Number(config.eyeBreakDuration) || 20000);
+            sanitizeDurationMs(config.eyeSaverInterval, 1200000), sanitizeDurationMs(config.eyeBreakDuration, 20000));
         if (config.postureCheck) add('posture', 'Posture Check: Time to sit up straight and stretch for a minute.',
-            Number(config.postureInterval) || 2700000, Number(config.postureBreakDuration) || 50000);
+            sanitizeDurationMs(config.postureInterval, 2700000), sanitizeDurationMs(config.postureBreakDuration, 50000));
         if (reminders.length) {
             session = { startedAt, paused: false, config, reminders, delivered: 0 };
             interval = setInterval(checkReminders, 1000);
@@ -85,4 +93,4 @@ function init() {
     });
 }
 
-module.exports = { init, cleanup, getSession: () => session, dueReminders, combine };
+module.exports = { init, cleanup, getSession: () => session, dueReminders, combine, sanitizeDurationMs };

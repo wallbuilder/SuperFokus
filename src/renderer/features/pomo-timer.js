@@ -128,12 +128,23 @@ export function checkPomoPresetDeviation() {
     showUpdate(isDifferent);
 }
 
+function sanitizePomoSequence(seq) {
+    if (!Array.isArray(seq)) return [];
+    return seq
+        .filter(p => p && ['work', 'break'].includes(p.type))
+        .map(p => ({
+            type: p.type,
+            duration: Math.max(1, Number(p.duration) || 1),
+            ...(p.unit === 'secs' ? { unit: 'secs' } : p.unit === 'mins' ? { unit: 'mins' } : {})
+        }));
+}
+
 export async function initPomo() {
     customPresets = await store.get('customPomoPresets', {});
     // Keep the phase builder after a reload.
     const savedSequence = await store.get('pomoSequence', null);
-    if (Array.isArray(savedSequence) && savedSequence.every(p => ['work', 'break'].includes(p?.type) && Number(p.duration) > 0)) {
-        pomoState.pomoSequence = savedSequence;
+    if (Array.isArray(savedSequence) && savedSequence.length > 0 && savedSequence.every(p => ['work', 'break'].includes(p?.type) && Number(p.duration) > 0)) {
+        pomoState.pomoSequence = sanitizePomoSequence(savedSequence);
     }
     updatePresetOptions();
     renderSequence();
@@ -198,10 +209,10 @@ if (pomoPresetsSelect) {
             if (customPresets[key]) {
                 const data = customPresets[key];
                 if (Array.isArray(data)) {
-                    pomoState.pomoSequence = JSON.parse(JSON.stringify(data));
+                    pomoState.pomoSequence = sanitizePomoSequence(data);
                     applyPomoOptions({ repeats: 1 });
                 } else if (data.sequence) {
-                    pomoState.pomoSequence = JSON.parse(JSON.stringify(data.sequence));
+                    pomoState.pomoSequence = sanitizePomoSequence(data.sequence);
                     applyPomoOptions(data);
                 }
             }
@@ -270,13 +281,14 @@ function renderSequence() {
     if (!sequenceListEl) return;
     sequenceListEl.innerHTML = '';
     pomoState.pomoSequence.forEach((item, index) => {
-        const unit = item.unit || 'mins';
+        const unit = item.unit === 'secs' ? 'secs' : 'mins';
+        const safeDuration = Math.max(1, Number(item.duration) || 1);
         const div = document.createElement('div');
         div.className = 'sequence-item';
         div.innerHTML = `
             <span>${item.type === 'work' ? 'Work' : 'Break'}</span>
             <div style="display: flex; align-items: center;">
-                <input type="number" min="1" value="${item.duration}" data-index="${index}" style="width: 90px;">
+                <input type="number" min="1" value="${safeDuration}" data-index="${index}" style="width: 90px;">
                 <select data-index="${index}" style="margin-left: 5px; width: 70px; padding: 5px;">
                     <option value="mins" ${unit === 'mins' ? 'selected' : ''}>mins</option>
                     <option value="secs" ${unit === 'secs' ? 'selected' : ''}>secs</option>
@@ -567,6 +579,22 @@ function handlePhaseEnd() {
     }
 }
 
+// User's own Pomo form state, saved while a workflow drives Pomo and restored afterwards.
+let workflowPomoRestore = null;
+
+function restorePomoAfterWorkflow() {
+    if (!workflowPomoRestore) return;
+    const snapshot = workflowPomoRestore;
+    workflowPomoRestore = null;
+    pomoState.pomoSequence = sanitizePomoSequence(snapshot.sequence);
+    if (pomoPresetsSelect) pomoPresetsSelect.value = snapshot.preset;
+    if (deletePomoPresetBtn) {
+        deletePomoPresetBtn.style.display = snapshot.preset.startsWith('custom-preset-') ? 'block' : 'none';
+    }
+    applyPomoOptions(snapshot.options);
+    renderSequence();
+}
+
 export function stopPomoStyle() {
     if (!pomoState.isPomoRunning) return;
     endSession('pomo');
@@ -576,6 +604,7 @@ export function stopPomoStyle() {
     setModeRunning('config-pomo-style', startPomoBtn, false, pausePomoBtn, pomoTimerDisplay);
     if (pomoTimerDisplay) pomoTimerDisplay.classList.add('hidden');
     if (continuePomoBtn) continuePomoBtn.style.display = 'none';
+    restorePomoAfterWorkflow();
     ipcRenderer.send('close-timer-window', 'pomo');
     ipcRenderer.send('close-popup', 'pomo');
     ipcRenderer.send('close-fullscreen', 'pomo');
@@ -644,10 +673,22 @@ ipcRenderer.on('start-next-phase', () => {
 });
 
 export function setPresetAndStart(presetKey) {
+    if (!pomoState.isPomoRunning && !workflowPomoRestore) {
+        workflowPomoRestore = {
+            preset: pomoPresetsSelect ? pomoPresetsSelect.value : 'custom',
+            sequence: JSON.parse(JSON.stringify(pomoState.pomoSequence)),
+            options: currentPomoOptions()
+        };
+    }
     const select = document.getElementById('pomo-presets');
     if (select) {
         select.value = presetKey;
         select.dispatchEvent(new Event('change'));
+    }
+    // Workflows manage block cycling themselves; never allow an infinite Pomo preset to stall the workflow.
+    if (pomoInfiniteCheckbox && pomoInfiniteCheckbox.checked) {
+        pomoInfiniteCheckbox.checked = false;
+        pomoInfiniteCheckbox.dispatchEvent(new Event('change'));
     }
     startPomoStyle();
 }

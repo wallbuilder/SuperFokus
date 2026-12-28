@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:;">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'self' data:;">
+    <meta charset="UTF-8">
+    <title>Timer</title>
+    <link rel="stylesheet" href="../../../assets/fonts/roboto.css">
     <style>
         body {
             margin: 0;
@@ -115,6 +115,16 @@
             color: #000000 !important;
             box-shadow: 0 0 10px #00ff66;
         }
+        .control-btn:focus-visible {
+            outline: 3px solid currentColor;
+            outline-offset: 3px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            body, #label, #timer, .progress-container, #progress-bar, .control-btn {
+                transition: none !important;
+                transform: none !important;
+            }
+        }
     </style>
 <link rel="stylesheet" href="theme/window.css">
 </head>
@@ -126,7 +136,7 @@
     </div>
     <div id="extra-info"></div>
     <div class="controls">
-        <button id="play-pause-btn" class="control-btn" title="Pause">
+        <button id="play-pause-btn" class="control-btn" title="Pause" aria-label="Pause">
             <svg viewBox="0 0 24 24" fill="currentColor">
                 <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
             </svg>
