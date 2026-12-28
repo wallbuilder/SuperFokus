@@ -31,7 +31,7 @@ body[class*="cyber-"] #modal-customization :is(.modal-content,.settings-section)
 #modal-customization .tab-btn:hover { background:color-mix(in srgb,var(--accent-color) 14%,var(--container-bg)); color:var(--text-color) }
 #modal-customization .tab-btn.active { background:var(--timer-bg); color:var(--text-color); box-shadow:inset 0 -3px var(--accent-color); font-weight:700 }
 #modal-customization :focus-visible { outline:2px solid var(--accent-color); outline-offset:2px }
-.theme-actions { display:grid; grid-template-columns:35fr 65fr; gap:10px; margin-top:12px }
+.theme-actions { display:grid; grid-template-columns:65fr 35fr; gap:10px; margin-top:12px }
 .theme-actions button { width:100%; margin:0; padding-inline:4px }
 #save-theme-settings-btn { background:var(--input-bg); color:var(--text-color); border:1px solid currentColor }
 #modal-customization .theme-options div { min-width:0; flex-wrap:wrap }
