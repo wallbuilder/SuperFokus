@@ -79,7 +79,7 @@ app.whenReady().then(async () => {
             const options = { title, body };
             // Only apply icon and urgency to Windows; macOS can silently fail if the icon path is missing in Dev Mode.
             if (process.platform === 'win32') {
-                options.icon = path.join(__dirname, '../../assets/fokusicon.png');
+                options.icon = path.join(__dirname, '../../assets/fokusicon-win.png');
                 options.urgency = 'critical';
             }
             

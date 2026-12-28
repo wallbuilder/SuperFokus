@@ -60,7 +60,6 @@
             text-align: center;
             padding: 20px;
             overflow: hidden;
-            transition: all 0.4s ease;
         }
 
         body.blocking {
@@ -76,7 +75,6 @@
             max-width: 400px;
             width: 90%;
             border: 1px solid var(--border-color);
-            transition: all 0.4s ease;
         }
 
         body.blocking .popup-container {
@@ -184,11 +182,11 @@
     <script src="./popup-error.js"></script>
     <div class="popup-container">
         <h2 id="message-title">Fokus Reminder</h2>
-        <p id="message-content">Preparing your reminder...</p>
+        <p id="message-content"></p>
         <button id="close-btn" class="close-btn">
             <span id="close-btn-text">Close</span>
         </button>
     </div>
-    <script type="module" src="./popup.js"></script>
+    <script src="./popup.js"></script>
 </body>
 </html>

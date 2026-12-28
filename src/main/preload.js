@@ -12,6 +12,9 @@ const ALLOWED_SEND_CHANNELS = [
     'preview-reminder',
     'dismiss-reminder-preview',
     'close-popup',
+    'popup-ready',
+    'popup-rendered',
+    'warm-popup-pool',
     'open-timer-window',
     'update-timer-window',
     'close-timer-window',
@@ -39,6 +42,7 @@ const ALLOWED_SEND_CHANNELS = [
 const ALLOWED_ON_CHANNELS = [
     'display-message',
     'reminder-count',
+    'reset-popup',
     'reminder-preview-dismissed',
     'set-theme',
     'init-timer',
