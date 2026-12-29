@@ -51,9 +51,10 @@ app.commandLine.appendSwitch('disable-http-cache');
 app.name = 'SuperFokus';
 
 app.whenReady().then(async () => {
-    // Set AppUserModelId for native notifications (Windows only)
+    // Set AppUserModelId for native notifications and taskbar grouping (Windows only).
+    // Use a distinct ID for unpackaged dev builds so Windows does not group them with the installed release .exe.
     if (process.platform === 'win32') {
-        app.setAppUserModelId('com.superfokus.app');
+        app.setAppUserModelId(app.isPackaged ? 'com.superfokus.app' : 'com.superfokus.app.dev');
     }
 
     // Enforce strict permission handling (only allow notifications from safe local origins)
