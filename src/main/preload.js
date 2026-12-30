@@ -59,7 +59,8 @@ const ALLOWED_ON_CHANNELS = [
     'timer-event',
     'start-flow-state-from-dock',
     'pause-timer-from-dock',
-    'request-initial-timer-update'
+    'request-initial-timer-update',
+    'play-paused-reminder-sound'
 ];
 
 const DOMAIN_REGEX = /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9]$/;

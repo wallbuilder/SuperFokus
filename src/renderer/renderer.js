@@ -181,6 +181,12 @@ if (headerTitle) {
                 audio.updateCustomNotifsUI, audio.updateCustomAmbientUI, audio.updateCustomPackUI, 
                 audio.updateSoundSelectors, audio.loadFileAsDataURL, audio.saveCustomSoundPack, audio.deleteCustomSoundPack
             );
+            const { ipcRenderer } = await import('./utils/ipc.js');
+            if (ipcRenderer) {
+                ipcRenderer.on('play-paused-reminder-sound', () => {
+                    audio.playChime('complete');
+                });
+            }
             await stats.updateStatsUI();
             stats.renderChart();
         };

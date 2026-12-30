@@ -183,27 +183,8 @@ class WindowManager {
         const iconPath = this.getAppIconPath();
         try {
             this.tray = new Tray(iconPath);
-            const contextMenu = Menu.buildFromTemplate([
-                { 
-                    label: 'Show SuperFokus', 
-                    click: () => {
-                        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-                            this.mainWindow.show();
-                            this.mainWindow.focus();
-                        }
-                    } 
-                },
-                { type: 'separator' },
-                { 
-                    label: 'Quit', 
-                    click: () => {
-                        this.isQuitting = true;
-                        app.quit();
-                    } 
-                }
-            ]);
-            this.tray.setToolTip('SuperFokus');
-            this.tray.setContextMenu(contextMenu);
+            this._lastTrayMenuSignature = null;
+            this.updateTrayState(null, true);
             this.tray.on('click', () => {
                 if (this.mainWindow && !this.mainWindow.isDestroyed()) {
                     if (this.mainWindow.isVisible()) {
@@ -216,6 +197,91 @@ class WindowManager {
             });
         } catch (err) {
             console.error('[WindowManager] Tray creation failed:', err.message);
+        }
+    }
+
+    updateTrayState(summary, forceMenu = false) {
+        if (!this.tray) return;
+
+        const formatSecs = (secs) => {
+            const safe = Math.max(0, Math.floor(secs || 0));
+            const m = Math.floor(safe / 60);
+            const s = safe % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        };
+
+        let tooltip = 'SuperFokus';
+        let statusLabel = 'No active focus session';
+        let signature = 'idle';
+
+        if (summary && summary.id) {
+            const timeStr = formatSecs(summary.remainingSeconds);
+            const stateWord = summary.isRunning ? 'Running' : 'Paused';
+            tooltip = `SuperFokus — ${summary.label} (${stateWord}: ${timeStr})`;
+            statusLabel = `${summary.label}: ${timeStr} (${stateWord})`;
+            signature = `${summary.id}:${summary.isRunning ? 'run' : 'pause'}`;
+        }
+
+        try {
+            this.tray.setToolTip(tooltip);
+        } catch {}
+
+        if (!forceMenu && signature === this._lastTrayMenuSignature) return;
+        this._lastTrayMenuSignature = signature;
+
+        const template = [
+            { label: statusLabel, enabled: false },
+            { type: 'separator' }
+        ];
+
+        if (summary && summary.id) {
+            const timerService = require('./TimerService');
+            template.push(
+                {
+                    label: summary.isRunning ? 'Pause Focus' : 'Resume Focus',
+                    click: () => {
+                        if (summary.isRunning) {
+                            timerService.pauseTimerById(summary.id, 'tray');
+                        } else {
+                            timerService.resumeTimerById(summary.id);
+                        }
+                    }
+                },
+                {
+                    label: 'End Session',
+                    click: () => {
+                        timerService.stopTimerById(summary.id);
+                    }
+                },
+                { type: 'separator' }
+            );
+        }
+
+        template.push(
+            {
+                label: 'Show SuperFokus',
+                click: () => {
+                    if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+                        if (this.mainWindow.isMinimized()) this.mainWindow.restore();
+                        this.mainWindow.show();
+                        this.mainWindow.focus();
+                    }
+                }
+            },
+            { type: 'separator' },
+            {
+                label: 'Quit',
+                click: () => {
+                    this.isQuitting = true;
+                    app.quit();
+                }
+            }
+        );
+
+        try {
+            this.tray.setContextMenu(Menu.buildFromTemplate(template));
+        } catch (err) {
+            console.error('[WindowManager] Failed to update tray menu:', err.message);
         }
     }
 

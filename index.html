@@ -1410,7 +1410,7 @@
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 25px;">
+                <div class="form-group" style="margin-bottom: 20px;">
                     <label class="settings-switch"><span class="toggle-switch"><input type="checkbox" id="notif-end-toggle"><span class="slider"></span></span>Enable Round End Notifications</label>
                     
                     <div id="notif-end-settings" style="display: none; margin-top: 10px; padding-left: 15px; border-left: 2px solid var(--border-color);">
@@ -1418,6 +1418,55 @@
                         <input type="text" id="notif-end-title" placeholder="Round Ended" style="margin-bottom: 10px;">
                         <label for="notif-end-body">Notification Body:</label>
                         <input type="text" id="notif-end-body" placeholder="Great job! Take a break.">
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 25px;">
+                    <label class="settings-switch"><span class="toggle-switch"><input type="checkbox" id="notif-paused-toggle" checked><span class="slider"></span></span>Remind me when a focus mode stays paused</label>
+
+                    <div id="notif-paused-settings" style="margin-top: 10px; padding-left: 15px; border-left: 2px solid var(--border-color);">
+                        <label for="notif-paused-threshold">Remind after paused for:</label>
+                        <select id="notif-paused-threshold" style="margin-bottom: 10px;">
+                            <option value="5">5 minutes</option>
+                            <option value="10" selected>10 minutes</option>
+                            <option value="15">15 minutes</option>
+                            <option value="30">30 minutes</option>
+                        </select>
+
+                        <label for="notif-paused-sound-mode">Reminder sound:</label>
+                        <select id="notif-paused-sound-mode" style="margin-bottom: 10px;">
+                            <option value="app" selected>Built-in app sound</option>
+                            <option value="os">OS notification sound</option>
+                            <option value="mute">Mute</option>
+                        </select>
+
+                        <label for="notif-paused-repeat">Reminder frequency:</label>
+                        <select id="notif-paused-repeat">
+                            <option value="once" selected>Remind once</option>
+                            <option value="repeat">Repeat every interval (up to 3x)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <h3>Global Hotkeys</h3>
+                <div class="form-group" style="margin-bottom: 25px;">
+                    <label class="settings-switch"><span class="toggle-switch"><input type="checkbox" id="hotkeys-enabled-toggle" checked><span class="slider"></span></span>Enable global keyboard shortcuts</label>
+
+                    <div id="hotkeys-settings" style="margin-top: 10px; padding-left: 15px; border-left: 2px solid var(--border-color);">
+                        <label for="hotkey-pause-resume">Pause / Resume active focus mode:</label>
+                        <select id="hotkey-pause-resume" style="margin-bottom: 10px;">
+                            <option value="CommandOrControl+Shift+P" selected>Ctrl/Cmd + Shift + P</option>
+                            <option value="CommandOrControl+Shift+Space">Ctrl/Cmd + Shift + Space</option>
+                            <option value="Alt+Shift+P">Alt + Shift + P</option>
+                            <option value="none">Disabled</option>
+                        </select>
+
+                        <label for="hotkey-toggle-blocker">Toggle Site Blocker:</label>
+                        <select id="hotkey-toggle-blocker">
+                            <option value="CommandOrControl+Shift+B" selected>Ctrl/Cmd + Shift + B</option>
+                            <option value="Alt+Shift+B">Alt + Shift + B</option>
+                            <option value="none">Disabled</option>
+                        </select>
                     </div>
                 </div>
                 
@@ -1448,6 +1497,19 @@
                       <input type="checkbox" id="hide-timer-toggle">
                       <span class="slider"></span>
                     </label> Hide timer display in all modes (distraction-free)
+                </div>
+                <div class="form-group" style="margin-top: 1.5rem;">
+                    <label class="settings-switch"><span class="toggle-switch"><input type="checkbox" id="auto-pause-toggle"><span class="slider"></span></span>Smart Auto-Pause when system is idle</label>
+                    <div id="auto-pause-settings" style="display: none; margin-top: 10px; padding-left: 15px; border-left: 2px solid var(--border-color);">
+                        <label for="auto-pause-minutes">Auto-pause after idle for:</label>
+                        <select id="auto-pause-minutes">
+                            <option value="2">2 minutes</option>
+                            <option value="5" selected>5 minutes</option>
+                            <option value="10">10 minutes</option>
+                            <option value="15">15 minutes</option>
+                            <option value="30">30 minutes</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="form-group" style="margin-top: 1.5rem;">
                     <label>Failsafe:</label>

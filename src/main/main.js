@@ -23,6 +23,7 @@ let blockerService;
 let timerService;
 let healthService;
 let ipcMainHandlers;
+let hotkeyService;
 
 console.log('[Main Process] Starting modular SuperFokus...');
 
@@ -77,14 +78,22 @@ app.whenReady().then(async () => {
         const title = typeof payload.title === 'string' ? payload.title.slice(0, 200) : 'SuperFokus';
         const body = typeof payload.body === 'string' ? payload.body.slice(0, 1000) : '';
         if (Notification.isSupported()) {
-            const options = { title, body };
+            const options = { title, body, silent: Boolean(payload.silent) };
             // Only apply icon and urgency to Windows; macOS can silently fail if the icon path is missing in Dev Mode.
             if (process.platform === 'win32') {
                 options.icon = path.join(__dirname, '../../assets/fokusicon-win.png');
                 options.urgency = 'critical';
             }
             
-            new Notification(options).show();
+            const notif = new Notification(options);
+            notif.on('click', () => {
+                if (windowManager.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+                    if (windowManager.mainWindow.isMinimized()) windowManager.mainWindow.restore();
+                    windowManager.mainWindow.show();
+                    windowManager.mainWindow.focus();
+                }
+            });
+            notif.show();
         }
     });
 
@@ -100,13 +109,20 @@ app.whenReady().then(async () => {
     timerService = require('./services/TimerService');
     healthService = require('./services/HealthService');
     ipcMainHandlers = require('./services/IpcMainHandlers');
+    hotkeyService = require('./services/HotkeyService');
 
-    timerService.init();
+    timerService.init({ getStore: () => ipcMainHandlers.getStore() });
     healthService.init();
     await Promise.all([
         ipcMainHandlers.init(),
         blockerService.init()
     ]);
+
+    hotkeyService.init({
+        getStore: () => ipcMainHandlers.getStore(),
+        onPauseResume: () => timerService.togglePrimaryTimerPause(),
+        onToggleBlocker: () => blockerService.toggleActive()
+    });
 
     // Initialize Window & Menu after IPC handlers and stores are ready
     windowManager.createWindow();
@@ -153,6 +169,7 @@ app.on('before-quit', () => {
 
 let isClearingOnQuit = false;
 app.on('will-quit', (e) => {
+    if (hotkeyService) hotkeyService.cleanup();
     if (timerService) timerService.cleanup();
     if (healthService) healthService.cleanup();
 

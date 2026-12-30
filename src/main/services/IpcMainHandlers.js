@@ -62,6 +62,18 @@ function isPathInsideDir(targetPath, parentDir) {
     return resolvedTarget.startsWith(prefix);
 }
 
+const HOTKEY_STORE_KEYS = new Set(['hotkeys-enabled', 'hotkey-pause-resume', 'hotkey-toggle-blocker']);
+
+function handleStoreSideEffects(key, value) {
+    if (key === 'closeAllRepeatingReminders') {
+        windowManager.setCloseAllRepeatingReminders(value !== false);
+    } else if (HOTKEY_STORE_KEYS.has(key)) {
+        try {
+            require('./HotkeyService').reconfigure();
+        } catch {}
+    }
+}
+
 async function init() {
     ipcMain.on('store-set', async (event, key, value) => {
         if (!windowManager.isOriginSafe(event)) return;
@@ -69,7 +81,7 @@ async function init() {
             validateStoreValue(key, value);
             const activeStore = store || await initStore();
             if (activeStore) activeStore.set(key, value);
-            if (key === 'closeAllRepeatingReminders') windowManager.setCloseAllRepeatingReminders(value !== false);
+            handleStoreSideEffects(key, value);
         } catch (err) {
             console.error('[IpcMainHandlers] Store validation error:', err.message);
         }
@@ -84,7 +96,7 @@ async function init() {
                 try {
                     validateStoreValue(key, value);
                     activeStore.set(key, value);
-                    if (key === 'closeAllRepeatingReminders') windowManager.setCloseAllRepeatingReminders(value !== false);
+                    handleStoreSideEffects(key, value);
                 } catch (err) {
                     console.error('[IpcMainHandlers] Store validation error for key ' + key + ':', err.message);
                 }
@@ -326,5 +338,6 @@ async function init() {
 }
 
 module.exports = {
-    init
+    init,
+    getStore: () => store
 };
