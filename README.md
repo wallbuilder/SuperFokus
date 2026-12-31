@@ -53,6 +53,10 @@ reminders, SuperFokus provides a comprehensive environment for deep work and min
        - Theme Engine: Switch between Light, Dark, Ice, Minimalist, and Cyber themes with configurable view transitions.
        - Acoustic Environments: Select between "Classic", "Nature (Zen)", and "Mechanical" sound packs, or upload your own notification
          and ambient sounds.
+       - Paused-Focus Reminders: Reminds you to resume when a focus mode stays paused past a configurable threshold (enabled by default), with click-to-focus and your choice of built-in app sounds, OS notification sounds, or mute.
+       - Global Hotkeys: System-wide shortcuts (`Ctrl/Cmd + Shift + P` to Pause/Resume, `Ctrl/Cmd + Shift + B` to toggle Site Blocker), configurable in **Customization → Integration**.
+       - Smart Auto-Pause on Idle: Optional setting in **Customization → Advanced** to automatically pause running timers when your system is idle.
+   - 🖥️ System Tray Quick-Actions: Live session timer/paused status in the tray tooltip, plus **Pause / Resume Focus** and **End Session** controls directly from the tray menu.
 
   ---
 
@@ -68,8 +72,8 @@ reminders, SuperFokus provides a comprehensive environment for deep work and min
  ### Installation
 
    1. Download the latest SuperFokus release for your operating system (**.exe** for Windows, **.dmg** for macOS) from the Releases (https://github.com/wallbuilder/SuperFokus/releases) page.
-   2. Install and open SuperFokus *(v1.0.0 binaries are intentionally unsigned — no Microsoft Authenticode or Apple Developer ID certificate)*:
-      - **Windows (SmartScreen):** Run `SuperFokus Setup 1.0.0.exe`. When Windows SmartScreen shows *"Windows protected your PC"*, click **More info**, then click **Run anyway**, and approve the Administrator prompt to install into `C:\Program Files\SuperFokus`.
+   2. Install and open SuperFokus *(v1.1.0 binaries are intentionally unsigned — no Microsoft Authenticode or Apple Developer ID certificate)*:
+      - **Windows (SmartScreen):** Run `SuperFokus Setup 1.1.0.exe`. When Windows SmartScreen shows *"Windows protected your PC"*, click **More info**, then click **Run anyway**, and approve the Administrator prompt to install into `C:\Program Files\SuperFokus`.
       - **macOS (Gatekeeper):** Open the `.dmg`, drag **SuperFokus.app** to `/Applications`, and attempt to open it once. When macOS reports that SuperFokus cannot be verified, open **System Settings → Privacy & Security**, scroll down to Security, and click **Open Anyway**.
    3. **Site Blocker Note:** Launch SuperFokus normally as a standard user (do **not** use "Run as Administrator"). SuperFokus automatically prompts for elevation only when applying or clearing system hosts or proxy rules.
 
