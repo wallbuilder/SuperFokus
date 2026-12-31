@@ -1,0 +1,41 @@
+name: Build macOS DMG
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git tag, branch, or commit SHA to build'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: read
+
+jobs:
+  build-dmg:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - name: Install dependencies and build macOS DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --include=dev
+          npm run dist:mac
+          ls -lh dist/*.dmg
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuperFokus-${{ inputs.ref }}-${{ matrix.runner }}
+          path: dist/*.dmg
+          if-no-files-found: error
