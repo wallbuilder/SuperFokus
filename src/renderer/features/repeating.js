@@ -258,6 +258,7 @@ export function startRepeatingReminders() {
     setRunning(true);
     updateRepeatingDisplay();
     ipcRenderer.send('start-timer', { id: 'repeating', seconds: total });
+    ipcRenderer.send('warm-popup-pool', { count: s.popupsCount, size: s.popupSize });
 }
 
 export function stopRepeatingReminders() {

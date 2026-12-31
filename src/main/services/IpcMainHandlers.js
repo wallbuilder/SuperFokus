@@ -62,6 +62,18 @@ function isPathInsideDir(targetPath, parentDir) {
     return resolvedTarget.startsWith(prefix);
 }
 
+const HOTKEY_STORE_KEYS = new Set(['hotkeys-enabled', 'hotkey-pause-resume', 'hotkey-toggle-blocker']);
+
+function handleStoreSideEffects(key, value) {
+    if (key === 'closeAllRepeatingReminders') {
+        windowManager.setCloseAllRepeatingReminders(value !== false);
+    } else if (HOTKEY_STORE_KEYS.has(key)) {
+        try {
+            require('./HotkeyService').reconfigure();
+        } catch {}
+    }
+}
+
 async function init() {
     ipcMain.on('store-set', async (event, key, value) => {
         if (!windowManager.isOriginSafe(event)) return;
@@ -69,7 +81,7 @@ async function init() {
             validateStoreValue(key, value);
             const activeStore = store || await initStore();
             if (activeStore) activeStore.set(key, value);
-            if (key === 'closeAllRepeatingReminders') windowManager.updateReminderLabels();
+            handleStoreSideEffects(key, value);
         } catch (err) {
             console.error('[IpcMainHandlers] Store validation error:', err.message);
         }
@@ -84,6 +96,7 @@ async function init() {
                 try {
                     validateStoreValue(key, value);
                     activeStore.set(key, value);
+                    handleStoreSideEffects(key, value);
                 } catch (err) {
                     console.error('[IpcMainHandlers] Store validation error for key ' + key + ':', err.message);
                 }
@@ -111,6 +124,8 @@ async function init() {
             require('./HealthService').cleanup();
             windowManager.dismissReminderPreview();
             windowManager.closeAllPopups();
+            windowManager.setCloseAllRepeatingReminders(true);
+            windowManager.destroyPopupPool();
             windowManager.forceKillFullscreen();
             if (windowManager.timerWindow && !windowManager.timerWindow.isDestroyed()) windowManager.timerWindow.hide();
 
@@ -166,6 +181,25 @@ async function init() {
         if (!windowManager.isOriginSafe(event)) return;
         if (event.sender === windowManager.mainWindow?.webContents) windowManager.dismissReminderPreview();
         else if (windowManager.previewWindows.has(BrowserWindow.fromWebContents(event.sender))) windowManager.dismissReminderPreview(true);
+    });
+
+    ipcMain.on('popup-ready', (event) => {
+        if (!windowManager.isOriginSafe(event)) return;
+        const win = BrowserWindow.fromWebContents(event.sender);
+        windowManager.handlePopupReady(win);
+    });
+
+    ipcMain.on('popup-rendered', (event, renderId) => {
+        if (!windowManager.isOriginSafe(event) || !Number.isInteger(renderId)) return;
+        const win = BrowserWindow.fromWebContents(event.sender);
+        windowManager.handlePopupRendered(win, renderId);
+    });
+
+    ipcMain.on('warm-popup-pool', (event, payload) => {
+        if (!windowManager.isOriginSafe(event) || event.sender !== windowManager.mainWindow?.webContents) return;
+        const { count, size = 'medium' } = payload || {};
+        if (!Number.isInteger(count) || count < 1 || count > 5 || !['small', 'medium', 'large'].includes(size)) return;
+        windowManager.warmPopupPool(count, size);
     });
 
     ipcMain.on('show-reminder-round', (event, payload) => {
@@ -300,8 +334,10 @@ async function init() {
     });
 
     await initStore();
+    if (store) windowManager.setCloseAllRepeatingReminders(store.get('closeAllRepeatingReminders', true) !== false);
 }
 
 module.exports = {
-    init
+    init,
+    getStore: () => store
 };

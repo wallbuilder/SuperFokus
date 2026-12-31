@@ -739,10 +739,23 @@ function resetAll(callback) {
     });
 }
 
+async function toggleActive() {
+    if (pendingRules) return { toggled: false, reason: 'pending' };
+    const nextActive = !blockerRules.active;
+    if (nextActive && blockerRules.domains.length === 0 && blockerRules.urls.length === 0) {
+        return { toggled: false, reason: 'empty' };
+    }
+    await ensureStore();
+    pendingRules = sanitizeRules({ ...blockerRules, active: nextActive });
+    updateRules(pendingRules);
+    return { toggled: true, active: nextActive };
+}
+
 module.exports = {
     init,
     cleanup,
     resetAll,
+    toggleActive,
     runElevated,
     stopProxy,
     setMacProxy,

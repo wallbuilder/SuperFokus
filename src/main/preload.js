@@ -12,6 +12,9 @@ const ALLOWED_SEND_CHANNELS = [
     'preview-reminder',
     'dismiss-reminder-preview',
     'close-popup',
+    'popup-ready',
+    'popup-rendered',
+    'warm-popup-pool',
     'open-timer-window',
     'update-timer-window',
     'close-timer-window',
@@ -39,6 +42,7 @@ const ALLOWED_SEND_CHANNELS = [
 const ALLOWED_ON_CHANNELS = [
     'display-message',
     'reminder-count',
+    'reset-popup',
     'reminder-preview-dismissed',
     'set-theme',
     'init-timer',
@@ -55,7 +59,8 @@ const ALLOWED_ON_CHANNELS = [
     'timer-event',
     'start-flow-state-from-dock',
     'pause-timer-from-dock',
-    'request-initial-timer-update'
+    'request-initial-timer-update',
+    'play-paused-reminder-sound'
 ];
 
 const DOMAIN_REGEX = /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9]$/;

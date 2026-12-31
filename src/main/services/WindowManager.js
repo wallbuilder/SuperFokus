@@ -4,14 +4,18 @@ const { fileURLToPath } = require('url');
 const testWindowMode = require('./TestWindowMode');
 
 const APP_ROOT = path.resolve(__dirname, '../../..');
+const MAX_POPUP_POOL_SIZE = 5;
+const POPUP_HTML_PATH = path.join(__dirname, '../../renderer/ui/popup.html');
 
 class WindowManager {
     constructor() {
         this.mainWindow = null;
         this.popupWindow = null;
         this.popupWindows = new Set();
+        this.popupPool = [];
         this.previewWindows = new Set();
         this.pendingReminderPopups = new Set();
+        this.closeAllRepeatingReminders = true;
         this.timerWindow = null;
         this.fullscreenWindow = null;
         this.isQuitting = false;
@@ -32,11 +36,37 @@ class WindowManager {
 
     setQuitting(val) {
         this.isQuitting = val;
+        if (val) this.destroyPopupPool();
+    }
+
+    getThemeBackgroundColor(mode = this.currentThemeData?.mode) {
+        switch (mode) {
+            case 'dark': return '#141a28';
+            case 'ice': return '#eaf6fc';
+            case 'minimalist': return '#ffffff';
+            case 'cyber-green':
+            case 'cyber-blue':
+            case 'cyber-lightblue':
+            case 'cyber-white':
+                return '#000000';
+            default: return '#f5f7fa';
+        }
+    }
+
+    setCloseAllRepeatingReminders(enabled) {
+        this.closeAllRepeatingReminders = Boolean(enabled);
+        this.updateReminderLabels();
     }
 
     setTheme(themeData) {
         this.currentThemeData = themeData;
         this.broadcastToWindows('set-theme', themeData);
+        const bgColor = this.getThemeBackgroundColor();
+        for (const win of new Set([...this.popupWindows, ...this.popupPool, ...this.previewWindows])) {
+            if (win && !win.isDestroyed()) {
+                try { win.setBackgroundColor(bgColor); } catch (e) {}
+            }
+        }
     }
 
     isOriginSafe(event) {
@@ -84,8 +114,15 @@ class WindowManager {
         });
     }
 
+    getAppIconPath() {
+        return process.platform === 'win32'
+            ? path.join(__dirname, '../../../assets/fokusicon-win.ico')
+            : path.join(__dirname, '../../../assets/fokusicon.png');
+    }
+
     _createWindow(options = {}) {
         const defaultOptions = {
+            ...(process.platform === 'win32' ? { icon: this.getAppIconPath() } : {}),
             webPreferences: {
                 nodeIntegration: false,
                 contextIsolation: true,
@@ -94,7 +131,15 @@ class WindowManager {
             },
         };
 
-        const winOptions = testWindowMode.sanitizeWindowOptions({ ...defaultOptions, ...options });
+        const { webPreferences, ...restOptions } = options;
+        const winOptions = testWindowMode.sanitizeWindowOptions({
+            ...defaultOptions,
+            ...restOptions,
+            webPreferences: {
+                ...defaultOptions.webPreferences,
+                ...webPreferences,
+            },
+        });
         const win = new BrowserWindow(winOptions);
         testWindowMode.configureWindow(win, { initiallyVisible: options.show !== false });
         this.setupNavigationHandlers(win);
@@ -106,7 +151,7 @@ class WindowManager {
             width: 900,
             height: 700,
             show: false,
-            icon: path.join(__dirname, '../../../assets/fokusicon.png'),
+            icon: this.getAppIconPath(),
         };
 
         if (process.platform === 'darwin') {
@@ -139,30 +184,11 @@ class WindowManager {
     createTray() {
         if (this.tray || testWindowMode.isEnabled()) return;
 
-        const iconPath = path.join(__dirname, '../../../assets/fokusicon.png');
+        const iconPath = this.getAppIconPath();
         try {
             this.tray = new Tray(iconPath);
-            const contextMenu = Menu.buildFromTemplate([
-                { 
-                    label: 'Show SuperFokus', 
-                    click: () => {
-                        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-                            this.mainWindow.show();
-                            this.mainWindow.focus();
-                        }
-                    } 
-                },
-                { type: 'separator' },
-                { 
-                    label: 'Quit', 
-                    click: () => {
-                        this.isQuitting = true;
-                        app.quit();
-                    } 
-                }
-            ]);
-            this.tray.setToolTip('SuperFokus');
-            this.tray.setContextMenu(contextMenu);
+            this._lastTrayMenuSignature = null;
+            this.updateTrayState(null, true);
             this.tray.on('click', () => {
                 if (this.mainWindow && !this.mainWindow.isDestroyed()) {
                     if (this.mainWindow.isVisible()) {
@@ -175,6 +201,91 @@ class WindowManager {
             });
         } catch (err) {
             console.error('[WindowManager] Tray creation failed:', err.message);
+        }
+    }
+
+    updateTrayState(summary, forceMenu = false) {
+        if (!this.tray) return;
+
+        const formatSecs = (secs) => {
+            const safe = Math.max(0, Math.floor(secs || 0));
+            const m = Math.floor(safe / 60);
+            const s = safe % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        };
+
+        let tooltip = 'SuperFokus';
+        let statusLabel = 'No active focus session';
+        let signature = 'idle';
+
+        if (summary && summary.id) {
+            const timeStr = formatSecs(summary.remainingSeconds);
+            const stateWord = summary.isRunning ? 'Running' : 'Paused';
+            tooltip = `SuperFokus — ${summary.label} (${stateWord}: ${timeStr})`;
+            statusLabel = `${summary.label}: ${timeStr} (${stateWord})`;
+            signature = `${summary.id}:${summary.isRunning ? 'run' : 'pause'}`;
+        }
+
+        try {
+            this.tray.setToolTip(tooltip);
+        } catch {}
+
+        if (!forceMenu && signature === this._lastTrayMenuSignature) return;
+        this._lastTrayMenuSignature = signature;
+
+        const template = [
+            { label: statusLabel, enabled: false },
+            { type: 'separator' }
+        ];
+
+        if (summary && summary.id) {
+            const timerService = require('./TimerService');
+            template.push(
+                {
+                    label: summary.isRunning ? 'Pause Focus' : 'Resume Focus',
+                    click: () => {
+                        if (summary.isRunning) {
+                            timerService.pauseTimerById(summary.id, 'tray');
+                        } else {
+                            timerService.resumeTimerById(summary.id);
+                        }
+                    }
+                },
+                {
+                    label: 'End Session',
+                    click: () => {
+                        timerService.stopTimerById(summary.id);
+                    }
+                },
+                { type: 'separator' }
+            );
+        }
+
+        template.push(
+            {
+                label: 'Show SuperFokus',
+                click: () => {
+                    if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+                        if (this.mainWindow.isMinimized()) this.mainWindow.restore();
+                        this.mainWindow.show();
+                        this.mainWindow.focus();
+                    }
+                }
+            },
+            { type: 'separator' },
+            {
+                label: 'Quit',
+                click: () => {
+                    this.isQuitting = true;
+                    app.quit();
+                }
+            }
+        );
+
+        try {
+            this.tray.setContextMenu(Menu.buildFromTemplate(template));
+        } catch (err) {
+            console.error('[WindowManager] Failed to update tray menu:', err.message);
         }
     }
 
@@ -263,6 +374,194 @@ class WindowManager {
         return { small: 0.8, large: 1.3 }[size] || 1;
     }
 
+    handlePopupReady(win) {
+        if (!win || win.isDestroyed()) return;
+        win._popupReady = true;
+        if (typeof win._onPopupReady === 'function') {
+            const cb = win._onPopupReady;
+            win._onPopupReady = null;
+            cb();
+        }
+    }
+
+    handlePopupRendered(win, renderId) {
+        if (!win || win.isDestroyed()) return;
+        if (win._pendingRenderReveal && win._pendingRenderReveal.renderId === renderId) {
+            const { reveal } = win._pendingRenderReveal;
+            win._pendingRenderReveal = null;
+            reveal();
+        }
+    }
+
+    _deliverPopupPayload(win, payload, { focus = true, isDarwinFloating = true } = {}) {
+        if (!win || win.isDestroyed()) return;
+        const renderId = (win._renderGeneration || 0) + 1;
+        win._renderGeneration = renderId;
+        if (win._showFallbackTimer) {
+            clearTimeout(win._showFallbackTimer);
+            win._showFallbackTimer = null;
+        }
+        const fullPayload = { ...payload, theme: this.currentThemeData, renderId };
+        const reveal = () => {
+            if (win.isDestroyed() || win._renderGeneration !== renderId) return;
+            if (win._showFallbackTimer) {
+                clearTimeout(win._showFallbackTimer);
+                win._showFallbackTimer = null;
+            }
+            win._pendingRenderReveal = null;
+            if (process.platform === 'darwin' && isDarwinFloating) {
+                try {
+                    win.setAlwaysOnTop(true, 'floating');
+                    win.setVisibleOnAllWorkspaces(true);
+                    win.setFullScreenable(false);
+                } catch (e) {
+                    console.warn('Mac popup window tuning failed', e);
+                }
+            }
+            if (!win.isVisible()) {
+                if (focus) win.show();
+                else win.showInactive();
+            } else if (focus) {
+                win.focus();
+            }
+        };
+        const sendNow = () => {
+            if (win.isDestroyed() || win._renderGeneration !== renderId) return;
+            win._pendingRenderReveal = { renderId, reveal };
+            win._showFallbackTimer = setTimeout(reveal, 120);
+            win.webContents.send('display-message', fullPayload);
+        };
+        if (win._popupReady) {
+            sendNow();
+        } else {
+            win._onPopupReady = sendNow;
+        }
+    }
+
+    _createPopupWindowShell(options = {}) {
+        const { webPreferences, ...restOptions } = options;
+        const win = this._createWindow({
+            show: false,
+            backgroundColor: this.getThemeBackgroundColor(),
+            alwaysOnTop: true,
+            frame: true,
+            resizable: false,
+            autoHideMenuBar: true,
+            ...restOptions,
+            webPreferences: {
+                backgroundThrottling: false,
+                ...webPreferences,
+            },
+        });
+        if (process.platform !== 'darwin') win.removeMenu();
+        win._popupReady = false;
+        win._renderGeneration = 0;
+        win.webContents.once('did-finish-load', () => this.handlePopupReady(win));
+        win.loadFile(POPUP_HTML_PATH);
+        return win;
+    }
+
+    _createRepeatingPopupWindow(options = {}) {
+        const win = this._createPopupWindowShell(options);
+        win._isPooledRepeating = true;
+        win.isRepeatingReminder = false;
+        win.popupOwner = null;
+        win.on('close', (e) => {
+            if (this.isQuitting || win._forceDestroy) return;
+            e.preventDefault();
+            this._releaseRepeatingWindow(win, true);
+        });
+        win.on('closed', () => {
+            if (win._autoDismissTimer) {
+                clearTimeout(win._autoDismissTimer);
+                win._autoDismissTimer = null;
+            }
+            if (win._showFallbackTimer) {
+                clearTimeout(win._showFallbackTimer);
+                win._showFallbackTimer = null;
+            }
+            const wasActive = Boolean(win.isRepeatingReminder);
+            this.popupWindows.delete(win);
+            this.popupPool = this.popupPool.filter(w => w !== win && !w.isDestroyed());
+            if (wasActive) this.updateReminderLabels();
+            if (this.popupWindow === win) this.popupWindow = null;
+        });
+        return win;
+    }
+
+    _releaseRepeatingWindow(win, notifyMain = true, { skipLabelUpdate = false } = {}) {
+        if (!win || win.isDestroyed()) return;
+        if (win._autoDismissTimer) {
+            clearTimeout(win._autoDismissTimer);
+            win._autoDismissTimer = null;
+        }
+        if (win._showFallbackTimer) {
+            clearTimeout(win._showFallbackTimer);
+            win._showFallbackTimer = null;
+        }
+        win._pendingRenderReveal = null;
+        win._renderGeneration = (win._renderGeneration || 0) + 1;
+        const wasActive = Boolean(win.isRepeatingReminder);
+        win.isRepeatingReminder = false;
+        win.popupOwner = null;
+        win.healthReminderType = null;
+        this.popupWindows.delete(win);
+        if (this.popupWindow === win) this.popupWindow = null;
+        win.hide();
+        try {
+            win.webContents.send('reset-popup');
+        } catch (e) {}
+        if (wasActive) {
+            if (!skipLabelUpdate) this.updateReminderLabels();
+            if (notifyMain && this.mainWindow && !this.mainWindow.isDestroyed()) {
+                this.mainWindow.webContents.send('popup-closed');
+            }
+        }
+        this.popupPool = this.popupPool.filter(w => !w.isDestroyed());
+        if (!this.isQuitting && this.popupPool.length < MAX_POPUP_POOL_SIZE) {
+            if (!this.popupPool.includes(win)) this.popupPool.push(win);
+        } else {
+            win._forceDestroy = true;
+            win.destroy();
+        }
+    }
+
+    warmPopupPool(count, size = 'medium') {
+        const target = Math.min(Math.max(0, Math.floor(count)), MAX_POPUP_POOL_SIZE);
+        this.popupPool = this.popupPool.filter(w => !w.isDestroyed());
+        const activeRepeating = [...this.popupWindows].filter(w => w.isRepeatingReminder && !w.isDestroyed()).length;
+        const needed = Math.max(0, target - (this.popupPool.length + activeRepeating));
+        if (!needed) return;
+        const scale = this.popupScale(size);
+        const area = screen.getPrimaryDisplay().workArea;
+        const width = Math.min(Math.round(500 * scale), area.width);
+        const height = Math.min(Math.round(350 * scale), area.height);
+        for (let i = 0; i < needed; i++) {
+            this.popupPool.push(this._createRepeatingPopupWindow({ width, height }));
+        }
+    }
+
+    destroyPopupPool() {
+        const pooled = this.popupPool.splice(0, this.popupPool.length);
+        for (const win of pooled) {
+            if (win && !win.isDestroyed()) {
+                win._forceDestroy = true;
+                win.destroy();
+            }
+        }
+    }
+
+    _positionPopupWindow(win, { x, y, width, height }) {
+        const cur = win.getBounds();
+        if (cur.width !== width || cur.height !== height) {
+            win.setResizable(true);
+            win.setBounds({ x, y, width, height });
+            win.setResizable(false);
+        } else if (cur.x !== x || cur.y !== y) {
+            win.setPosition(x, y);
+        }
+    }
+
     showReminderPreview({ count, size, message }) {
         this.dismissReminderPreview();
         const scale = this.popupScale(size);
@@ -277,18 +576,12 @@ class WindowManager {
                 options.x = area.x + Math.floor((area.width - options.width) / 2);
                 options.y = area.y + Math.floor((area.height - options.height) / 2);
             }
-            const win = this._createWindow(options);
-            if (process.platform !== 'darwin') win.removeMenu();
+            const win = this._createPopupWindowShell(options);
             this.previewWindows.add(win);
-            win.webContents.once('did-finish-load', () => {
-                win.webContents.send('set-theme', this.currentThemeData);
-                win.webContents.send('display-message', { preview: true, message, scale });
-                win.show();
-            });
             win.on('closed', () => {
                 if (this.previewWindows.delete(win)) this.dismissReminderPreview(true);
             });
-            win.loadFile(path.join(__dirname, '../../renderer/ui/popup.html'));
+            this._deliverPopupPayload(win, { preview: true, message, scale }, { focus: i === count - 1, isDarwinFloating: false });
         }
     }
 
@@ -304,134 +597,157 @@ class WindowManager {
         }
     }
 
-    createPopupWindow(message, autoDismissMs = 10000, healthType = null, isAutoclose = false, healthConfig = null, popupType = null, popupIndex = 0, totalPopups = 1, popupSize = 'medium') {
-        const isBlocking = healthType && healthConfig && healthConfig.blockingMode === 'fullscreen';
+    createPopupWindow(message, autoDismissMs = 10000, healthType = null, isAutoclose = false, healthConfig = null, popupType = null, popupIndex = 0, totalPopups = 1, popupSize = 'medium', extra = {}) {
         let targetWin = null;
-        let shouldReuse = false;
 
-        if (this.popupWindow && !this.popupWindow.isDestroyed() && !this.popupWindow.isRepeatingReminder && popupType !== 'Repeating Reminder' && this.currentPopupIsBlocking === isBlocking) {
-            shouldReuse = true;
-            targetWin = this.popupWindow;
-        }
+        if (popupType === 'Repeating Reminder') {
+            const scale = this.popupScale(popupSize);
+            const area = screen.getPrimaryDisplay().workArea;
+            const winOptions = {
+                width: Math.min(Math.round(500 * scale), area.width),
+                height: Math.min(Math.round(350 * scale), area.height),
+            };
+            if (totalPopups > 1) {
+                this.scatterPopup(winOptions, [...this.popupWindows].filter(w => w.isRepeatingReminder && !w.isDestroyed()));
+            } else {
+                winOptions.x = area.x + Math.floor((area.width - winOptions.width) / 2);
+                winOptions.y = area.y + Math.floor((area.height - winOptions.height) / 2);
+            }
 
-        if (shouldReuse) {
-            targetWin.show();
-            targetWin.webContents.send('display-message', {
+            while (this.popupPool.length && !targetWin) {
+                const candidate = this.popupPool.pop();
+                if (candidate && !candidate.isDestroyed()) targetWin = candidate;
+            }
+            if (targetWin) {
+                if (targetWin._autoDismissTimer) {
+                    clearTimeout(targetWin._autoDismissTimer);
+                    targetWin._autoDismissTimer = null;
+                }
+                if (targetWin._showFallbackTimer) {
+                    clearTimeout(targetWin._showFallbackTimer);
+                    targetWin._showFallbackTimer = null;
+                }
+                try { targetWin.setBackgroundColor(this.getThemeBackgroundColor()); } catch (e) {}
+                this._positionPopupWindow(targetWin, winOptions);
+            } else {
+                targetWin = this._createRepeatingPopupWindow(winOptions);
+            }
+
+            targetWin.isRepeatingReminder = true;
+            targetWin.healthReminderType = healthType;
+            targetWin.popupOwner = 'repeating';
+            this.popupWindows.add(targetWin);
+
+            const activeCount = [...this.popupWindows].filter(w => w.isRepeatingReminder && !w.isDestroyed()).length;
+            const closeLabel = typeof extra.closeLabel === 'string'
+                ? extra.closeLabel
+                : (activeCount > 1 && this.closeAllRepeatingReminders ? 'Close all' : 'Close now');
+
+            this._deliverPopupPayload(targetWin, {
                 message,
                 closeDelay: autoDismissMs,
                 healthType,
-                isBlocking,
-                isAutoclose
-            });
+                isBlocking: false,
+                isAutoclose,
+                scale,
+                closeLabel,
+            }, { focus: popupIndex === 0 });
+
+            if (!extra.skipLabelBroadcast) this.updateReminderLabels();
         } else {
-            if (this.popupWindow && !this.popupWindow.isDestroyed() && this.currentPopupIsBlocking !== isBlocking && popupType !== 'Repeating Reminder') {
-                this.popupWindow.destroy();
-                this.popupWindow = null;
+            const isBlocking = healthType && healthConfig && healthConfig.blockingMode === 'fullscreen';
+            let shouldReuse = false;
+
+            if (this.popupWindow && !this.popupWindow.isDestroyed() && !this.popupWindow.isRepeatingReminder && this.currentPopupIsBlocking === isBlocking) {
+                shouldReuse = true;
+                targetWin = this.popupWindow;
             }
 
-            const scale = popupType === 'Repeating Reminder' ? this.popupScale(popupSize) : 1;
-            let winOptions = {
-                width: Math.round(500 * scale),
-                height: Math.round(350 * scale),
-                alwaysOnTop: true,
-                frame: true,
-                resizable: false,
-                autoHideMenuBar: true,
-            };
-
-            if (isBlocking) {
-                winOptions.width = screen.getPrimaryDisplay().workAreaSize.width;
-                winOptions.height = screen.getPrimaryDisplay().workAreaSize.height;
-                winOptions.x = 0;
-                winOptions.y = 0;
-                winOptions.frame = false;
-                winOptions.fullscreen = false;
-                winOptions.resizable = false;
-                this.currentPopupIsBlocking = true;
+            if (shouldReuse) {
+                if (targetWin._autoDismissTimer) {
+                    clearTimeout(targetWin._autoDismissTimer);
+                    targetWin._autoDismissTimer = null;
+                }
+                try { targetWin.setBackgroundColor(this.getThemeBackgroundColor()); } catch (e) {}
             } else {
-                this.currentPopupIsBlocking = false;
-                if (popupType === 'Repeating Reminder' && totalPopups > 1) {
-                    this.scatterPopup(winOptions, [...this.popupWindows].filter(win => win.isRepeatingReminder));
+                if (this.popupWindow && !this.popupWindow.isDestroyed() && this.currentPopupIsBlocking !== isBlocking) {
+                    this.popupWindow.destroy();
+                    this.popupWindow = null;
                 }
-            }
 
-            targetWin = this._createWindow(winOptions);
-            if (process.platform !== 'darwin') targetWin.removeMenu();
+                let winOptions = {
+                    width: 500,
+                    height: 350,
+                };
 
-            if (!this.popupWindows) {
-                this.popupWindows = new Set();
-            }
-            this.popupWindows.add(targetWin);
+                if (isBlocking) {
+                    winOptions.width = screen.getPrimaryDisplay().workAreaSize.width;
+                    winOptions.height = screen.getPrimaryDisplay().workAreaSize.height;
+                    winOptions.x = 0;
+                    winOptions.y = 0;
+                    winOptions.frame = false;
+                    winOptions.fullscreen = false;
+                    winOptions.resizable = false;
+                    this.currentPopupIsBlocking = true;
+                } else {
+                    this.currentPopupIsBlocking = false;
+                }
 
-            if (popupType === 'Repeating Reminder') {
-                targetWin.isRepeatingReminder = true;
-            }
-
-            if (!this.popupWindow || this.popupWindow.isDestroyed() || popupIndex === 0) {
+                targetWin = this._createPopupWindowShell(winOptions);
+                this.popupWindows.add(targetWin);
                 this.popupWindow = targetWin;
-            }
 
-            targetWin.loadFile(path.join(__dirname, '../../renderer/ui/popup.html'));
-
-            targetWin.webContents.on('did-finish-load', () => {
-                if (targetWin.isRepeatingReminder) this.updateReminderLabels();
-                targetWin.webContents.send('set-theme', this.currentThemeData);
-                if (process.platform === 'darwin') {
-                    try {
-                        targetWin.setAlwaysOnTop(true, 'floating');
-                        targetWin.setVisibleOnAllWorkspaces(true);
-                        targetWin.setFullScreenable(false);
-                    } catch (e) {
-                        console.warn('Mac popup window tuning failed', e);
-                    }
-                }
-
-                targetWin.webContents.send('display-message', {
-                    message,
-                    closeDelay: autoDismissMs,
-                    healthType,
-                    isBlocking,
-                    isAutoclose,
-                    scale
-                });
-            });
-
-            targetWin.on('close', (e) => {
-                if (!this.isQuitting) {
-                    if (targetWin.isRepeatingReminder) {
-                        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-                            this.mainWindow.webContents.send('popup-closed');
-                        }
-                    } else {
+                targetWin.on('close', (e) => {
+                    if (!this.isQuitting) {
                         e.preventDefault();
+                        if (targetWin._autoDismissTimer) {
+                            clearTimeout(targetWin._autoDismissTimer);
+                            targetWin._autoDismissTimer = null;
+                        }
                         targetWin.hide();
                         if (this.mainWindow && !this.mainWindow.isDestroyed()) {
                             this.mainWindow.webContents.send('popup-closed');
                         }
                     }
-                }
-            });
+                });
 
-            targetWin.on('closed', () => {
-                if (this.popupWindows) {
+                targetWin.on('closed', () => {
+                    if (targetWin._autoDismissTimer) {
+                        clearTimeout(targetWin._autoDismissTimer);
+                        targetWin._autoDismissTimer = null;
+                    }
+                    if (targetWin._showFallbackTimer) {
+                        clearTimeout(targetWin._showFallbackTimer);
+                        targetWin._showFallbackTimer = null;
+                    }
                     this.popupWindows.delete(targetWin);
-                    if (targetWin.isRepeatingReminder) this.updateReminderLabels();
-                }
-                if (this.popupWindow === targetWin) {
-                    this.popupWindow = null;
-                }
-            });
+                    if (this.popupWindow === targetWin) {
+                        this.popupWindow = null;
+                    }
+                });
+            }
 
-            targetWin.on('blur', () => {
-                // This will be handled by the blocker service if macBlockActive is needed
-            });
+            targetWin.healthReminderType = healthType;
+            targetWin.popupOwner = popupType;
+
+            this._deliverPopupPayload(targetWin, {
+                message,
+                closeDelay: autoDismissMs,
+                healthType,
+                isBlocking,
+                isAutoclose,
+                scale: 1,
+            }, { focus: true });
         }
 
-        targetWin.healthReminderType = healthType;
-        targetWin.popupOwner = targetWin.isRepeatingReminder ? 'repeating' : popupType;
+        if (targetWin._autoDismissTimer) {
+            clearTimeout(targetWin._autoDismissTimer);
+            targetWin._autoDismissTimer = null;
+        }
         if (autoDismissMs > 0) {
             const winToClose = targetWin;
-            setTimeout(() => {
+            targetWin._autoDismissTimer = setTimeout(() => {
+                winToClose._autoDismissTimer = null;
                 try {
                     if (winToClose && !winToClose.isDestroyed()) {
                         winToClose.close();
@@ -442,33 +758,40 @@ class WindowManager {
     }
 
     showReminderRound(message, duration, count, size = 'medium') {
+        const activeRepeatingCount = [...this.popupWindows].filter(win => win.isRepeatingReminder && !win.isDestroyed()).length;
+        const expectedTotal = activeRepeatingCount + count;
+        const closeLabel = expectedTotal > 1 && this.closeAllRepeatingReminders ? 'Close all' : 'Close now';
         for (let index = 0; index < count; index++) {
-            const timer = setTimeout(() => {
-                this.pendingReminderPopups.delete(timer);
-                this.createPopupWindow(message, duration, null, true, null, 'Repeating Reminder', index, count, size);
-            }, index * 300);
-            this.pendingReminderPopups.add(timer);
+            this.createPopupWindow(message, duration, null, true, null, 'Repeating Reminder', index, count, size, {
+                closeLabel,
+                skipLabelBroadcast: true,
+            });
         }
+        this.updateReminderLabels();
     }
 
     updateReminderLabels() {
         const reminders = [...this.popupWindows].filter(win => win.isRepeatingReminder && !win.isDestroyed());
-        for (const win of reminders) win.webContents.send('reminder-count', reminders.length);
+        const payload = { count: reminders.length, closeAll: this.closeAllRepeatingReminders };
+        for (const win of reminders) win.webContents.send('reminder-count', payload);
     }
 
     closeRepeatingReminders() {
         for (const timer of this.pendingReminderPopups) clearTimeout(timer);
         this.pendingReminderPopups.clear();
-        for (const win of this.popupWindows) {
-            if (win.isRepeatingReminder && !win.isDestroyed()) win.close();
+        const reminders = [...this.popupWindows].filter(win => win.isRepeatingReminder && !win.isDestroyed());
+        for (const win of reminders) {
+            this._releaseRepeatingWindow(win, true, { skipLabelUpdate: true });
         }
+        this.updateReminderLabels();
     }
 
     closeAllPopups(owner) {
         if (!owner || owner === 'repeating') this.closeRepeatingReminders();
-        for (const win of this.popupWindows) {
+        for (const win of [...this.popupWindows]) {
             if (!win.isDestroyed() && (!owner || win.popupOwner === owner)) win.close();
         }
+        if (!owner) this.destroyPopupPool();
     }
 
     _createTimerWindow(type) {
@@ -666,7 +989,9 @@ class WindowManager {
             this.mainWindow,
             this.timerWindow,
             this.fullscreenWindow,
-            ...this.popupWindows
+            ...this.popupWindows,
+            ...this.popupPool,
+            ...this.previewWindows
         ];
 
         // Optimization: Only send timer ticks to visible windows to reduce IPC spam

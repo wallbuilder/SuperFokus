@@ -188,4 +188,66 @@ test.describe('Repeating Reminders E2E Tests', () => {
     await round(2);
     await expect.poll(count).toBe(2);
   });
+
+  test('pre-warmed 5 large repeating reminders load message immediately and recycle cleanly', async () => {
+    await window.click('.home-btn[data-mode="repeating-reminders"]');
+    await window.fill('#reminder-interval', '0');
+    await window.fill('#reminder-interval-seconds', '1');
+    await window.fill('#reminder-rounds', '2');
+    await window.fill('#reminder-message', 'First round message');
+    await window.click('#repeating-options summary');
+    await window.fill('#reminder-autoclose', '60');
+    await window.click('#reminder-popups-count label:last-child');
+    await window.selectOption('#reminder-popup-size', 'large');
+    await window.click('#start-repeating-btn');
+
+    const activeCount = () => electronApp.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().filter(win => win.isRepeatingReminder && win.isVisible()).length);
+
+    await expect.poll(activeCount, { timeout: 10000 }).toBe(5);
+
+    const firstRound = await electronApp.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .filter(win => win.isRepeatingReminder && win.isVisible())
+        .map(win => ({ width: win.getBounds().width, height: win.getBounds().height })));
+    expect(firstRound).toHaveLength(5);
+    for (const bounds of firstRound) {
+      expect(bounds.width).toBe(650);
+    }
+
+    const firstMessages = [];
+    for (const popup of electronApp.windows()) {
+      if (!popup.url().endsWith('/popup.html') || popup.isClosed()) continue;
+      const handle = await electronApp.browserWindow(popup);
+      const isLive = await handle.evaluate(win => Boolean(win.isRepeatingReminder) && win.isVisible());
+      await handle.dispose();
+      if (!isLive) continue;
+      firstMessages.push(await popup.locator('#message-content').textContent());
+      expect(await popup.locator('#close-btn').isEnabled()).toBe(true);
+    }
+    expect(firstMessages).toEqual(Array(5).fill('First round message'));
+
+    await window.evaluate(() => window.electronAPI.send('close-popup', 'repeating'));
+    await expect.poll(activeCount).toBe(0);
+
+    await window.evaluate(() => window.electronAPI.send('show-reminder-round', {
+      message: 'Second round reused',
+      duration: 60000,
+      count: 5,
+      size: 'large'
+    }));
+    await expect.poll(activeCount, { timeout: 10000 }).toBe(5);
+
+    const secondMessages = [];
+    for (const popup of electronApp.windows()) {
+      if (!popup.url().endsWith('/popup.html') || popup.isClosed()) continue;
+      const handle = await electronApp.browserWindow(popup);
+      const isLive = await handle.evaluate(win => Boolean(win.isRepeatingReminder) && win.isVisible());
+      await handle.dispose();
+      if (!isLive) continue;
+      secondMessages.push(await popup.locator('#message-content').textContent());
+      expect(await popup.locator('#close-btn').isEnabled()).toBe(true);
+    }
+    expect(secondMessages).toEqual(Array(5).fill('Second round reused'));
+  });
 });
