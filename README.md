@@ -72,8 +72,8 @@ reminders, SuperFokus provides a comprehensive environment for deep work and min
  ### Installation
 
    1. Download the latest SuperFokus release for your operating system (**.exe** for Windows, **.dmg** for macOS) from the Releases (https://github.com/wallbuilder/SuperFokus/releases) page.
-   2. Install and open SuperFokus *(v1.1.0 binaries are intentionally unsigned — no Microsoft Authenticode or Apple Developer ID certificate)*:
-      - **Windows (SmartScreen):** Run `SuperFokus Setup 1.1.0.exe`. When Windows SmartScreen shows *"Windows protected your PC"*, click **More info**, then click **Run anyway**, and approve the Administrator prompt to install into `C:\Program Files\SuperFokus`.
+   2. Install and open SuperFokus *(v1.1.0-beta binaries are intentionally unsigned — no Microsoft Authenticode or Apple Developer ID certificate)*:
+      - **Windows (SmartScreen):** Run `SuperFokus Setup 1.1.0-beta.exe`. When Windows SmartScreen shows *"Windows protected your PC"*, click **More info**, then click **Run anyway**, and approve the Administrator prompt to install into `C:\Program Files\SuperFokus`.
       - **macOS (Gatekeeper):** Open the `.dmg`, drag **SuperFokus.app** to `/Applications`, and attempt to open it once. When macOS reports that SuperFokus cannot be verified, open **System Settings → Privacy & Security**, scroll down to Security, and click **Open Anyway**.
    3. **Site Blocker Note:** Launch SuperFokus normally as a standard user (do **not** use "Run as Administrator"). SuperFokus automatically prompts for elevation only when applying or clearing system hosts or proxy rules.
 

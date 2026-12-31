@@ -1,6 +1,6 @@
 {
   "name": "superfokus",
-  "version": "1.1.0",
+  "version": "1.1.0-beta",
   "description": "SuperFokus is an Electron application designed to help regulate computer and homework time while minimizing distractions.",
   "main": "src/main/main.js",
   "scripts": {
